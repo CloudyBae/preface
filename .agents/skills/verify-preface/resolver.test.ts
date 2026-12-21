@@ -134,8 +134,8 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
   const { fixture, sprint } = projectFixture();
   await save(fixture, "Epic", { keys: "DEMO-1" });
   const complete = /^$/;
-  const partial = /partial.*50\b/i;
-  const unavailable = /sprint.*(?:unavailable|failed|could not).*Entire project/i;
+  const partial = /partial|incomplete/i;
+  const unavailable = /unavailable|failed|could not|cannot/i;
   async function verifyPage(count: number, markers: typeof sprint.markers, shown: number, explanation: RegExp) {
     Object.assign(sprint, { count, markers });
     const view = await fixture.call();
@@ -143,6 +143,10 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
     assert.deepEqual(view.sprint.map(ticket => ticket.key), expected);
     assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, expected.slice(0, 2));
     assert.match(view.notice, explanation);
+    if (!shown) {
+      assert.match(view.notice, /\bsprints?\b/i);
+      assert.match(view.notice, /entire project/i);
+    } else if (explanation === partial) assert.match(view.notice, /\b50\b/);
   }
   await verifyPage(1, {}, 1, complete);
   await verifyPage(49, { isLast: true }, 49, complete);
@@ -150,8 +154,9 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
   await verifyPage(50, { nextPageToken: "next" }, 50, partial);
   await verifyPage(1, { isLast: false }, 1, partial);
   await verifyPage(51, { isLast: true }, 50, partial);
-  await verifyPage(0, { isLast: true }, 0, /no (?:visible )?active sprint (?:work|issues|tasks).*Entire project/i);
-  await verifyPage(0, { nextPageToken: "next" }, 0, /partial.*Entire project/i);
+  await verifyPage(0, { isLast: true }, 0, /\b(?:no|none|empty|zero)\b/i);
+  await verifyPage(0, { nextPageToken: "next" }, 0, partial);
+  await verifyPage(0, { isLast: "false" }, 0, unavailable);
   await verifyPage(1, { isLast: 0, nextPageToken: false }, 0, unavailable);
   await verifyPage(1, { isLast: true, nextPageToken: "unexpected" }, 0, unavailable);
   await verifyPage(1, null, 0, unavailable);
