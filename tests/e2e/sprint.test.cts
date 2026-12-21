@@ -195,12 +195,14 @@ for (const [count, kind] of [[1, "continuing"], [50, "complete"], [51, "oversize
       assert.match(snapshot.slice(0, first), status);
       const notice = await engineer("find", "role", "status", "text", "--name", "Sprint results", "--exact");
       assertSprintCoverage(notice, expected.length);
+      return notice.trim();
     }
-    await checkCoverage(view);
+    const visibleNotice = await checkCoverage(view);
     await engineer("find", "role", "button", "click", "--name", "Entire project", "--exact");
     await checkSelection(engineer, "Entire project");
     const project = await engineer("snapshot");
     assert.doesNotMatch(project, status);
+    assert.ok(!(await engineer("get", "text", "body")).includes(visibleNotice), project);
     assert.doesNotMatch(project, /\bDEMO-\d+\b/);
     await engineer("find", "role", "button", "click", "--name", "Active sprints", "--exact");
     await checkSelection(engineer);
