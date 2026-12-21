@@ -69,3 +69,39 @@ test("a link to both the child and its epic appears once as Direct", async (t) =
   assert.match(text, /\bDirect\b/);
   assert.doesNotMatch(text, /From DEMO-1/);
 });
+
+function requirement(key: string, title: string) {
+  return { id: key, type: "Requirement", title, why: "Release condition for " + key,
+    status: "Confirmed", keys: [key], workScope: "linked" };
+}
+
+test("refresh follows a new immediate parent and excludes the grandparent", async (t) => {
+  let parent = "DEMO-2";
+  const fixture = createForgeFixture({ project: true, requestJira(path, options, fallback) {
+    if (!path.includes("/issue/DEMO-4?")) return fallback(path, options);
+    return { ok: true, json: () => ({
+      key: "DEMO-4", fields: { project: { id: "12" }, summary: "Follow-up", parent: { key: parent } },
+    }) };
+  } });
+  fixture.state = { revision: 1, items: [
+    requirement("DEMO-1", "Grandparent policy"),
+    requirement("DEMO-2", "Original validation"),
+    requirement("DEMO-3", "Revised rollout"),
+  ] };
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("engineer");
+  async function checkPanel(expected: string, excluded: RegExp) {
+    await engineer("wait", "--text", expected);
+    const panel = await engineer("get", "text", "body");
+    assert.ok(panel.includes("From " + parent));
+    assert.doesNotMatch(panel, /Grandparent policy|DEMO-1\b/);
+    assert.doesNotMatch(panel, excluded);
+    const result = await fixture.call({}, { id: "DEMO-4" }, "engineer");
+    assert.deepEqual(result.items.map((entry) => [entry.title, entry.origin]), [[expected, "From " + parent]]);
+  }
+  await engineer("open", origin + "/?engineer&issue=DEMO-4");
+  await checkPanel("Original validation", /Revised rollout|DEMO-3\b/);
+  parent = "DEMO-3";
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
+  await checkPanel("Revised rollout", /Original validation|DEMO-2\b/);
+});
