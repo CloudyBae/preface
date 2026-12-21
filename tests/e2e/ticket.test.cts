@@ -57,6 +57,20 @@ test("editing an epic commitment updates its children and leaves project backgro
   assert.doesNotMatch(panel, /External IDs|Partner validation window|Allow three weeks for partner validation/);
 });
 
+function ticketText() {
+  const words: string[] = [];
+  const entry: string[] = [];
+  const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (nodes.nextNode()) {
+    const parent = nodes.currentNode.parentElement;
+    if (!parent?.checkVisibility({ visibilityProperty: true }) || parent.closest('a, button, nav, [role="link"], [role="button"]')) continue;
+    const text = nodes.currentNode.textContent ?? "";
+    words.push(text);
+    if (parent.closest('article, [role="article"]')) entry.push(text);
+  }
+  return { panel: words.join(" "), entry: entry.join(" ") };
+}
+
 test("a link to both the child and its epic appears once as Direct", async (t) => {
   const fixture = createForgeFixture();
   const item = {
@@ -71,12 +85,9 @@ test("a link to both the child and its epic appears once as Direct", async (t) =
   const engineer = session("engineer");
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", item.why);
-  const visible = await engineer("get", "text", "body");
-  assert.equal(visible.split(item.why).length - 1, 1);
-  const entry = await engineer("find", "role", "article", "text");
+  const { panel, entry }: { panel: string; entry: string } = JSON.parse(await engineer("eval", "(" + ticketText.toString() + ")()"));
+  assert.equal(panel.split(item.title).length - 1, 1);
   assert.ok(entry.includes(item.title));
   assert.ok(entry.includes(item.why));
-  const labels = entry.split(/\r?\n/).filter(line => line.includes(item.type) || line.trim() === "Direct");
-  assert.match(labels.join("\n"), /\bDirect\b/);
-  assert.doesNotMatch(labels.join("\n"), /From DEMO-1|\bProject\b/);
+  assert.deepEqual(entry.match(/\b(?:Direct|Project|From DEMO-\d+)\b/g), ["Direct"]);
 });
