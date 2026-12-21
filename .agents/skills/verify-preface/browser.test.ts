@@ -19,7 +19,7 @@ async function workspace(t: import("node:test").TestContext) {
 
 test("Product authors, edits and removes context while sprint filters out unlinked work", async (t) => {
   const { origin, engineer, product, click, fill, wait } = await workspace(t);
-  await click("+ Add context");
+  await product("find", "role", "button", "click", "--name", "Add context");
   await fill("Title", "Future export milestone");
   await fill("Why it matters", "Schedule customer validation.");
   await click("Save context");
@@ -43,9 +43,9 @@ test("Product authors, edits and removes context while sprint filters out unlink
   await engineer("wait", "--text", "Refresh");
   assert.doesNotMatch(await engineer("snapshot"), /Future export milestone|Reserve a customer validation window/);
   await click("Edit");
-  await click("Remove…");
+  await product("find", "role", "button", "click", "--name", "Remove");
   await click("Confirm removal");
-  await wait("+ Add context");
+  await wait("Add context");
   await product("reload");
   await product("wait", "--text", "Entire project");
   await click("Entire project");
