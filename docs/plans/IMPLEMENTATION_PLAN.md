@@ -40,7 +40,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 | [18. Recover an invalid draft](#package-18-recover-an-invalid-draft) | Product can correct an invalid entry without losing the draft or broadening its applicability. | Existing editor | None | None | Verified locally | Personal Jira · pending |
 | [19. Protect a newer edit](#package-19-protect-a-newer-edit) | A stale save cannot replace another editor’s newer commitment. | Existing revision check | None | None | Verified locally | Personal Jira · pending |
 | [20. See a source warning](#package-20-see-a-source-warning) | A page version change puts a neutral review warning on the applicable project, sprint and ticket views. | 5; Confluence connection for live | None | None | Verified locally | Personal Jira + Confluence · pending |
-| [21. Acknowledge the exact version](#package-21-acknowledge-the-exact-version) | Only acknowledgment of the current accessible version advances that entry’s review baseline. | 20 | None | None | Planned | Personal Jira + Confluence · pending |
+| [21. Acknowledge the exact version](#package-21-acknowledge-the-exact-version) | Only acknowledgment of the current accessible version advances that entry’s review baseline. | 20 | None | None | Verified locally | Personal Jira + Confluence · pending |
 | [22. Lose access while viewing](#package-22-lose-access-while-viewing) | After source permission is revoked or the connection is lost, refresh removes protected details from the response and open view, shows the appropriate unavailable state and preserves the stored review baseline. | 20 | None | None | Planned | Personal Jira + Confluence · pending |
 | [23. Create a review follow-up](#package-23-create-a-review-follow-up) | From source review in either the workspace or issue panel, Product can reach native creation while the review stays pending; an engineer with ordinary Jira Create Issues sees no Preface create path from either review surface. | 12, 20 | None | None | Planned | Personal Jira + Confluence · pending |
 | [24. Use the narrow issue panel](#package-24-use-the-narrow-issue-panel) | A keyboard-only user can finish the review interaction in the narrow Jira panel and return to the originating control. | 20, 21 | None | None | Planned | Personal Jira + Confluence · pending |
@@ -1053,7 +1053,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate fb6270866ce7. Hosted qualification remains open.
 
 </details>
 
