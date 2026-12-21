@@ -42,7 +42,7 @@ In the engineer panel, check that an outage shows a retry message alongside the 
 
 As an engineer, check the selected scope with one open sprint. Refresh after the fixture adds a second sprint. Active sprints should stay selected. Compare a task with a direct commitment and an epic requirement to a sibling that shares only the requirement. Follow each task to its Jira destination. With a source unavailable, check that only affected tasks flag the problem and other reasons stay readable.
 
-Compare a short page with a continuation token against an oversized response. The notice should precede the tasks and give the number displayed. Only the first 50 can appear.
+Compare a short page with a continuation token against an oversized response. The notice should precede the tasks and give the number displayed. Only the first 50 can appear. Check that the sprint count disappears in Entire project and returns with the sprint list.
 
 Try a search with no visible sprint work, then a failed search. Confirm the explanation distinguishes the two and a future commitment stays visible. Restore the sprint and refresh. An explicit Entire project selection should persist until you choose Active sprints.
 

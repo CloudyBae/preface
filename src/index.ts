@@ -188,9 +188,9 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         }),
       });
       const hasMore = hasMoreIssues(result);
-      const rows = result.issues.slice(0, SPRINT_LIMIT).map(sprintIssue);
+      const rows = result.issues.map(sprintIssue);
       check(new Set(rows.map(row => row.key)).size === rows.length, "Duplicate sprint issue.");
-      sprint = rows;
+      sprint = rows.slice(0, SPRINT_LIMIT);
       if (!sprint.length)
         notice = hasMore
           ? "Partial sprint results. No issues on this page. Showing Entire project."

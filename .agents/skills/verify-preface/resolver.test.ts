@@ -1,6 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
-const assertSprintFallback: import("../../../tests/support/sprint-notice.cts").NoticeCheck = require("../../../tests/support/sprint-notice.cts");
+const { assertSprintFallback, assertSprintCoverage }: import("../../../tests/support/sprint-notice.cts").NoticeChecks = require("../../../tests/support/sprint-notice.cts");
 const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
@@ -142,17 +142,16 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
     assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, expected.slice(0, 2));
     if (outcome === "complete") assert.equal(view.notice, "");
     else if (!shown) assertSprintFallback(view.notice, outcome);
-    else {
-      assert.match(view.notice, /partial|incomplete/i);
-      assert.match(view.notice, /\b50\b/);
-    }
+    else assertSprintCoverage(view.notice, shown);
   }
   await verifyPage(1, {}, 1, "complete");
   await verifyPage(49, { isLast: true }, 49, "complete");
+  await verifyPage(49, { isLast: false }, 49, "partial");
   await verifyPage(50, { isLast: true, nextPageToken: null }, 50, "complete");
   await verifyPage(50, { nextPageToken: "next" }, 50, "partial");
   await verifyPage(1, { isLast: false }, 1, "partial");
   await verifyPage(51, { isLast: true }, 50, "partial");
+  await verifyPage(51, { nextPageToken: "next" }, 50, "partial");
   await verifyPage(0, { isLast: true }, 0, "empty");
   await verifyPage(0, { nextPageToken: "next" }, 0, "partial");
   await verifyPage(0, { isLast: "false" }, 0, "unavailable");
@@ -161,6 +160,7 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
   await verifyPage(1, null, 0, "unavailable");
   const fields = { summary: "Validate", status: { name: "Open" } };
   const valid = { key: "DEMO-2", fields };
+  const firstPage = Array.from({ length: 50 }, (_, index) => ({ key: "DEMO-" + (index + 2), fields }));
   await inSequence([
     [{ fields: {} }],
     [valid, { key: "DEMO-3?bad", fields }],
@@ -168,6 +168,8 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
     [{ key: "DEMO-2", fields: { ...fields, parent: {} } }],
     [{ key: "DEMO-2", fields: { summary: "Validate" } }],
     [valid, valid],
+    [...firstPage, valid],
+    [...firstPage, { fields: {} }],
   ], issues => verifyPage(issues.length, { issues, isLast: true }, 0, "unavailable"));
 });
 
