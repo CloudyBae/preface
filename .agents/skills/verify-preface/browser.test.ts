@@ -3,53 +3,106 @@ const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 const { openApp }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
 
-async function workspace(t: import("node:test").TestContext) {
-  const fixture = createForgeFixture();
+async function workspace(t: import("node:test").TestContext, fixture = createForgeFixture()) {
   const { origin, session } = await openApp(t, fixture);
   const product = session("product");
   const engineer = session("engineer");
   const click = (name: string) => product("find", "role", "button", "click", "--name", name, "--exact");
   const fill = (label: string, value: string) => product("find", "label", label, "fill", value);
   const wait = (value: string) => product("wait", "--text", value);
+  async function entireProject() {
+    await wait("Entire project");
+    await click("Entire project");
+  }
+  async function reloadProject() {
+    await product("reload");
+    await entireProject();
+  }
+  async function checkField(label: string, expected: string) {
+    await product("find", "label", label, "click");
+    assert.equal((await product("get", "value", ":focus")).trim(), expected, label);
+  }
+  async function editSaved(type: string, title: string, reason: string, url?: string) {
+    await click("Edit");
+    await checkField("Type", type);
+    await checkField("Title", title);
+    await checkField("Why it matters", reason);
+    if (url) await checkField("Or external HTTPS link", url);
+  }
+  async function removeEntry() {
+    await product("find", "role", "button", "click", "--name", "Remove");
+    await click("Confirm removal");
+    await wait("Add context");
+    await reloadProject();
+    assert.deepEqual((await fixture.call()).items, []);
+  }
   await product("open", origin);
-  await product("wait", "--text", "Entire project");
-  await click("Entire project");
-  return { fixture, origin, engineer, product, click, fill, wait };
+  await entireProject();
+  return { fixture, origin, engineer, product, click, fill, wait, reloadProject, editSaved, removeEntry };
 }
 
-test("Product authors, edits and removes context while sprint filters out unlinked work", async (t) => {
-  const { origin, engineer, product, click, fill, wait } = await workspace(t);
+function jiraOnly(t: import("node:test").TestContext) {
+  const fixture = createForgeFixture();
+  fixture.version = null;
+  return workspace(t, fixture);
+}
+
+test("Product manages an unlinked objective in Jira alone while sprint and ticket views exclude it", async (t) => {
+  const { origin, engineer, product, click, fill, wait, reloadProject, editSaved, removeEntry } = await jiraOnly(t);
   await product("find", "role", "button", "click", "--name", "Add context");
   await fill("Title", "Future export milestone");
   await fill("Why it matters", "Schedule customer validation.");
   await click("Save context");
   await wait("Future export milestone");
+  assert.match(await product("snapshot"), /Objective/);
   await click("Active sprints");
   await wait("Sprint work");
   assert.doesNotMatch(await product("snapshot"), /Future export milestone/);
   await click("Entire project");
-  await click("Edit");
+  await editSaved("Objective", "Future export milestone", "Schedule customer validation.");
   await fill("Why it matters", "Reserve a customer validation window.");
   await click("Save context");
   await wait("Reserve a customer validation window.");
-  await product("reload");
-  await product("wait", "--text", "Entire project");
-  await click("Entire project");
+  await reloadProject();
   await wait("Reserve a customer validation window.");
+  assert.match(await product("snapshot"), /Future export milestone/);
   await click("Create Jira issue");
   await wait("Confirm new issue link");
   await click("Cancel");
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", "Refresh");
   assert.doesNotMatch(await engineer("snapshot"), /Future export milestone|Reserve a customer validation window/);
-  await click("Edit");
-  await product("find", "role", "button", "click", "--name", "Remove");
-  await click("Confirm removal");
-  await wait("Add context");
-  await product("reload");
-  await product("wait", "--text", "Entire project");
-  await click("Entire project");
-  assert.doesNotMatch(await product("snapshot"), /Future export milestone/);
+  await editSaved("Objective", "Future export milestone", "Reserve a customer validation window.");
+  await removeEntry();
+  assert.doesNotMatch(await product("snapshot"), /Future export milestone|Reserve a customer validation window/);
+});
+
+test("Product replaces and removes an HTTPS reference in Jira alone", async (t) => {
+  const { product, click, fill, wait, reloadProject, editSaved, removeEntry } = await jiraOnly(t);
+  await product("find", "role", "button", "click", "--name", "Add context");
+  await product("find", "label", "Type", "click");
+  await product("select", ":focus", "Reference");
+  await fill("Title", "Partner validation guide");
+  await fill("Why it matters", "Coordinate release approval.");
+  const link = "Or external HTTPS link";
+  const original = "https://plan.example.org/early";
+  const revised = "https://release.example.org/handoff";
+  await fill(link, original);
+  await click("Save context");
+  await wait("plan.example.org");
+  await editSaved("Reference", "Partner validation guide", "Coordinate release approval.", original);
+  await fill(link, revised);
+  await click("Save context");
+  await wait("release.example.org");
+  await reloadProject();
+  await wait("release.example.org");
+  const updated = await product("snapshot");
+  assert.match(updated, /Partner validation guide/);
+  assert.match(updated, /Coordinate release approval/);
+  assert.doesNotMatch(updated, /plan\.example\.org/);
+  await editSaved("Reference", "Partner validation guide", "Coordinate release approval.", revised);
+  await removeEntry();
+  assert.doesNotMatch(await product("snapshot"), /Partner validation guide|release\.example\.org/);
 });
 
 test("Product reviews a changed source and the engineer sees the acknowledged version after reload", async (t) => {
