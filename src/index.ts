@@ -4,7 +4,7 @@ interface JiraIssue {
   key: string;
   fields: { project: { id: string | number }; summary: string; parent?: { key: string }; status?: { name: string } };
 }
-interface IssueSearch { issues: JiraIssue[]; nextPageToken?: string; isLast?: boolean }
+interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: unknown }
 interface Permissions { permissions: Record<string, { havePermission: boolean } | undefined> }
 interface WorkspaceRequest {
   context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
@@ -186,7 +186,11 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         body: JSON.stringify({ jql, fields: ["summary"], maxResults: 40 }),
       });
       check(Array.isArray(res.issues), "Invalid Jira search response.");
-      check(!res.nextPageToken && res.isLast !== false, "Jira search response is incomplete.");
+      check(
+        (res.nextPageToken === undefined || res.nextPageToken === null) &&
+          (res.isLast === undefined || res.isLast === true),
+        "Jira search response is incomplete.",
+      );
       const batchKeys = new Set(batch);
       check(res.issues.every((x) => x && typeof x.key === "string" && x.key.length > 0), "Invalid Jira search issue.");
       for (const x of res.issues) if (batchKeys.has(x.key)) visible.add(x.key);

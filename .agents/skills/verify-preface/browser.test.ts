@@ -203,6 +203,26 @@ test("issue panel retries a failed Jira association lookup while keeping indepen
   assert.doesNotMatch(panel, /Some issue links could not be checked/);
 });
 
+test("sprint work reports uncertain linked rationale during a partial association lookup", async (t) => {
+  const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
+    if (path.includes("/search/jql") && !JSON.parse(options.body).jql.includes("openSprints")) return { ok: false, status: 503 };
+    return fallback(path, options);
+  } });
+  fixture.state = { revision: 3, items: [
+    { type: "Commitment", title: "Private sprint reason", why: "Only visible after link verification.", keys: ["DEMO-1"], page: "", status: "Confirmed", id: "linked" },
+  ] };
+  fixture.admin = false;
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("engineer");
+  await engineer("open", origin);
+  await engineer("wait", "--text", "Sprint work");
+  await engineer("find", "role", "button", "click", "--name", "Active sprints");
+  await engineer("wait", "--text", "Linked rationale could not be verified");
+  const panel = await engineer("snapshot");
+  assert.match(panel, /DEMO-2/);
+  assert.doesNotMatch(panel, /No linked rationale yet|Only visible after link verification\.|Private sprint reason/);
+});
+
 test("Entire project leads with its confirmed objective and keeps customer commitments discoverable", async (t) => {
   const fixture = createForgeFixture();
   assert.equal((await fixture.call({ action: "save", revision: 0, item: {

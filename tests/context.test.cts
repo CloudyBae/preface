@@ -103,3 +103,21 @@ for (const failure of ["rejected", "truncated", "malformed"] as const) {
     assert.deepEqual(reader.state, original);
   });
 }
+
+for (const [name, pagination, status] of [
+  ["invalid last-page flag", { isLast: "false" }, "partial"],
+  ["invalid continuation token", { nextPageToken: false }, "partial"],
+  ["another page", { nextPageToken: "continue" }, "partial"],
+  ["complete page", { isLast: true, nextPageToken: null }, "complete"],
+] as const) {
+  test(`Jira association visibility with ${name}`, async () => {
+    const reader = createForgeFixture({ requestJira(path, options, fallback) {
+      if (!path.includes("/search/jql")) return fallback(path, options);
+      return { ok: true, json: () => ({ issues: [{ key: "DEMO-1" }], ...pagination }) };
+    } });
+    reader.state = { revision: 1, items: [{ ...sample, keys: ["DEMO-1"], page: "", id: "linked" }] };
+    const result = await reader.call({}, { id: "23" }, "engineer");
+    assert.equal(result.associationStatus, status);
+    assert.deepEqual(result.items.map(item => item.id), status === "complete" ? ["linked"] : []);
+  });
+}

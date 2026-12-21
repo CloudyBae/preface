@@ -18,9 +18,10 @@ Open Entire project, find Audit export validation and choose Create Jira issue. 
 
 Preconditions: The verifier doctor succeeds and the test browser is installed.
 
-- Run `.agents/skills/verify-preface/verify.mts drive` to perform the complete sequence. Before confirmation the engineer sees “No context linked yet”. Product sees DEMO-2 after confirmation.
+- Run `.agents/skills/verify-preface/verify.mts drive` to perform the complete sequence. Before confirmation, the engineer cannot see the commitment. Product sees DEMO-2 after confirmation.
 - The same drive reloads the engineer panel and checks the rationale, the Direct label and the absence of issue creation or confirmation controls.
+- The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. Once access is verified, confirm the original issue using the updated entry. Both issue links should be present.
 
 ## Gotchas
 
-A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixture seeds an unlinked confirmed commitment and supplies the Jira modal result. Its link survives UI reload within the drive only.
+A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures supply Jira’s modal result and in-memory storage. The first case starts with unlinked work. The retry case starts with an existing link.
