@@ -54,6 +54,13 @@ function projectFixture() {
       if (/\bopenSprints\b/i.test(jql)) {
         if (sprint.mode === "denied") return { ok: false, status: 403 };
         if (sprint.mode === "invalid") return response({ issues: [], isLast: "false" });
+        if (sprint.mode === "bad row") return response({ issues: [{ fields: {} }], isLast: true });
+        if (sprint.mode === "bad key") return response({ issues: [ticket("DEMO-2"), ticket("DEMO-3?bad")] });
+        if (sprint.mode === "blank summary") return response({ issues: [{ key: "DEMO-2", fields: { ...ticket("DEMO-2").fields, summary: " " } }] });
+        if (sprint.mode === "bad parent") return response({ issues: [{ key: "DEMO-2", fields: { ...ticket("DEMO-2").fields, parent: {} } }] });
+        if (sprint.mode === "no status") return response({ issues: [{ key: "DEMO-2", fields: { summary: "Validate" } }] });
+        if (sprint.mode === "duplicate") return response({ issues: [ticket("DEMO-2"), ticket("DEMO-2")] });
+        if (sprint.mode === "partial empty") return response({ issues: [], isLast: false, nextPageToken: "next" });
         if (sprint.mode === "conflict") return response({ issues: [ticket("DEMO-2")], isLast: true, nextPageToken: "next" });
         return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
       }
@@ -134,7 +141,7 @@ test("denied writes preserve stored values and hidden issues are absent from cal
 test("sprint resolution distinguishes empty, truncated and unavailable results", async () => {
   const { fixture, sprint } = projectFixture();
   await save(fixture, "Epic", { keys: "DEMO-1" });
-  await inSequence(["normal", "truncated", "empty", "denied", "invalid", "conflict"], async (mode) => {
+  await inSequence(["normal", "truncated", "empty", "denied", "invalid", "conflict", "bad row", "bad key", "blank summary", "bad parent", "no status", "duplicate", "partial empty"], async (mode) => {
     sprint.mode = mode;
     const view = await fixture.call();
     const keys = ["normal", "truncated"].includes(mode) ? ["DEMO-2"] : [];
@@ -145,7 +152,9 @@ test("sprint resolution distinguishes empty, truncated and unavailable results",
     if (!keys.length) {
       assert.match(view.notice, /\bsprints?\b/i);
       assert.match(view.notice, /entire project/i);
-      assert.match(view.notice, mode === "empty" ? /\b(?:no|none|empty|zero)\b/i : /unavailable|failed|could not|cannot/i);
+      if (mode === "partial empty") assert.match(view.notice, /partial|first page|incomplete/i);
+      else if (mode === "empty") assert.match(view.notice, /\b(?:no|zero|0)\s+(?:(?:visible|active|sprint|matching|open) )*(?:work|issues|tasks|results|sprints)\b|empty|none found/i);
+      else assert.match(view.notice, /unavailable|failed|could not|cannot|error/i);
     }
   });
 });

@@ -95,14 +95,17 @@ for (const outcome of ["empty", "unavailable"]) {
     const { origin, session } = await openApp(t, fixture);
     const engineer = session(outcome);
     const click = (name: string) => engineer("find", "role", "button", "click", "--name", name, "--exact");
-    const empty = /(?=[^\n]*\bsprints?\b)[^\n]*\b(?:no|none|empty|zero)\b/i;
-    const unavailable = /(?=[^\n]*\bsprints?\b)[^\n]*(?:unavailable|failed|could not|cannot)/i;
+    const empty = /\b(?:no|zero|0)\s+(?:(?:visible|active|sprint|matching|open) )*(?:work|issues|tasks|results|sprints)\b|empty|none found/i;
+    const unavailable = /unavailable|failed|could not|cannot|error/i;
     async function checkFallback() {
       await engineer("wait", "--load", "networkidle");
       const view = await engineer("snapshot");
       await checkSelection(engineer, "Entire project");
-      assert.match(view, outcome === "empty" ? empty : unavailable);
-      assert.doesNotMatch(view, outcome === "empty" ? unavailable : empty);
+      const notices = await engineer("find", "role", "status", "text", "--name", "Sprint results", "--exact");
+      assert.match(notices, /\bsprints?\b/i);
+      assert.match(notices, /entire project/i);
+      assert.match(notices, outcome === "empty" ? empty : unavailable);
+      assert.doesNotMatch(notices, outcome === "empty" ? unavailable : empty);
       assert.ok(view.includes(fixture.state.items[0].title), view);
       assert.match(view, /Plan the next integration/);
       assert.ok(view.includes(linked.title) && view.includes(linked.why), view);
@@ -120,8 +123,7 @@ for (const outcome of ["empty", "unavailable"]) {
     await engineer("wait", "--text", "New partner window");
     const recovered = await engineer("snapshot");
     await checkSelection(engineer, "Entire project");
-    assert.doesNotMatch(recovered, empty);
-    assert.doesNotMatch(recovered, unavailable);
+    assert.doesNotMatch(recovered, /status "Sprint results"/);
     assert.doesNotMatch(recovered, /DEMO-2/);
     await click("Active sprints");
     await engineer("wait", "--text", "DEMO-2");
