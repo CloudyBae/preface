@@ -18,15 +18,28 @@ async function workspace(t: import("node:test").TestContext, fixture = createFor
     await product("reload");
     await entireProject();
   }
+  async function checkField(label: string, expected: string) {
+    await product("find", "label", label, "click");
+    assert.equal((await product("get", "value", ":focus")).trim(), expected, label);
+  }
+  async function editSaved(type: string, title: string, reason: string, url?: string) {
+    await click("Edit");
+    await checkField("Type", type);
+    await checkField("Title", title);
+    await checkField("Why it matters", reason);
+    if (url) await checkField("Or external HTTPS link", url);
+  }
   async function removeEntry() {
     await product("find", "role", "button", "click", "--name", "Remove");
     await click("Confirm removal");
     await wait("Add context");
     await reloadProject();
+    await wait("Add an objective");
+    assert.deepEqual((await fixture.call()).items, []);
   }
   await product("open", origin);
   await entireProject();
-  return { fixture, origin, engineer, product, click, fill, wait, reloadProject, removeEntry };
+  return { fixture, origin, engineer, product, click, fill, wait, reloadProject, editSaved, removeEntry };
 }
 
 function jiraOnly(t: import("node:test").TestContext) {
@@ -36,7 +49,7 @@ function jiraOnly(t: import("node:test").TestContext) {
 }
 
 test("Product manages an unlinked objective in Jira alone while sprint and ticket views exclude it", async (t) => {
-  const { origin, engineer, product, click, fill, wait, reloadProject, removeEntry } = await jiraOnly(t);
+  const { origin, engineer, product, click, fill, wait, reloadProject, editSaved, removeEntry } = await jiraOnly(t);
   await product("find", "role", "button", "click", "--name", "Add context");
   await fill("Title", "Future export milestone");
   await fill("Why it matters", "Schedule customer validation.");
@@ -47,7 +60,7 @@ test("Product manages an unlinked objective in Jira alone while sprint and ticke
   await wait("Sprint work");
   assert.doesNotMatch(await product("snapshot"), /Future export milestone/);
   await click("Entire project");
-  await click("Edit");
+  await editSaved("Objective", "Future export milestone", "Schedule customer validation.");
   await fill("Why it matters", "Reserve a customer validation window.");
   await click("Save context");
   await wait("Reserve a customer validation window.");
@@ -60,14 +73,13 @@ test("Product manages an unlinked objective in Jira alone while sprint and ticke
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", "Refresh");
   assert.doesNotMatch(await engineer("snapshot"), /Future export milestone|Reserve a customer validation window/);
-  await click("Edit");
+  await editSaved("Objective", "Future export milestone", "Reserve a customer validation window.");
   await removeEntry();
-  await wait("Add an objective");
   assert.doesNotMatch(await product("snapshot"), /Future export milestone|Reserve a customer validation window/);
 });
 
 test("Product replaces and removes an HTTPS reference in Jira alone", async (t) => {
-  const { product, click, fill, wait, reloadProject, removeEntry } = await jiraOnly(t);
+  const { product, click, fill, wait, reloadProject, editSaved, removeEntry } = await jiraOnly(t);
   await product("find", "role", "button", "click", "--name", "Add context");
   await product("find", "label", "Type", "click");
   await product("select", ":focus", "Reference");
@@ -76,15 +88,10 @@ test("Product replaces and removes an HTTPS reference in Jira alone", async (t) 
   const link = "Or external HTTPS link";
   const original = "https://plan.example.org/early";
   const revised = "https://release.example.org/handoff";
-  async function editReference(expected: string) {
-    await click("Edit");
-    await product("find", "label", link, "click");
-    assert.equal((await product("get", "value", ":focus")).trim(), expected);
-  }
   await fill(link, original);
   await click("Save context");
   await wait("plan.example.org");
-  await editReference(original);
+  await editSaved("Reference", "Partner validation guide", "Coordinate release approval.", original);
   await fill(link, revised);
   await click("Save context");
   await wait("release.example.org");
@@ -94,7 +101,7 @@ test("Product replaces and removes an HTTPS reference in Jira alone", async (t) 
   assert.match(updated, /Partner validation guide/);
   assert.match(updated, /Coordinate release approval/);
   assert.doesNotMatch(updated, /plan\.example\.org/);
-  await editReference(revised);
+  await editSaved("Reference", "Partner validation guide", "Coordinate release approval.", revised);
   await removeEntry();
   assert.doesNotMatch(await product("snapshot"), /Partner validation guide|release\.example\.org/);
 });

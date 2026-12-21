@@ -33,6 +33,7 @@ test("Jira-only project creates, edits, reloads and removes every context type",
     const updated = (await fixture.call()).items.find(row => row.id === entry.id);
     assert.ok(updated);
     assert.equal(updated.title, item.title);
+    assert.equal(updated.type, type);
     if (type === "Reference") assert.equal(updated.url, "https://example.org/launch");
     assert.equal((await fixture.call({ action: "remove", id: entry.id, revision: (await fixture.call()).revision })).saved, true);
     assert.deepEqual((await fixture.call()).items, []);
