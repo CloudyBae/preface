@@ -61,12 +61,35 @@ test("Product confirms the new Jira link before the engineer sees its business r
   const commitment = project.split(/- article\b/).find((entry) => entry.includes(title));
   assert.ok(commitment);
   assert.match(commitment, /(?:button|link) "[^"]*\bDEMO-2\b/);
+  await engineer("open", origin + "/?engineer&workspace");
+  await engineer("wait", "--text", "Sprint work");
+  await engineer("wait", "--text", why);
+  const workspace = await engineer("snapshot");
+  assert.match(workspace, /Audit export validation/);
+  assert.doesNotMatch(workspace, /Create Jira issue|Confirm link/);
+  const sprintTask = await engineer("get", "text", '[aria-label="DEMO-2"]');
+  assert.ok(sprintTask.includes(why));
+  await engineer("click", '[aria-label="DEMO-2"] :is(button,a)');
+  const destination = JSON.parse(await engineer("eval", "window.location.pathname"));
+  assert.match(destination, /^\/browse\/DEMO-2$/);
+  const issueKey = destination.slice("/browse/".length);
+  await engineer("open", origin + "/?engineer&issue=" + issueKey);
+  await engineer("wait", "--text", why);
   await engineer("reload");
   await engineer("wait", "--text", why);
   const ticket = await engineer("snapshot");
   assert.match(ticket, /Audit export validation/);
+  assert.match(ticket, /(?:button|link) "[^"]*\bexample\.com\b/i);
   assert.match(ticket, /Direct/);
   assert.doesNotMatch(ticket, /Create Jira issue|Confirm link/);
+  const handoff = await fixture.call({}, { id: issueKey }, "engineer");
+  assert.equal(handoff.items.find((item) => item.title === title)?.url, source);
+  const commitmentId = fixture.state.items.find((item) => item.title === title)?.id;
+  assert.ok(commitmentId);
+  const beforeAttempt = structuredClone(fixture.state);
+  const forged = await fixture.call({ action: "linkCreated", id: commitmentId, issueIds: ["24"], revision: beforeAttempt.revision }, undefined, "engineer");
+  assert.ok(forged.error);
+  assert.deepEqual(fixture.state, beforeAttempt);
 });
 
 test("Product can recover a pending issue link without exposing a stale title", { timeout: 90000 }, async (t) => {
