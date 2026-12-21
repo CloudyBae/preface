@@ -28,8 +28,7 @@ test("active sprint reasons stay scoped, distinct and navigable", { timeout: 900
   assert.doesNotMatch(workspace, /Add context|Create Jira issue/);
   async function visit(key: string) {
     await engineer("find", "text", key, "click");
-    await engineer("wait", "--url", "**/browse/" + key);
-    assert.equal(new URL((await engineer("get", "url")).trim()).pathname, "/browse/" + key);
+    assert.equal((await engineer("get", "text", "#bridge-destination")).trim(), "/browse/" + key);
   }
   await visit("DEMO-2");
   await visit("DEMO-3");
