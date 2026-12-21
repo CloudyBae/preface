@@ -90,12 +90,13 @@ for (const outcome of ["empty", "unavailable"]) {
       },
     });
     const plan = { id: "future", type: "Commitment", title: "Partner window", why: "Plan the next integration.", status: "Target", keys: [], workScope: "unlinked" };
-    fixture.state = { revision: 1, items: [plan] };
+    const linked = { ...plan, id: "linked", title: "Logging rollout", why: "Meet the monitoring deadline.", keys: ["DEMO-5"], workScope: "linked" };
+    fixture.state = { revision: 1, items: [plan, linked] };
     const { origin, session } = await openApp(t, fixture);
     const engineer = session(outcome);
     const click = (name: string) => engineer("find", "role", "button", "click", "--name", name, "--exact");
-    const empty = /no (?:visible )?active sprint (?:work|issues|tasks)/i;
-    const unavailable = /sprint[^\n]*(?:unavailable|failed|could not)/i;
+    const empty = /(?=[^\n]*\bsprints?\b)[^\n]*\b(?:no|none|empty|zero)\b/i;
+    const unavailable = /(?=[^\n]*\bsprints?\b)[^\n]*(?:unavailable|failed|could not|cannot)/i;
     async function checkFallback() {
       await engineer("wait", "--load", "networkidle");
       const view = await engineer("snapshot");
@@ -104,6 +105,8 @@ for (const outcome of ["empty", "unavailable"]) {
       assert.doesNotMatch(view, outcome === "empty" ? unavailable : empty);
       assert.ok(view.includes(fixture.state.items[0].title), view);
       assert.match(view, /Plan the next integration/);
+      assert.ok(view.includes(linked.title) && view.includes(linked.why), view);
+      assert.match(view, /DEMO-5/);
       assert.doesNotMatch(view, /DEMO-2/);
     }
     await engineer("open", origin + "/?workspace");
@@ -112,7 +115,7 @@ for (const outcome of ["empty", "unavailable"]) {
     await checkFallback();
     await click("Entire project");
     active.push("DEMO-2");
-    fixture.state = { revision: 2, items: [{ ...plan, title: "New partner window" }] };
+    fixture.state = { revision: 2, items: [{ ...plan, title: "New partner window" }, linked] };
     await click("Refresh");
     await engineer("wait", "--text", "New partner window");
     const recovered = await engineer("snapshot");

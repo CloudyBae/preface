@@ -176,8 +176,9 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
           maxResults: 50,
         }),
       });
+      const hasMore = hasMoreIssues(result);
       sprint = result.issues.map(compact);
-      if (result.nextPageToken || result.isLast === false)
+      if (hasMore)
         notice = "Showing the first page of active sprint work.";
       else if (!sprint.length)
         notice = "No visible active sprint work. Showing Entire project.";
