@@ -9,6 +9,7 @@ entry_point: Entire project > Create Jira issue
 
 - Save a commitment with No work linked yet and find it only in Entire project after reload. source: ui/src/main.tsx#App
 - Open the Jira create dialog in the originating project with a safe summary. source: ui/src/create-jira-work.ts#createJiraWork
+- Cancel in Jira, then cancel the association after a successful creation. source: ui/src/main.tsx#App
 - Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -22,6 +23,7 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 - Run `.agents/skills/verify-preface/verify.mts drive` to perform the complete sequence. Before confirmation, the engineer cannot see the commitment. Product sees DEMO-2 after confirmation.
 - Inspect the captured Jira fields. Unlinked work without a page uses its title. An existing issue association or a Confluence page calls for a neutral summary. No rationale, source or associated key should enter the dialog.
 - The same drive reloads the engineer panel and checks the rationale, the Direct label and the absence of issue creation or confirmation controls.
+- Cancel the first Jira dialog. Create once on the second attempt and cancel confirmation. After reload the callback record contains one created issue, the commitment stays unlinked, and its revision stays the same.
 - The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. Once Product sees the updated entry, simulate a delay reading the new issue. Retry the same issue while Jira search remains unavailable. Both links should be saved, and the project view should hide the unverified entry.
 
 ## Gotchas

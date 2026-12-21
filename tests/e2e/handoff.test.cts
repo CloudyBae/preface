@@ -144,3 +144,46 @@ test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, 
   assert.equal(modalContext.data.context.summary, "Follow up on a Preface commitment");
   assert.doesNotMatch(JSON.stringify(modalContext), /Restricted renewal rationale|private customer exception|Example · v11|\b55\b/);
 });
+
+test("Product cancellation leaves an unlinked commitment intact", { timeout: 90000 }, async (t) => {
+  const fixture = createForgeFixture();
+  const title = "Cancel-safe commitment";
+  const why = "Keep the validation window visible.";
+  assert.equal((await fixture.call({ action: "save", revision: 0, item: {
+    type: "Commitment", title, why, status: "Confirmed", keys: "", workScope: "unlinked",
+  } })).saved, true);
+  const { session, origin } = await openApp(t, fixture);
+  const product = session("product");
+  const jiraResults = async () => JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
+  await product("open", origin);
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  await product("wait", "--text", title);
+  const saved = structuredClone(fixture.state);
+  assert.equal(saved.items[0].workScope, "unlinked");
+  assert.deepEqual(saved.items[0].keys, []);
+
+  await product("eval", "sessionStorage.setItem('cancelNextIssue', 'yes')");
+  await product("find", "role", "button", "click", "--name", "Create Jira issue");
+  await product("wait", "--text", "Cancel-safe commitment");
+  assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
+  assert.deepEqual(await jiraResults(), [[]]);
+  assert.deepEqual(fixture.state, saved);
+
+  await product("find", "role", "button", "click", "--name", "Create Jira issue");
+  await product("wait", "--text", "Confirm new issue link");
+  assert.deepEqual(await jiraResults(), [[], ["23"]]);
+  assert.match(await product("snapshot"), /\b23\b/);
+  await product("find", "role", "button", "click", "--name", "Cancel");
+  await product("wait", "--text", "Cancel-safe commitment");
+  await product("reload");
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  const reloaded = await product("snapshot");
+  assert.match(reloaded, /Cancel-safe commitment/);
+  assert.match(reloaded, /Keep the validation window visible\./);
+  assert.match(reloaded, /No work linked yet/);
+  assert.deepEqual(await jiraResults(), [[], ["23"]]);
+  assert.deepEqual((await fixture.call({}, { id: "23" }, "engineer")).items, []);
+  assert.deepEqual(fixture.state, saved);
+});
