@@ -13,6 +13,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Check the updated epic reason on two children. Distinguish project background from a ticket-specific reason. source: ui/src/main.tsx#App
 - Open a child whose commitment also links to its epic. Check for one copy marked Direct. source: ui/src/main.tsx#App
 - Move a ticket to a different parent. Refresh the open panel and check that neither the previous parent nor the shared grandparent contributes a reason. source: ui/src/main.tsx#App
+- Disclose partial sprint coverage and the 50-issue limit before the first task. source: ui/src/main.tsx#App
 - Fall back to Entire project when the sprint is empty or unavailable, including after refresh. source: ui/src/main.tsx#App
 - Read each active task’s direct and inherited reasons. Keep unrelated plans out of Active sprints. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
@@ -38,6 +39,8 @@ In Entire project, compare the project objective with the linked sprint objectiv
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. While Jira checks the links, Product cannot open Edit or Review on the previous results. If the lookup fails, refresh after recovery and confirm that the linked reason returns and the warning clears.
 
 Open Active sprints as an engineer. Check a task with a direct commitment and an epic requirement against a sibling that shares only the requirement. Follow each task to its Jira destination. With a relevant source unavailable, confirm the other reason stays readable and the task explains what it could not load.
+
+Compare a short page with a continuation token against an oversized response. The notice should precede the tasks and give the number displayed. Only the first 50 can appear.
 
 Try a search with no visible sprint work, then a failed search. Confirm the explanation distinguishes the two and a future commitment stays visible. Restore the sprint and refresh. An explicit Entire project selection should persist until you choose Active sprints.
 

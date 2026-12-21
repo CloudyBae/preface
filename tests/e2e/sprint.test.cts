@@ -98,3 +98,35 @@ test("a failed relevant source does not claim that the task has no rationale", {
   assert.match(onlyProtected, /Relevant source unavailable/);
   assert.doesNotMatch(onlyProtected, /No linked rationale yet|Keep signed validation/);
 });
+
+for (const count of [1, 51]) {
+  test(`sprint coverage is disclosed before work on ${count === 1 ? "a continuing page" : "an oversized page"}`, async (t) => {
+    const issues = Array.from({ length: count }, (_, index) => ({
+      key: "DEMO-" + (index + 2),
+      fields: { summary: "Task " + (index + 2), status: { name: "Open" } },
+    }));
+    const fixture = createForgeFixture({ requestJira(path, options, fallback) {
+      if (path.includes("/search/jql") && JSON.parse(options.body).jql.includes("openSprints")) {
+        const page = count === 1 ? { issues, nextPageToken: "next" } : { issues, isLast: true };
+        return { ok: true, json: () => page };
+      }
+      return fallback(path, options);
+    } });
+    const { origin, session } = await openApp(t, fixture);
+    const engineer = session("partial-" + count);
+    await engineer("open", origin + "/?engineer&workspace");
+    await engineer("wait", "--text", "Sprint work");
+    const view = await engineer("snapshot");
+    const firstTask = view.search(/\bDEMO-2\b/);
+    assert.ok(firstTask > 0);
+    const notice = view.slice(0, firstTask);
+    assert.match(notice, /partial|incomplete/i);
+    assert.match(notice, /\b50\b/);
+    assert.match(notice, count === 1 ? /\b1 issue\b/ : /\b50 issues\b/);
+    assert.match(view, /Task 2\b/);
+    if (count > 50) {
+      assert.match(view, /\bDEMO-51\b/);
+      assert.doesNotMatch(view, /\bDEMO-52\b|Task 52\b/);
+    }
+  });
+}

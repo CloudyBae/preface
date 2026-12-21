@@ -42,7 +42,7 @@ test("Jira-only project creates, edits, reloads and removes every context type",
 function projectFixture() {
   const parents = new Map<string, string>([["DEMO-1", ""], ["DEMO-2", "DEMO-1"], ["DEMO-3", "DEMO-1"], ["DEMO-4", "DEMO-3"], ["DEMO-5", ""], ["OTHER-1", ""]]);
   const hidden = new Set<string>();
-  const sprint = { mode: "normal" };
+  const sprint: { count: number; markers: Record<string, unknown> | null } = { count: 1, markers: { isLast: true } };
   function ticket(key: string) {
     const parent = parents.get(key);
     return { key, fields: { project: { id: key.startsWith("OTHER") ? "13" : "12" }, summary: key, status: { name: "Open" }, parent: parent ? { key: parent } : null } };
@@ -51,8 +51,9 @@ function projectFixture() {
     if (path.includes("/search/jql")) {
       const { jql } = JSON.parse(options.body);
       if (jql.includes("openSprints")) {
-        if (sprint.mode === "denied") return { ok: false, status: 403 };
-        return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
+        if (sprint.markers === null) return { ok: false, status: 403 };
+        const issues = Array.from({ length: sprint.count }, (_, index) => ticket("DEMO-" + (index + 2)));
+        return response({ issues, ...sprint.markers });
       }
       const keys = jql.match(/key\s+in\s*\(([^)]+)\)/i)[1].split(",").map((key: string) => key.trim());
       return response({ issues: keys.filter((key: string) => parents.has(key) && !hidden.has(key)).map(ticket) });
@@ -114,20 +115,31 @@ test("denied writes preserve stored values and hidden issues are absent from cal
   assert.deepEqual((await fixture.call()).items, before.items);
 });
 
-test("sprint resolution distinguishes empty, truncated and unavailable results", async () => {
+test("sprint resolution discloses incomplete pages and preserves only a safe capped list", async () => {
   const { fixture, sprint } = projectFixture();
   await save(fixture, "Epic", { keys: "DEMO-1" });
-  await inSequence(["normal", "truncated", "empty", "denied"], async (mode) => {
-    sprint.mode = mode;
+  const complete = /^$/;
+  const partial = /partial.*50\b/i;
+  const unavailable = /unavailable.*Entire project/i;
+  async function verifyPage(count: number, markers: typeof sprint.markers, shown: number, explanation: RegExp) {
+    Object.assign(sprint, { count, markers });
     const view = await fixture.call();
-    const keys = ["normal", "truncated"].includes(mode) ? ["DEMO-2"] : [];
-    assert.deepEqual(view.sprint.map((ticket: { key: string }) => ticket.key), keys);
-    assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, keys);
-    if (mode === "normal") assert.equal(view.notice, "");
-    if (mode === "truncated") assert.match(view.notice, /first page|partial/i);
-    if (mode === "denied") assert.match(view.notice, /unavailable.*Entire project/i);
-    if (mode === "empty") assert.match(view.notice, /no visible active sprint work.*Entire project/i);
-  });
+    const expected = Array.from({ length: shown }, (_, index) => "DEMO-" + (index + 2));
+    assert.deepEqual(view.sprint.map(ticket => ticket.key), expected);
+    assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, expected.slice(0, 2));
+    assert.match(view.notice, explanation);
+  }
+  await verifyPage(1, {}, 1, complete);
+  await verifyPage(49, { isLast: true }, 49, complete);
+  await verifyPage(50, { isLast: true, nextPageToken: null }, 50, complete);
+  await verifyPage(50, { nextPageToken: "next" }, 50, partial);
+  await verifyPage(1, { isLast: false }, 1, partial);
+  await verifyPage(51, { isLast: true }, 50, partial);
+  await verifyPage(0, { isLast: true }, 0, /no visible active sprint work.*Entire project/i);
+  await verifyPage(0, { nextPageToken: "next" }, 0, /partial.*Entire project/i);
+  await verifyPage(1, { isLast: 0, nextPageToken: false }, 0, unavailable);
+  await verifyPage(1, { isLast: true, nextPageToken: "unexpected" }, 0, unavailable);
+  await verifyPage(1, null, 0, unavailable);
 });
 
 test("context capacity and oversized inputs reject writes without losing existing items", async () => {

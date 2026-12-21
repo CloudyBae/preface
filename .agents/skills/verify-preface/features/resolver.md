@@ -13,6 +13,7 @@ entry_point: Jira project page or issue panel invoking workspace
 - Compare reviewed and current versions. source: src/rules.ts#freshness
 - Separate failed page reads from denied access and omit protected details in both cases. source: src/index.ts#source
 - Keep entries whose links all appear on a valid first page, mark the search partial and withhold entries with any unverified link. Reject malformed responses. source: src/index.ts#execute
+- Compare 49, 50 and 51 issues, with and without continuation. Reject inconsistent page markers. source: src/index.ts#hasMoreIssues
 - Distinguish an empty sprint from a failed search while preserving project context. source: src/index.ts#execute
 - Load, save, link, remove and review as the caller. source: src/index.ts#execute
 

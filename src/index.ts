@@ -5,6 +5,7 @@ interface JiraIssue {
   fields: { project: { id: string | number }; summary: string; parent?: { key: string }; status?: { name: string } };
 }
 interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: unknown }
+const SPRINT_LIMIT = 50;
 interface Permissions { permissions: Record<string, { havePermission: boolean } | undefined> }
 interface WorkspaceRequest {
   context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
@@ -171,14 +172,17 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
             project +
             " AND sprint in openSprints() ORDER BY key ASC",
           fields: ["summary", "parent", "status"],
-          maxResults: 50,
+          maxResults: SPRINT_LIMIT,
         }),
       });
-      sprint = result.issues.map(compact);
-      if (result.nextPageToken || result.isLast === false)
-        notice = "Showing the first page of active sprint work.";
-      else if (!sprint.length)
-        notice = "No visible active sprint work. Showing Entire project.";
+      const hasMore = hasMoreIssues(result);
+      sprint = result.issues.slice(0, SPRINT_LIMIT).map(compact);
+      if (!sprint.length)
+        notice = hasMore
+          ? "Partial sprint results. No issues on this page. Showing Entire project."
+          : "No visible active sprint work. Showing Entire project.";
+      else if (hasMore || result.issues.length > SPRINT_LIMIT)
+        notice = `Partial sprint results. Showing ${sprint.length} ${sprint.length === 1 ? "issue" : "issues"}. Preface shows up to ${SPRINT_LIMIT}.`;
     } catch {
       notice = "Sprint data unavailable. Showing Entire project.";
     }
