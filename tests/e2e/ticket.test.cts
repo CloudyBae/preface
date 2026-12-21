@@ -71,10 +71,13 @@ test("a link to both the child and its epic appears once as Direct", async (t) =
   const engineer = session("engineer");
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", item.why);
-  const text = await engineer("get", "text", "body");
-  assert.equal(text.match(/Validate the partner release/g)?.length, 1);
-  assert.match(text, /\bDirect\b/);
-  assert.doesNotMatch(text, /From DEMO-1/);
+  const panel = await engineer("snapshot");
+  const commitments = panel.split("\n").filter(line => line.includes('article "' + item.title + '"'));
+  assert.equal(commitments.length, 1, panel);
+  const entry = await engineer("find", "role", "article", "text", "--name", item.title, "--exact");
+  assert.ok(entry.includes(item.why));
+  assert.match(entry, /\bDirect\b/);
+  assert.doesNotMatch(entry, /From DEMO-1/);
 });
 
 function requirement(key: string, title: string) {
