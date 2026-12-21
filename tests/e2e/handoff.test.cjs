@@ -60,7 +60,10 @@ test("Product confirms the new Jira link before the engineer sees its business r
 
   const server = await serveApp(fixture);
   const origin = "http://127.0.0.1:" + server.address().port;
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  t.after(() => new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
   function session(role) {
     const name = `preface-${role}-${process.pid}`;
     const run = async (...args) => (await execute("agent-browser", ["--session", name, ...args], { timeout: 20000 })).stdout;
