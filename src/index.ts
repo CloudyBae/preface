@@ -90,7 +90,11 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     if (action === "linkCreated") {
       check(old && Array.isArray(payload.issueIds) && payload.issueIds.length > 0 &&
         payload.issueIds.length <= 8 && payload.issueIds.every((id) => typeof id === "string" && /^\d+$/.test(id)), "Invalid created issue IDs.");
-      const created = await Promise.all(payload.issueIds.map((id) => resolveWorkContext(id, project)));
+      const created = await Promise.all(payload.issueIds.map((id) => resolveWorkContext(id, project))).catch(() => null);
+      if (!created) return {
+        error: "Jira could not verify the new issue in this project. Check access or retry.",
+        retryLink: payload.revision === revision,
+      };
       const keys = [...new Set([...old.keys, ...created.map((item) => item.key)])];
       if (workScopeOf(old) === "project" || keys.length === old.keys.length)
         return { saved: true };
@@ -98,7 +102,11 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       check(keys.length <= 8, "Link limit is 8 issues.");
       old.keys = keys;
       old.workScope = "linked";
-      await kvs.set(key, { revision: revision + 1, items });
+      try {
+        await kvs.set(key, { revision: revision + 1, items });
+      } catch {
+        return { error: "Could not confirm the link was saved. Retry with the same issue.", retryLink: true };
+      }
       return { saved: true };
     }
     check(

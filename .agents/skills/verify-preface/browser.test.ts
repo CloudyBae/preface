@@ -175,6 +175,39 @@ test("a future page outage does not distract from available sprint work", async 
   assert.doesNotMatch(await product("snapshot"), /Next year|Private plans/i);
 });
 
+test("Product cannot open a stale editor or review while Jira rechecks access", { timeout: 30_000 }, async (t) => {
+  const gate = Promise.withResolvers<void>();
+  let refreshing = false;
+  const fixture = createForgeFixture({ requestJira(path, options, fallback) {
+    if (refreshing && path.includes("/search/jql") && !JSON.parse(options.body).jql.includes("openSprints"))
+      return { ok: true, json: async () => {
+        await gate.promise;
+        return { issues: [], isLast: false };
+      } };
+    return fallback(path, options);
+  } });
+  fixture.state = { revision: 1, items: [{
+    id: "decision", title: "Audit retention", why: "Archive after a month.", type: "Decision",
+    status: "Confirmed", keys: ["DEMO-1"], page: "55", reviewed: 10,
+  }] };
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("product");
+  await product("open", origin);
+  await product("wait", "--text", "Source updated");
+  const available = await product("snapshot");
+  assert.match(available, /button "Edit"(?! [^\n]*disabled)/);
+  assert.match(available, /button "Review"(?! [^\n]*disabled)/);
+  refreshing = true;
+  try {
+    await product("find", "role", "button", "click", "--name", "Refresh", "--exact");
+    assert.doesNotMatch(await product("snapshot"), /button "(?:Edit|Review)"(?! [^\n]*disabled)/);
+  } finally {
+    gate.resolve();
+  }
+  await product("wait", "--text", "Some issue links could not be checked");
+  assert.doesNotMatch(await product("snapshot"), /Audit retention|Archive after a month|DEMO-1\b/);
+});
+
 test("issue panel retries a failed Jira association lookup while keeping independent rationale", async (t) => {
   let failAssociations = false;
   const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {

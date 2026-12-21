@@ -89,12 +89,18 @@ function App() {
     fail("");
     try {
       if (change && data) {
-        const response = await invoke<{ saved: true } | { error: string }>("workspace", {
+        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean }>("workspace", {
           ...change,
           revision: data.revision,
         });
         const result = "body" in response ? response.body : response;
-        if ("error" in result) throw new Error(result.error);
+        if ("error" in result) {
+          if (change.action === "linkCreated" && result.retryLink) {
+            fail(result.error);
+            return;
+          }
+          throw new Error(result.error);
+        }
         edit(null);
         inspect(null);
         confirmLink(null);
@@ -174,7 +180,7 @@ function App() {
     admin &&
     !x.restricted && (
       <div className="row">
-        <button onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
+        <button disabled={busy} onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
           Edit
         </button>
         <button disabled={creating || busy || x.keys.length >= 8} onClick={() => create(x)}>Create Jira issue</button>
@@ -433,7 +439,7 @@ function App() {
       {changed.map((x) => (
         <div key={x.id} className="notice">
           <strong>Source updated · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button onClick={() => inspect(x)}>Review</button>
+          {x.source.version} <button disabled={busy} onClick={() => inspect(x)}>Review</button>
         </div>
       ))}
       {!list.length && data.associationStatus !== "partial" && (
