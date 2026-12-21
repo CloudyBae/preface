@@ -19,7 +19,6 @@ async function workspace(t: import("node:test").TestContext, fixture = createFor
     await entireProject();
   }
   async function removeEntry() {
-    await click("Edit");
     await product("find", "role", "button", "click", "--name", "Remove");
     await click("Confirm removal");
     await wait("Add context");
@@ -61,6 +60,7 @@ test("Product manages an unlinked objective in Jira alone while sprint and ticke
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", "Refresh");
   assert.doesNotMatch(await engineer("snapshot"), /Future export milestone|Reserve a customer validation window/);
+  await click("Edit");
   await removeEntry();
   await wait("Add an objective");
   assert.doesNotMatch(await product("snapshot"), /Future export milestone|Reserve a customer validation window/);
@@ -73,11 +73,19 @@ test("Product replaces and removes an HTTPS reference in Jira alone", async (t) 
   await product("select", ":focus", "Reference");
   await fill("Title", "Partner validation guide");
   await fill("Why it matters", "Coordinate release approval.");
-  await fill("Or external HTTPS link", "https://plan.example.org/early");
+  const link = "Or external HTTPS link";
+  const original = "https://plan.example.org/early";
+  const revised = "https://release.example.org/handoff";
+  async function editReference(expected: string) {
+    await click("Edit");
+    await product("find", "label", link, "click");
+    assert.equal((await product("get", "value", ":focus")).trim(), expected);
+  }
+  await fill(link, original);
   await click("Save context");
   await wait("plan.example.org");
-  await click("Edit");
-  await fill("Or external HTTPS link", "https://release.example.org/handoff");
+  await editReference(original);
+  await fill(link, revised);
   await click("Save context");
   await wait("release.example.org");
   await reloadProject();
@@ -86,6 +94,7 @@ test("Product replaces and removes an HTTPS reference in Jira alone", async (t) 
   assert.match(updated, /Partner validation guide/);
   assert.match(updated, /Coordinate release approval/);
   assert.doesNotMatch(updated, /plan\.example\.org/);
+  await editReference(revised);
   await removeEntry();
   assert.doesNotMatch(await product("snapshot"), /Partner validation guide|release\.example\.org/);
 });
