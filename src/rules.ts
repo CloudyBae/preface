@@ -60,6 +60,7 @@ function clean(input: Record<string, unknown>): ContextDraft {
     "Use the numeric Confluence page ID.",
   );
   check(!page || !out.url, "Choose a page ID or an external URL.");
+  check(input.keys === undefined || typeof input.keys === "string", "Enter Jira keys as text.");
   const keys = [
     ...new Set(
       textValue(input.keys || "")
@@ -74,7 +75,8 @@ function clean(input: Record<string, unknown>): ContextDraft {
     "Enter up to 8 Jira keys, separated by commas.",
   );
   check(!textValue(input.keys || "").trim() || keys.length, "Enter a Jira key.");
-  const workScope = input.workScope ?? workScopeOf({ keys });
+  check(input.workScope === undefined || typeof input.workScope === "string", "Choose a valid work scope.");
+  const workScope = input.workScope === undefined ? workScopeOf({ keys }) : input.workScope;
   check(workScope === "project" || workScope === "linked" || workScope === "unlinked", "Invalid work scope.");
   check((workScope === "linked") === Boolean(keys.length), "Select linked work and enter its issue keys, or choose a scope without keys.");
   return { ...out, keys, workScope, page };

@@ -261,6 +261,7 @@ function App() {
           {field("owner", "Owner name")}
           {field("status", "Status", ["Confirmed", "Target", "Proposed"])}
           {field("date", "Relevant date", null, "date")}
+          {draft.type === "Commitment" && <small>In Why it matters, explain why this date matters to the customer or beneficiary.</small>}
           <label>Applies to
             <select value={draft.workScope} onChange={(event) => edit({ ...draft, workScope: event.target.value, keys: "" })}>
               <option value="unlinked">No work linked yet</option>
@@ -268,8 +269,13 @@ function App() {
               <option value="linked">Specific Jira work</option>
             </select>
           </label>
-          {draft.workScope === "linked" && field("keys", "Jira keys or IDs, comma separated")}
+          <small>Project-wide context is visible across this Jira project and can reach authorized coding agents.</small>
+          {draft.workScope === "linked" && <>
+            {field("keys", "Jira keys or IDs, comma separated")}
+            <small>Use keys such as DEMO-2, or its numeric issue ID. A linked parent applies one level down.</small>
+          </>}
           {field("page", "Confluence page ID · optional, same site")}
+          <small>Find the numeric page ID in the Confluence page URL.</small>
           {field("url", "Or external HTTPS link", null, "url")}
           {alerts}
           <div className="row">
@@ -294,13 +300,16 @@ function App() {
               </button>
             )}
             {draft.confirm && draft.id && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => draft.id && run({ action: "remove", id: draft.id })}
-              >
-                Confirm removal
-              </button>
+              <>
+                <p>Remove “{data.items.find((item) => item.id === draft.id)?.title || draft.title}” from Preface. Its Jira issues and Confluence page will stay intact.</p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => draft.id && run({ action: "remove", id: draft.id })}
+                >
+                  Confirm removal
+                </button>
+              </>
             )}
           </div>
         </form>

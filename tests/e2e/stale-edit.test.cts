@@ -24,14 +24,14 @@ test("Product keeps a stale draft available while reconciling a newer saved comm
   } })).saved, true);
   const otherEditor = structuredClone(fixture.state);
   await product("find", "role", "button", "click", "--name", "Save context");
-  await product("wait", "[role=alert]");
+  await product("wait", "--load", "networkidle");
+  assert.deepEqual(fixture.state, otherEditor);
   const staleForm = await product("snapshot");
   const feedback = await product("find", "role", "alert", "text");
   assert.match(feedback, /cancel|close|exit|leave/i);
   assert.match(feedback, /refresh|reload|latest/i);
   assert.match(staleForm, /Proposed partner validation window/);
   assert.match(staleForm, /Allow three weeks for validation\./);
-  assert.deepEqual(fixture.state, otherEditor);
 
   await product("find", "role", "button", "click", "--name", "Cancel", "--exact");
   await product("find", "role", "button", "click", "--name", "Refresh", "--exact");
