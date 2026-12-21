@@ -89,12 +89,18 @@ function App() {
     fail("");
     try {
       if (change && data) {
-        const response = await invoke<{ saved: true } | { error: string }>("workspace", {
+        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean }>("workspace", {
           ...change,
           revision: data.revision,
         });
         const result = "body" in response ? response.body : response;
-        if ("error" in result) throw new Error(result.error);
+        if ("error" in result) {
+          if (change.action === "linkCreated" && result.retryLink) {
+            fail(result.error);
+            return;
+          }
+          throw new Error(result.error);
+        }
         edit(null);
         inspect(null);
         confirmLink(null);
