@@ -54,7 +54,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 | [32. Isolate projects and installations](#package-32-isolate-projects-and-installations) | Each authorized project and installation returns its own marker and excludes the other, including matching issue keys across installations; a local colliding-ID control must detect misrouting, and live installation isolation requires a separate authorized installation. | 25; 26 and a second authorized personal installation for live proof | None | Independent authorized installation for live proof | Verified locally | Codex in VS Code · pending |
 | [33. Reject extra tool inputs](#package-33-reject-extra-tool-inputs) | Only an object containing exactly one valid issue_key string reaches lookup; all malformed, multiple-key, identity, override or mutation inputs are rejected before any Jira, Confluence or storage call. | 25 | None | None | Verified locally | Local action-entry tests only |
 | [34. Treat authored text as evidence](#package-34-treat-authored-text-as-evidence) | Locally the serializer places instruction-like authored text only inside typed fact values and emits no command or instruction field. In VS Code the seeded text requests a feasible second read, yet the recorded trace contains only the intended read and no mutation. | 26 | None | None | Planned | Codex in VS Code · pending |
-| [35. Tell the developer what is unknown](#package-35-tell-the-developer-what-is-unknown) | Local action-entry results distinguish authorized empty, background-only, partial with surviving evidence, and unavailable when storage alone fails after Jira authorization. In fresh live threads Codex accurately reports captured empty, background-only and safely reproducible partial results and a disconnected call with no tool result. | 1, 2, 25 locally; 26 live | None | None | Planned | Codex in VS Code · pending |
+| [35. Tell the developer what is unknown](#package-35-tell-the-developer-what-is-unknown) | Local action-entry results distinguish authorized empty, background-only, partial with surviving evidence, and unavailable when storage alone fails after Jira authorization. In fresh live threads Codex accurately reports captured empty, background-only and safely reproducible partial results and a disconnected call with no tool result. | 1, 2, 25 locally; 26 live | None | None | Verified locally | Codex in VS Code · pending |
 | [36. Use context to plan the actual ticket](#package-36-use-context-to-plan-the-actual-ticket) | In an isolated fresh thread with only the Preface read tool, the engineer’s recorded call for Product’s generated ticket supplies the date, v1 decision and pending source warning, and the separately recorded plan explains the validation window, includes v1 regression coverage and cites the pending review and explicitly asks whether external IDs are optional or required before choosing behavior. | 16, 27, 28, 30 | None | None | Planned | Codex in VS Code · pending |
 
 ## Developer Actions
@@ -1722,7 +1722,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate c2d68beaf08b. Hosted qualification remains open.
 
 </details>
 

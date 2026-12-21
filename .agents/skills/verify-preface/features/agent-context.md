@@ -22,7 +22,13 @@ Run `.agents/skills/verify-preface/verify.mts drive agent-context` from a prepar
 
 Compare a Jira permission denial with a missing issue. Both should give the same response, including status, with no private identifiers or facts. Check missing consent separately. Remove the engineer’s project access, verify that another project and Product still work, then restore access. For page-only denial the independent Jira fact must remain visible with no clue to the protected entry. Check that the app credential works in a separate control and stays unused during the action.
 
-Try a mismatched installation and a page outage. An incomplete source check must distinguish partial evidence from a successful empty lookup.
+Try a mismatched installation and compare these results on an authorized ticket.
+
+- A successful empty lookup has no entries. Project background keeps its project origin.
+- During a page outage or a failed association search, expect a partial result containing only independently verified facts.
+- With Jira still available, make the storage read fail. Expect an unavailable result with no entries. Restore storage and check the original fact again. A Jira outage should also return unavailable.
+
+A disconnected client produces no tool result. Check that separately in the [live client](live-agent.md).
 
 Use one caller across two project keys and two synthetic installations. The installations deliberately share a Jira issue key and project ID. Compare each result with the independently seeded fact for that project and site. Check that a reader authorized only for the second project cannot read the first.
 
