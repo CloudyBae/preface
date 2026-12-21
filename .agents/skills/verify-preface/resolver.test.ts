@@ -1,6 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
-const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
+const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
   await cases.reduce((previous, value) => previous.then(() => check(value)), Promise.resolve());
@@ -55,8 +55,8 @@ function projectFixture() {
         if (sprint.mode === "denied") return { ok: false, status: 403 };
         return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
       }
-      const keys = jql.match(/key\s+in\s*\(([^)]+)\)/i)[1].split(",").map((key: string) => key.trim());
-      return response({ issues: keys.filter((key: string) => parents.has(key) && !hidden.has(key)).map(ticket) });
+      const candidates = [...parents.keys()].filter(key => !hidden.has(key)).map(ticket);
+      return response({ issues: candidates.filter(matchesAssociation(jql)) });
     }
     const locator = path.match(/\/issue\/([^?]+)\?/)?.[1];
     const key = locator === "23" ? "DEMO-2" : locator;
@@ -65,6 +65,20 @@ function projectFixture() {
   } });
   return { fixture, parents, hidden, sprint };
 }
+
+test("an invalid issue context cannot reveal project drafts", async () => {
+  const { fixture } = projectFixture();
+  const title = "Plan the next customer launch";
+  await save(fixture, title, { workScope: "unlinked" });
+  const workspace = await fixture.call({}, undefined, "engineer");
+  assert.equal(workspace.items[0].title, title);
+  await inSequence(["", "  ", "DEMO-1?fields=project"], async id => {
+    const denied = await fixture.call({}, { id }, "engineer");
+    assert.ok(denied.error);
+    assert.equal(denied.items, undefined);
+    assert.ok(!JSON.stringify(denied).includes(title));
+  });
+});
 
 test("issue resolution distinguishes direct, inherited, moved, grandchild, unrelated and unlinked work", async () => {
   const { fixture, parents } = projectFixture();
@@ -101,6 +115,9 @@ test("denied writes preserve stored values and hidden issues are absent from cal
     assert.deepEqual((await fixture.call()).items, before.items);
   });
   await inSequence(["OTHER-1", "DEMO-999"], async (key) => {
+    const denied = await fixture.call({}, { id: key }, "engineer");
+    assert.ok(denied.error);
+    assert.equal(denied.items, undefined);
     assert.ok((await fixture.call({ action: "save", revision, item: draft("Foreign", { keys: key }) })).error);
     assert.deepEqual((await fixture.call()).items, before.items);
   });

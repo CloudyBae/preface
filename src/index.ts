@@ -41,15 +41,13 @@ function compact(i: JiraIssue) {
     status: i.fields.status?.name || "",
   };
 }
-async function issue(id: string, project: string) {
-  const i = await jira<JiraIssue>(
+async function resolveWorkContext(id: string, expectedProject?: string) {
+  const result = await jira<JiraIssue>(
     route`/rest/api/3/issue/${id}?fields=project,parent,summary,status`,
   );
-  check(
-    String(i.fields.project.id) === project,
-    "Choose an issue in this project.",
-  );
-  return compact(i);
+  const project = String(result.fields.project.id);
+  check(expectedProject === undefined || project === expectedProject, "Choose an issue in this project.");
+  return { project, ...compact(result) };
 }
 type SourceResult =
   | { status: "available"; page: { title: string; version: number } }
@@ -74,11 +72,14 @@ async function source(id: string): Promise<SourceResult> {
   }
 }
 async function execute({ context, payload = {} }: WorkspaceRequest) {
-  const project = String(context.extension.project?.id);
-  check(
-    context.accountId && /^\d+$/.test(project),
-    "Open this app in a Jira project.",
-  );
+  const expectedProject = context.extension.project?.id;
+  check(context.accountId, "Open this app in a Jira project.");
+  const focus = context.extension.issue?.id;
+  check(context.extension.issue === undefined || (typeof focus === "string" && /^(?:[A-Z][A-Z0-9_]*-)?\d+$/.test(focus)),
+    "Open a valid Jira issue.");
+  const current = focus ? await resolveWorkContext(focus, expectedProject) : null;
+  const project = current?.project ?? String(expectedProject);
+  check(/^\d+$/.test(project), "Open this app in a Jira project.");
   const { permissions: p } = await jira<Permissions>(
     route`/rest/api/3/mypermissions?projectId=${project}&permissions=BROWSE_PROJECTS,ADMINISTER_PROJECTS`,
   );
@@ -93,13 +94,13 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     const old = items.find((x) => x.id === id);
     check(!id || old, "Unknown item.");
     if (old) {
-      await Promise.all(old.keys.map((key) => issue(key, project)));
+      await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)));
       if (old.page) check((await source(old.page)).status === "available", "Source unavailable.");
     }
     if (action === "linkCreated") {
       check(old && Array.isArray(payload.issueIds) && payload.issueIds.length > 0 &&
         payload.issueIds.length <= 8 && payload.issueIds.every((id) => typeof id === "string" && /^\d+$/.test(id)), "Invalid created issue IDs.");
-      const created = await Promise.all(payload.issueIds.map((id) => issue(id, project))).catch(() => null);
+      const created = await Promise.all(payload.issueIds.map((id) => resolveWorkContext(id, project))).catch(() => null);
       if (!created) return {
         error: "Jira could not verify the new issue in this project. Check access or retry.",
         retryLink: payload.revision === revision,
@@ -130,7 +131,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         : item);
       draft.keys = [
         ...new Set(
-          (await Promise.all(draft.keys.map((k) => issue(k, project)))).map(
+          (await Promise.all(draft.keys.map((k) => resolveWorkContext(k, project)))).map(
             (i) => i.key,
           ),
         ),
@@ -158,8 +159,6 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     await kvs.set(key, { revision: revision + 1, items });
     return { saved: true };
   }
-  const focus = context.extension.issue?.id;
-  const current = focus ? await issue(focus, project) : null;
   const applicable = current ? items.filter((item) => relation(item, current)) : items;
   let sprint: ReturnType<typeof compact>[] = [],
     notice = "";

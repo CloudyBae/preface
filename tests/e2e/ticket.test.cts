@@ -1,0 +1,58 @@
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const { test }: typeof import("node:test") = require("node:test");
+const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
+const { openApp, backgroundOnly }: import("./support.cts").Tools = require("./support.cts");
+
+test("editing an epic commitment updates its children and leaves project background on unrelated work", { timeout: 90000 }, async (t) => {
+  const fixture = createForgeFixture();
+  const title = "Partner validation window";
+  const direct = "Retain the partner's external identifier.";
+  const previous = "Allow two weeks for partner validation.";
+  const updated = "Allow three weeks for partner validation.";
+  const background = "The team supports the customer migration.";
+  fixture.state = { revision: 0, items: [
+    { id: "direct", type: "Requirement", title: "External IDs", why: direct, status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
+    { id: "objective", type: "Objective", title: "Migration objective", why: background, status: "Confirmed", keys: [], workScope: "project", page: "" },
+    { id: "commitment", type: "Commitment", title, why: previous, status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "" },
+  ] };
+  async function checkReasons(reason: string) {
+    const project = ["Migration objective", background, "Project"];
+    await Promise.all(["DEMO-2", "DEMO-3", "DEMO-5"].map(async (key) => {
+      const result = await fixture.call({}, { id: key }, "engineer");
+      const visible = result.items.map((item) => [item.title, item.why, item.origin]);
+      const expected = key === "DEMO-5" ? [project] : [project, [title, reason, "From DEMO-1"]];
+      if (key === "DEMO-2") expected.push(["External IDs", direct, "Direct"]);
+      assert.deepEqual(new Set(visible), new Set(expected), key);
+    }));
+  }
+  await checkReasons(previous);
+  assert.equal((await fixture.call({
+    action: "save", id: "commitment", revision: 0,
+    item: { type: "Commitment", title, why: updated, status: "Confirmed", keys: "DEMO-1" },
+  })).saved, true);
+  const { session, origin } = await openApp(t, fixture);
+
+  await checkReasons(updated);
+
+  await Promise.all(["DEMO-2", "DEMO-3"].map(async (key) => {
+    const engineer = session("engineer-" + key);
+    await engineer("open", origin + "/?engineer&issue=" + key);
+    await engineer("wait", "--text", updated);
+    const panel = await engineer("snapshot");
+    assert.match(panel, /Partner validation window/);
+    assert.ok(!panel.includes(previous));
+    assert.equal(panel.includes(direct), key === "DEMO-2", key);
+    assert.equal(panel.includes("External IDs"), key === "DEMO-2", key);
+    assert.match(panel, /From DEMO-1/);
+    assert.doesNotMatch(panel, backgroundOnly);
+  }));
+  const unrelated = session("engineer-DEMO-5");
+  await unrelated("open", origin + "/?engineer&issue=DEMO-5");
+  await unrelated("wait", "--text", background);
+  const panel = await unrelated("snapshot");
+  assert.match(panel, /Migration objective/);
+  assert.match(panel, backgroundOnly);
+  assert.ok((await unrelated("find", "role", "status", "text", "--name", "Project background only", "--exact")).trim());
+  assert.ok(!panel.includes(direct));
+  assert.doesNotMatch(panel, /External IDs|Partner validation window|Allow three weeks for partner validation/);
+});

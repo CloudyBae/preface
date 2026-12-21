@@ -11,25 +11,34 @@ type Call = {
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
 export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; call: Call};
-export type Tools = {createForgeFixture: typeof createForgeFixture};
+export type Tools = {createForgeFixture: typeof createForgeFixture; matchesAssociation: typeof matchesAssociation};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
 const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
+
+function matchesAssociation(jql: string) {
+  const project = jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+  const keys = jql.match(/\bkey\s+in\s*\(([^)]+)\)/i)?.[1].split(",").map(key => key.trim().replaceAll('"', ""));
+  if (!project || !keys) throw new Error("Expected a project and issue keys");
+  return (issue: { key: string; fields: { project: { id: string } } }) =>
+    issue.fields.project.id === project && keys.includes(issue.key);
+}
 
 function createForgeFixture(overrides: {requestJira?: Override} = {}) {
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
   const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
     set state(next: State) { stored = next; }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
-  const ticket = {
-    key: "DEMO-2",
-    fields: {
-      project: { id: "12" },
-      parent: { key: "DEMO-1" },
-      summary: "Validate",
-      status: { name: "Open" },
-    },
-  };
+  const tickets = [
+    { id: "21", key: "DEMO-1", parent: "", summary: "Epic" },
+    { id: "23", key: "DEMO-2", parent: "DEMO-1", summary: "Validate" },
+    { id: "24", key: "DEMO-3", parent: "DEMO-1", summary: "Ship" },
+    { id: "26", key: "DEMO-5", parent: "", summary: "Logging" },
+  ].map(({ id, key, parent, summary }) => ({ id, key, fields: {
+    project: { id: "12" }, parent: parent ? { key: parent } : undefined,
+    summary, status: { name: "Open" },
+  } }));
+  const byId = (id: string) => tickets.find((ticket) => ticket.id === id || ticket.key === id);
   function requestJira(path: string, options: RequestOptions) {
     if (path.includes("/mypermissions")) {
       return ok({ permissions: {
@@ -38,11 +47,15 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
       } });
     }
     if (path.includes("/search/jql")) {
-      if (JSON.parse(options.body).jql.includes("openSprints")) return ok({ issues: [ticket] });
-      return ok({ issues: fixture.access ? [ticket, { key: "DEMO-1" }] : [] });
+      const { jql }: { jql: string } = JSON.parse(options.body);
+      if (jql.includes("openSprints")) return ok({ issues: [tickets[1]] });
+      return ok({ issues: fixture.access ? tickets.filter(matchesAssociation(jql)) : [] });
     }
-    if (/\/issue\/(?:23|DEMO-2)\?/.test(path)) return ok(ticket);
-    if (path.includes("/issue/DEMO-1?")) return ok({ ...ticket, key: "DEMO-1", fields: { ...ticket.fields, parent: null } });
+    const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];
+    if (issueId) {
+      const ticket = byId(issueId);
+      return ticket ? ok({ key: ticket.key, fields: ticket.fields }) : { ok: false, status: 404 };
+    }
     throw new Error("Unexpected test Jira request: " + path);
   }
   const kvs = {
@@ -89,4 +102,4 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
   return fixture;
 }
 
-module.exports = { createForgeFixture };
+module.exports = { createForgeFixture, matchesAssociation };
