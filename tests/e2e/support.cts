@@ -48,7 +48,7 @@ async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
   return server;
 }
 
-const backgroundOnly = /\b(?:no|without)\b.*\b(?:ticket|issue|linked)\b.*\b(?:reason|rationale|context)\b|\bonly project (?:background|context)\b|\bproject (?:background|context) only\b/i;
+const backgroundOnly = /\bstatus "Project background only"/;
 export type Tools = {openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
