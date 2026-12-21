@@ -26,8 +26,8 @@ test("Product confirms the new Jira link before the engineer sees its business r
   await product("reload");
   await product("wait", "--text", "Entire project");
   await product("find", "role", "button", "click", "--name", "Entire project");
-  await product("wait", "--text", "No work linked yet");
-  const saved = await product("snapshot");
+  await product("wait", "--text", title);
+  const saved = await product("find", "role", "article", "text", "--name", title, "--exact");
   assert.match(saved, /\bCommitment\b/);
   assert.match(saved, /Audit export validation/);
   assert.match(saved, /No work linked yet/);
