@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
+import { SourceReview } from "./source-review.tsx";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
 import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
 import type { WorkScope } from "../../src/shared/work-scope.ts";
@@ -80,7 +81,7 @@ function App() {
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [draft, edit] = useState<Draft | null>(null),
-    [review, inspect] = useState<Review | null>(null),
+    [reviewId, inspect] = useState<string | null>(null),
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
     [scope, choose] = useState("auto");
@@ -117,8 +118,13 @@ function App() {
         const denied = entry ? "restricted" in entry && entry.restricted : result.associationStatus === "complete";
         confirmLink(result.admin && !denied ? { ...pending, verified: !!entry } : null);
       }
+      if (reviewId && !change && !result.items.some((item) => item.id === reviewId && "source" in item && item.freshness === "Review needed")) inspect(null);
       set(result);
     } catch (e) {
+      if (!change) {
+        inspect(null);
+        set(undefined);
+      }
       if (pending) confirmLink((open) => open && { ...open, verified: false });
       fail((e instanceof Error && e.message) || "Check Forge logs and site permissions.");
     } finally {
@@ -148,6 +154,7 @@ function App() {
   );
   const onlyBackground = list.length > 0 && list.every((item) => workScopeOf(item) === "project");
   const changed = list.filter((x): x is Review => x.source !== undefined && x.freshness === "Review needed");
+  const review = reviewId ? changed.find((x) => x.id === reviewId) : undefined;
   const entireProject = !current && !active;
   const objectives = list.filter(
     (x) => x.type === "Objective" && !x.restricted && x.status === "Confirmed",
@@ -316,66 +323,21 @@ function App() {
       </main>
     );
   }
-  const inherited = review?.keys.length ? review.matches.filter(key => !review.keys.includes(key)) : [];
   if (review)
     return (
-      <main className="form">
-        <h2>Review source update</h2>
-        <h3>{review.title}</h3>
-        <p className="notice">
-          Reviewed v{review.reviewed} → current v{review.source.version}
-        </p>
-        <p>
-          Open the page history and compare these versions. A page edit may
-          leave the requirement unchanged.
-        </p>
-        <button
-          onClick={() =>
-            router.open("/wiki/pages/viewpage.action?pageId=" + review.page)
-          }
-        >
-          Open Confluence ↗
-        </button>
-        <h3>Explicit links</h3>
-        {review.keys.length
-          ? review.keys.map((k) => <Ticket key={k} k={k} />)
-          : workScopeOf(review) === "unlinked" ? "No work linked yet" : "Entire project"}
-        {inherited.length > 0 && (
-          <>
-            <h3>Inherited matches in this view</h3>
-            {inherited.map((k) => <Ticket key={k} k={k} />)}
-            <p>Other tickets may also inherit this context.</p>
-          </>
-        )}
-        <p>
-          Marking this context item reviewed applies to everyone. It leaves Jira
-          tickets unchanged.
-        </p>
+      <>
         {alerts}
-        {admin && (
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() =>
-              run({
-                action: "review",
-                id: review.id,
-                version: review.source.version,
-              })
-            }
-          >
-            Mark v{review.source.version} reviewed
-          </button>
-        )}
-        <button
-          onClick={() => {
-            inspect(null);
-            fail("");
-          }}
-        >
-          Back
-        </button>
-      </main>
+        <SourceReview
+          review={review}
+          admin={admin}
+          busy={busy}
+          renderTicket={(key) => <Ticket k={key} />}
+          onOpen={() => router.open("/wiki/pages/viewpage.action?pageId=" + review.page)}
+          onRefresh={() => run()}
+          onBack={() => { inspect(null); fail(""); }}
+          onReview={() => run({ action: "review", id: review.id, version: review.source.version })}
+        />
+      </>
     );
   function card(x: Item) {
     return (
@@ -453,7 +415,7 @@ function App() {
       {changed.map((x) => (
         <section key={x.id} className="notice" aria-label={x.title}>
           <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button disabled={busy} onClick={() => inspect(x)}>Review</button>
+          {x.source.version} <button disabled={busy} onClick={() => inspect(x.id)}>Review</button>
         </section>
       ))}
       {hero && <div className="hero">{card(hero)}</div>}
