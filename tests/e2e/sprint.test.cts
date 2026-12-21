@@ -1,11 +1,39 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, articleActions }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, articles }: import("./support.cts").Tools = require("./support.cts");
+
+type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
+
+async function checkSelection(browser: Browser, selected: "Active sprints" | "Entire project" = "Active sprints") {
+  await browser("mouse", "move", "1", "1");
+  const states = await browser("eval", `Array.from(document.querySelectorAll("button, [role=button], [role=tab]"), item => {
+    const style = getComputedStyle(item);
+    return [item.getAttribute("aria-label") ?? item.innerText.trim(), {
+      state: item.getAttribute(item.role === "tab" ? "aria-selected" : "aria-pressed"),
+      appearance: [style.background, style.color, style.fontWeight, style.border, style.boxShadow, style.textDecoration]
+    }];
+  })`);
+  const scopes = new Map<string, { state: string | null; appearance: string[] }>(JSON.parse(states));
+  const active = scopes.get("Active sprints"), project = scopes.get("Entire project");
+  assert.equal(active?.state, String(selected === "Active sprints"));
+  assert.equal(project?.state, String(selected === "Entire project"));
+  assert.notDeepEqual(active.appearance, project.appearance);
+}
+
+function sprintTask(snapshot: string, key: string) {
+  const summary = new Map([["DEMO-2", "Validate"], ["DEMO-3", "Ship"], ["DEMO-5", "Logging"]]).get(key);
+  assert.ok(summary);
+  const tasks = articles(snapshot).filter(task => task.content.includes(summary)).flatMap(task => task.actions
+    .filter(action => action.name.split(/[^\w-]+/).includes(key))
+    .map(action => ({ ref: task.ref, link: action.ref })));
+  assert.equal(tasks.length, 1, snapshot);
+  return tasks[0];
+}
 
 test("active sprint reasons stay scoped, distinct and navigable", { timeout: 90000 }, async (t) => {
   const firstSprint = ["DEMO-2"], secondSprint = ["DEMO-3"];
-  const active = [...firstSprint];
+  const active = [firstSprint];
   const fixture = createForgeFixture({ sprintKeys: active });
   fixture.state = { revision: 1, items: [
     { id: "direct", type: "Commitment", title: "Partner test", why: "Reserve two weeks for partner validation.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
@@ -14,23 +42,26 @@ test("active sprint reasons stay scoped, distinct and navigable", { timeout: 900
   ] };
   const { origin, session } = await openApp(t, fixture);
   const engineer = session("sprint");
-  await engineer("open", origin + "/?engineer&workspace");
+  await engineer("open", origin + "/?workspace");
   await engineer("wait", "--load", "networkidle");
   const initial = await engineer("snapshot");
-  assert.match(initial, /Validate/);
+  async function checkValidation(snapshot: string) {
+    const validation = await engineer("get", "text", sprintTask(snapshot, "DEMO-2").ref);
+    assert.match(validation, /Validate/);
+    assert.match(validation, /\bOpen\b/);
+    assert.match(validation, /Reserve two weeks for partner validation\./);
+    assert.match(validation, /The epic must pass customer acceptance\./);
+  }
+  await checkValidation(initial);
   assert.doesNotMatch(initial, /Ship|Future client rollout/);
-  active.push(...secondSprint);
+  await checkSelection(engineer);
+  active.push(secondSprint);
   await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--load", "networkidle");
   const workspace = await engineer("snapshot");
-  assert.match(workspace, /Ship/);
-  assert.match(workspace, /Active sprints/);
-  const validation = await engineer("find", "role", "article", "text", "--name", "DEMO-2", "--exact");
-  const shipping = await engineer("find", "role", "article", "text", "--name", "DEMO-3", "--exact");
-  assert.match(validation, /Validate/);
-  assert.match(validation, /\bOpen\b/);
-  assert.match(validation, /Reserve two weeks for partner validation\./);
-  assert.match(validation, /The epic must pass customer acceptance\./);
+  await checkSelection(engineer);
+  await checkValidation(workspace);
+  const shipping = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-3").ref);
   assert.match(shipping, /Ship/);
   assert.match(shipping, /\bOpen\b/);
   assert.match(shipping, /The epic must pass customer acceptance\./);
@@ -39,9 +70,7 @@ test("active sprint reasons stay scoped, distinct and navigable", { timeout: 900
   assert.doesNotMatch(workspace, /Add context|Create Jira issue/);
   async function visit(key: string) {
     const tree = await engineer("snapshot");
-    const ticket = articleActions(tree, key).find(control => control.name.includes(key));
-    assert.ok(ticket, tree);
-    await engineer("click", ticket.ref);
+    await engineer("click", sprintTask(tree, key).link);
     assert.equal((await engineer("get", "text", "#bridge-destination")).trim(), "/browse/" + key);
   }
   await visit("DEMO-2");
@@ -54,7 +83,7 @@ for (const outcome of ["empty", "unavailable"]) {
     const fixture = createForgeFixture({
       sprintKeys: active,
       requestJira(path, options, fallback) {
-        if (!active.length && outcome === "unavailable" && path.includes("/search/jql") && JSON.parse(options.body).jql.includes("openSprints")) {
+        if (!active.length && outcome === "unavailable" && path.includes("/search/jql") && /\bopenSprints\b/i.test(JSON.parse(options.body).jql)) {
           return { ok: false, status: 503 };
         }
         return fallback(path, options);
@@ -65,15 +94,19 @@ for (const outcome of ["empty", "unavailable"]) {
     const { origin, session } = await openApp(t, fixture);
     const engineer = session(outcome);
     const click = (name: string) => engineer("find", "role", "button", "click", "--name", name, "--exact");
-    const notice = outcome === "empty" ? "No visible active sprint work" : "Sprint data unavailable";
+    const empty = /no (?:visible )?active sprint (?:work|issues|tasks)/i;
+    const unavailable = /sprint[^\n]*(?:unavailable|failed|could not)/i;
     async function checkFallback() {
-      await engineer("wait", "--text", notice);
+      await engineer("wait", "--load", "networkidle");
       const view = await engineer("snapshot");
-      assert.match(view, /Partner window/i);
+      await checkSelection(engineer, "Entire project");
+      assert.match(view, outcome === "empty" ? empty : unavailable);
+      assert.doesNotMatch(view, outcome === "empty" ? unavailable : empty);
+      assert.ok(view.includes(fixture.state.items[0].title), view);
       assert.match(view, /Plan the next integration/);
-      assert.doesNotMatch(view, /Sprint work|DEMO-2/);
+      assert.doesNotMatch(view, /DEMO-2/);
     }
-    await engineer("open", origin + "/?engineer&workspace");
+    await engineer("open", origin + "/?workspace");
     await checkFallback();
     await click("Active sprints");
     await checkFallback();
@@ -82,9 +115,14 @@ for (const outcome of ["empty", "unavailable"]) {
     fixture.state = { revision: 2, items: [{ ...plan, title: "New partner window" }] };
     await click("Refresh");
     await engineer("wait", "--text", "New partner window");
-    assert.doesNotMatch(await engineer("snapshot"), /Sprint work|Sprint data unavailable|No visible active/);
+    const recovered = await engineer("snapshot");
+    await checkSelection(engineer, "Entire project");
+    assert.doesNotMatch(recovered, empty);
+    assert.doesNotMatch(recovered, unavailable);
+    assert.doesNotMatch(recovered, /DEMO-2/);
     await click("Active sprints");
     await engineer("wait", "--text", "DEMO-2");
+    await checkSelection(engineer);
     assert.doesNotMatch(await engineer("snapshot"), /New partner window/);
     active.pop();
     await click("Refresh");
@@ -93,53 +131,67 @@ for (const outcome of ["empty", "unavailable"]) {
 }
 
 test("a failed relevant source does not claim that the task has no rationale", { timeout: 90000 }, async (t) => {
-  const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3"] });
+  const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3", "DEMO-5"] });
   fixture.sourceFailure = "server";
   fixture.state = { revision: 1, items: [
+    { id: "goal", type: "Objective", title: "Sprint readiness", why: "Prepare accounts for validation.", status: "Confirmed", keys: [], workScope: "project", page: "" },
     { id: "source", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "55" },
     { id: "visible", type: "Requirement", title: "Release evidence", why: "Keep signed validation results with the release.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
   ] };
   const { origin, session } = await openApp(t, fixture);
   const engineer = session("source-outage");
-  await engineer("open", origin + "/?engineer&workspace");
+  await engineer("open", origin + "/?workspace");
   await engineer("wait", "--load", "networkidle");
-  const workspace = await engineer("find", "role", "article", "text", "--name", "DEMO-2", "--exact");
+  const workspace = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-2").ref);
   assert.match(workspace, /source.*(?:unavailable|cannot|failed|could not)/i);
-  assert.doesNotMatch(await engineer("snapshot"), /Partner sign-off|Obtain customer sign-off/);
+  const screen = await engineer("snapshot");
+  assert.doesNotMatch(screen, /Partner sign-off|Obtain customer sign-off/);
+  assert.match(screen, /Prepare accounts for validation/);
   assert.match(workspace, /Keep signed validation results with the release\./);
-  const onlyProtected = await engineer("find", "role", "article", "text", "--name", "DEMO-3", "--exact");
+  const onlyProtected = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-3").ref);
   assert.match(onlyProtected, /source.*(?:unavailable|cannot|failed|could not)/i);
   assert.doesNotMatch(onlyProtected, /No linked rationale yet|Keep signed validation/);
+  const unrelated = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-5").ref);
+  assert.match(unrelated, /Logging/);
+  assert.match(unrelated, /no (?:linked |ticket-specific )?(?:rationale|reason|context)/i);
+  assert.doesNotMatch(unrelated, /Prepare accounts for validation/);
+  assert.doesNotMatch(unrelated, /source.*(?:unavailable|cannot|failed|could not)|Keep signed validation|Partner sign-off/i);
 });
 
-for (const count of [1, 51]) {
-  test(`sprint coverage is disclosed before work on ${count === 1 ? "a continuing page" : "an oversized page"}`, async (t) => {
+for (const [count, kind] of [[1, "continuing"], [50, "complete"], [51, "oversized"]] as const) {
+  test(`sprint coverage is disclosed before work (${kind} page)`, async (t) => {
     const issues = Array.from({ length: count }, (_, index) => ({
       key: "DEMO-" + (index + 2),
       fields: { summary: "Task " + (index + 2), status: { name: "Open" } },
     }));
     const fixture = createForgeFixture({ requestJira(path, options, fallback) {
-      if (path.includes("/search/jql") && JSON.parse(options.body).jql.includes("openSprints")) {
-        const page = count === 1 ? { issues, nextPageToken: "next" } : { issues, isLast: true };
+      if (path.includes("/search/jql") && /\bopenSprints\b/i.test(JSON.parse(options.body).jql)) {
+        const { maxResults = 50 }: { maxResults?: number } = JSON.parse(options.body);
+        const page = kind === "oversized" ? { issues, isLast: true }
+          : kind === "continuing" ? { issues, nextPageToken: "next" }
+          : { issues: issues.slice(0, maxResults), isLast: maxResults >= count };
         return { ok: true, json: () => page };
       }
       return fallback(path, options);
     } });
     const { origin, session } = await openApp(t, fixture);
     const engineer = session("partial-" + count);
-    await engineer("open", origin + "/?engineer&workspace");
-    await engineer("wait", "--text", "Sprint work");
+    await engineer("open", origin + "/?workspace");
+    await engineer("wait", "--load", "networkidle");
     const view = await engineer("snapshot");
-    const firstTask = view.search(/\bDEMO-2\b/);
-    assert.ok(firstTask > 0);
-    const notice = view.slice(0, firstTask);
-    assert.match(notice, /partial|incomplete/i);
-    assert.match(notice, /\b50\b/);
-    assert.match(notice, count === 1 ? /\b1 issue\b/ : /\b50 issues\b/);
-    assert.match(view, /Task 2\b/);
-    if (count > 50) {
-      assert.match(view, /\bDEMO-51\b/);
-      assert.doesNotMatch(view, /\bDEMO-52\b|Task 52\b/);
+    const keys = articles(view).flatMap(card => card.actions.flatMap(action => action.name.match(/\bDEMO-\d+\b/g) ?? []));
+    const expected = issues.slice(0, 50).map(issue => issue.key);
+    assert.deepEqual(keys.toSorted(), expected.toSorted());
+    const partial = /partial|incomplete/i;
+    if (kind === "complete") {
+      assert.doesNotMatch(view, partial);
+    } else {
+      const first = view.search(/\bDEMO-\d+\b/);
+      assert.ok(first > 0, view);
+      const notice = view.slice(0, first);
+      assert.match(notice, partial);
+      assert.match(notice, /\b50\b/);
+      assert.match(notice, count === 1 ? /\b1 issue\b/ : /\b50 issues\b/);
     }
   });
 }

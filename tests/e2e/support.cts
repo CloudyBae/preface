@@ -48,21 +48,31 @@ async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
   return server;
 }
 
-function articleActions(snapshot: string, title: string) {
+function articles(snapshot: string) {
   const lines = snapshot.split("\n");
-  const article = lines.findIndex(line => line.includes('article "' + title + '"'));
-  if (article < 0) throw new Error("Missing article for " + title);
-  const indent = lines[article].search(/\S/);
-  const children = lines.slice(article + 1);
-  const end = children.findIndex(line => line.search(/\S/) <= indent);
-  return (end < 0 ? children : children.slice(0, end)).flatMap(line => {
-    const match = line.match(/- (?:link|button) "([^"]+)".*?\bref=(e\d+)/);
-    return match ? [{ name: match[1], ref: "@" + match[2] }] : [];
+  return lines.flatMap((line, index) => {
+    const card = line.match(/- article(?: "([^"]*)")?.*?\bref=(e\d+)/);
+    if (!card) return [];
+    const indent = line.search(/\S/);
+    const children = lines.slice(index + 1);
+    const end = children.findIndex(child => child.search(/\S/) <= indent);
+    const body = end < 0 ? children : children.slice(0, end);
+    const actions = body.flatMap(child => {
+      const match = child.match(/- (?:link|button) "([^"]+)".*?\bref=(e\d+)/);
+      return match ? [{ name: match[1], ref: "@" + match[2] }] : [];
+    });
+    return [{ name: card[1], ref: "@" + card[2], content: body.join("\n"), actions }];
   });
 }
 
+function articleActions(snapshot: string, title: string) {
+  const article = articles(snapshot).find(card => card.name === title);
+  if (!article) throw new Error("Missing article for " + title);
+  return article.actions;
+}
+
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -81,4 +91,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, backgroundOnly, articleActions };
+module.exports = { openApp, backgroundOnly, articles, articleActions };

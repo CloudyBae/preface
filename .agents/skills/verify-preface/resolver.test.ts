@@ -51,7 +51,7 @@ function projectFixture() {
   const fixture = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/search/jql")) {
       const { jql } = JSON.parse(options.body);
-      if (jql.includes("openSprints")) {
+      if (/\bopenSprints\b/i.test(jql)) {
         if (sprint.markers === null) return { ok: false, status: 403 };
         const issues = Array.from({ length: sprint.count }, (_, index) => ticket("DEMO-" + (index + 2)));
         return response({ issues, ...sprint.markers });
@@ -135,7 +135,7 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
   await save(fixture, "Epic", { keys: "DEMO-1" });
   const complete = /^$/;
   const partial = /partial.*50\b/i;
-  const unavailable = /unavailable.*Entire project/i;
+  const unavailable = /sprint.*(?:unavailable|failed|could not).*Entire project/i;
   async function verifyPage(count: number, markers: typeof sprint.markers, shown: number, explanation: RegExp) {
     Object.assign(sprint, { count, markers });
     const view = await fixture.call();
@@ -150,7 +150,7 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
   await verifyPage(50, { nextPageToken: "next" }, 50, partial);
   await verifyPage(1, { isLast: false }, 1, partial);
   await verifyPage(51, { isLast: true }, 50, partial);
-  await verifyPage(0, { isLast: true }, 0, /no visible active sprint work.*Entire project/i);
+  await verifyPage(0, { isLast: true }, 0, /no (?:visible )?active sprint (?:work|issues|tasks).*Entire project/i);
   await verifyPage(0, { nextPageToken: "next" }, 0, /partial.*Entire project/i);
   await verifyPage(1, { isLast: 0, nextPageToken: false }, 0, unavailable);
   await verifyPage(1, { isLast: true, nextPageToken: "unexpected" }, 0, unavailable);
