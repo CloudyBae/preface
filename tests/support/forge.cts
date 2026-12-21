@@ -1,10 +1,10 @@
-type Entry = { id: string; title: string; keys: string[]; type: string; workScope?: string; reviewed?: number; why: string; status: string; page?: string };
+type Entry = { id: string; title: string; keys: string[]; type: string; workScope?: string; reviewed?: number; why: string; status: string; date?: string; page?: string };
 type State = {revision: number; items: Entry[]};
 type RequestOptions = {body: string};
 type Response = {ok: boolean; status?: number; json?: () => unknown};
 type Jira = (path: string, options: RequestOptions) => Response;
 type Override = (path: string, options: RequestOptions, fallback: Jira) => Response;
-type View = {items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
+type View = {revision: number; items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
 type Mutation = {saved?: boolean; error?: string};
 type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;

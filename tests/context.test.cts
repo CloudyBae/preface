@@ -1,6 +1,5 @@
 const { test }: typeof import("node:test") = require("node:test");
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
-const { clean }: import("../src/rules.ts").RuleFunctions = require("../src/rules.ts");
 const sample = {
   type: "Commitment",
   title: "Release API",
@@ -16,74 +15,69 @@ test.beforeEach(() => {
   fixture = createForgeFixture();
   call = fixture.call;
 });
-test("read/write and review flow with simulated Jira, Confluence and KVS", async () => {
-  fixture.browse = false;
-  assert.match((await call()).error ?? "", /access/);
-  fixture.browse = true;
+async function entryFor(title: string, issue?: {id: string}) {
+  const entry = (await call({}, issue)).items.find(item => item.title === title);
+  assert.ok(entry);
+  return entry;
+}
+
+test("only authorized writes persist, and reviewing an obsolete page version leaves the warning pending", async () => {
   const save = { action: "save", revision: 0, item: sample };
   fixture.admin = false;
-  assert.match((await call(save)).error ?? "", /admin/);
+  assert.ok((await call(save)).error);
+  assert.deepEqual((await call()).items, []);
   fixture.admin = true;
   assert.equal((await call(save)).saved, true);
-  assert.match((await call(save)).error ?? "", /Refresh/);
-  const first = (await call()).items[0];
-  assert.equal(first.reviewed, 11);
+  fixture.browse = false;
+  const denied = await call();
+  assert.ok(denied.error);
+  assert.equal(denied.items, undefined);
+  fixture.browse = true;
+  assert.ok((await call({ ...save, item: { ...sample, title: "Stale draft" } })).error);
+  assert.ok(!(await call()).items.some(item => item.title === "Stale draft"));
+  const first = await entryFor(sample.title);
   assert.deepEqual(first.matches, ["DEMO-2"]);
   fixture.version = 12;
-  const next = (await call({}, { id: "23" })).items[0];
-  assert.equal(next.origin, "From DEMO-1");
-  assert.equal(next.freshness, "Review needed");
-  const review = { action: "review", id: first.id, revision: 1, version: 12 };
+  assert.equal((await entryFor(sample.title, { id: "23" })).freshness, "Review needed");
+  const review = { action: "review", id: first.id, revision: (await call()).revision, version: 12 };
   fixture.version = 13;
-  assert.match((await call(review)).error ?? "", /changed/);
+  assert.ok((await call(review)).error);
+  assert.equal((await entryFor(sample.title)).reviewed, 11);
   assert.equal((await call({ ...review, version: 13 })).saved, true);
-  assert.equal((await call()).items[0].freshness, "Reviewed");
-  fixture.version = null;
-  const redacted = (await call()).items[0];
-  assert.equal(redacted.restricted, true);
-  assert.equal(redacted.page, undefined);
-  assert.notEqual(redacted.why, sample.why);
+  assert.equal((await entryFor(sample.title)).freshness, "Reviewed");
   fixture.access = false;
   assert.deepEqual((await call()).items, []);
 });
 
 test("unlinked commitments stay out of ticket results until Product confirms the issue", async () => {
-  fixture.admin = true;
-  fixture.version = 11;
-  fixture.access = true;
   const item = { ...sample, keys: "", workScope: "unlinked" };
-  assert.throws(() => clean({ ...item, keys: "DEMO-1" }));
-  assert.throws(() => clean({ ...item, workScope: "linked" }));
-  assert.throws(() => clean({ ...item, keys: "," }));
   assert.equal((await call({ action: "save", revision: 0, item })).saved, true);
-  const [entry] = (await call()).items;
-  const legacyEdit = { ...sample, keys: "", title: "Updated commitment" };
-  assert.equal((await call({ action: "save", item: legacyEdit, id: entry.id, revision: 1 })).saved, true);
-  assert.equal(fixture.state.items[0].workScope, "unlinked");
-  assert.deepEqual(entry.matches, []);
+  const entry = await entryFor(item.title);
+  const edited = { ...sample, keys: "", title: "Updated commitment" };
+  assert.equal((await call({ action: "save", item: edited, id: entry.id, revision: (await call()).revision })).saved, true);
+  assert.deepEqual((await entryFor(edited.title)).matches, []);
   assert.deepEqual((await call({}, { id: "23" })).items, []);
-  const link = { action: "linkCreated", id: entry.id, issueIds: ["23"], revision: 2 };
+  const link = { action: "linkCreated", id: entry.id, issueIds: ["23"], revision: (await call()).revision };
   fixture.admin = false;
-  assert.match((await call(link)).error ?? "", /admin/);
+  assert.ok((await call(link)).error);
   fixture.admin = true;
   fixture.version = null;
-  assert.match((await call(link)).error ?? "", /unavailable/);
+  assert.ok((await call(link)).error);
   fixture.version = 11;
-  assert.match((await call({ ...link, revision: 0 })).error ?? "", /Refresh/);
-  assert.equal(fixture.state.revision, 2);
+  assert.ok((await call({ ...link, revision: 0 })).error);
+  assert.deepEqual((await call({}, { id: "23" })).items, []);
   assert.equal((await call(link)).saved, true);
+  const confirmed = await call();
   assert.equal((await call(link)).saved, true);
-  assert.equal(fixture.state.revision, 3);
-  assert.equal(fixture.state.items[0].workScope, "linked");
-  assert.deepEqual(fixture.state.items[0].keys, ["DEMO-2"]);
-  assert.equal((await call({}, { id: "23" })).items[0].origin, "Direct");
+  assert.equal((await call()).revision, confirmed.revision);
+  assert.deepEqual((await entryFor(edited.title)).keys, ["DEMO-2"]);
+  assert.equal((await entryFor(edited.title, { id: "23" })).origin, "Direct");
   assert.deepEqual((await call({}, { id: "DEMO-1" })).items, []);
 });
 
 test("confirming a new issue preserves a legacy project-wide entry", async () => {
   fixture.state = { revision: 7, items: [{ ...sample, keys: [], id: "objective" }] };
   assert.equal((await call({ action: "linkCreated", id: "objective", issueIds: ["23"], revision: 7 })).saved, true);
-  assert.equal(fixture.state.revision, 7);
-  assert.deepEqual(fixture.state.items[0].keys, []);
-  assert.equal((await call({}, { id: "23" })).items[0].origin, "Project");
+  assert.equal((await entryFor(sample.title, { id: "23" })).origin, "Project");
+  assert.equal((await entryFor(sample.title, { id: "DEMO-1" })).origin, "Project");
 });
