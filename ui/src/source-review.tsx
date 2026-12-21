@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { type ReactNode, useEffect, useRef } from "react";
 import type { WorkScope } from "../../src/shared/work-scope.ts";
 
 interface Review {
@@ -22,10 +22,12 @@ export function SourceReview({ review, admin, busy, renderTicket, onOpen, onRefr
   onReview: () => void;
   onCreate: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   const inherited = review.keys.length ? review.matches.filter(key => !review.keys.includes(key)) : [];
   return (
     <main className="form">
-      <h2>Review source update</h2>
+      <h2 ref={heading} tabIndex={-1}>Review source update</h2>
       <h3>{review.title}</h3>
       <p className="notice">Reviewed v{review.reviewed} → current v{review.source.version}</p>
       <p>Open the page history and compare these versions. A page edit may leave the requirement unchanged.</p>

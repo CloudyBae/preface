@@ -18,6 +18,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
 - Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
 - Create a Jira follow-up as Product and leave the page update pending. source: ui/src/source-review.tsx#SourceReview
+- Navigate the narrow review by keyboard and return to the trigger. source: ui/src/source-review.tsx#SourceReview
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
@@ -54,6 +55,8 @@ Use two entries with the same page and different reviewed versions. Cancel a rev
 Open the review from Entire project and from a ticket. Revoke page access or interrupt the page lookup, then refresh within the review. Check that the protected details disappear from the response and screen. Other reasons should remain visible. Restore access and refresh. The update should still need review, with the original baseline and no review open.
 
 As Product, open a pending review from the project and issue panel. Create a follow-up in Jira, confirm its link and reopen the review. The prior links and pending versions should remain. Cancel the native dialog and check that nothing changes. An engineer with ordinary Jira creation permissions should have no Preface creation action in either review.
+
+In a narrow issue panel, use Tab to reach the second pending source update. Open the review by keyboard, read the long title and move through its controls. Check for horizontal scrolling and visible focus. Back should return to the same review trigger. As Product, repeat activation while the acknowledgment is pending. Check for one submission and a usable focus position afterward.
 
 ## Gotchas
 

@@ -1,5 +1,5 @@
 import type { ChangeEvent, ReactNode } from "react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
@@ -85,6 +85,15 @@ function App() {
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
     [scope, choose] = useState("auto");
+  const reviewOrigin = useRef<string | null>(null), heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (reviewId) reviewOrigin.current = reviewId;
+    else if (!busy && reviewOrigin.current && heading.current) {
+      const origin = document.getElementById("review-warning-" + reviewOrigin.current);
+      (origin ?? heading.current).focus();
+      reviewOrigin.current = null;
+    }
+  }, [reviewId, busy]);
   async function run(change?: Change) {
     wait(true);
     fail("");
@@ -376,7 +385,7 @@ function App() {
   return (
     <main className={current ? "panel" : active ? "sprint-view" : "project-view"}>
       <header>
-        <h1>{current ? "Why this matters" : "Project context"}</h1>
+        <h1 ref={heading} tabIndex={-1}>{current ? "Why this matters" : "Project context"}</h1>
         {!current && (
           <>
             <button aria-pressed={!active} onClick={() => choose("all")}>
@@ -416,7 +425,7 @@ function App() {
       {changed.map((x) => (
         <section key={x.id} className="notice" aria-label={x.title}>
           <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button disabled={busy} onClick={() => inspect(x.id)}>Review</button>
+          {x.source.version} <button id={"review-warning-" + x.id} disabled={busy} onClick={() => inspect(x.id)}>Review</button>
         </section>
       ))}
       {hero && <div className="hero">{card(hero)}</div>}
