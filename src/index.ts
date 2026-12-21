@@ -119,7 +119,9 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     }
     check(
       payload.revision === revision,
-      "Another change was saved. Refresh and try again.",
+      action === "save"
+        ? "Someone saved a change. Copy any edits you want to keep, then cancel and refresh to compare the latest version."
+        : "Another change was saved. Refresh and try again.",
     );
     if (action === "save") {
       const item = payload.item;

@@ -43,6 +43,8 @@ A sprint issue can remain visible when Jira cannot verify its links. Check that 
 
 Edit a linked commitment. Try an unsafe URL, a malformed issue key and a missing issue. Inspect the feedback, correct only the invalid fields and reload. Check the other proposed facts, the saved link and the removal confirmation against the intended commitment.
 
+Save a newer version of the same commitment after opening the editor. Submit the older draft. Check the draft and recovery message before canceling. Refresh, compare the latest entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
+
 Change only the accessible Confluence version. In Entire project, Active sprints and the child issue, check that the warning identifies the saved entry and both versions. The authored explanation must stay unchanged. Inspect explicitly linked work, distinguish the inherited child and close without acknowledging. Check that unrelated work has no warning for this entry.
 
 ## Gotchas
