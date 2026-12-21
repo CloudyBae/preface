@@ -1,5 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
+const assertSprintFallback: import("../../../tests/support/sprint-notice.cts").NoticeCheck = require("../../../tests/support/sprint-notice.cts");
 const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
@@ -51,8 +52,17 @@ function projectFixture() {
   const fixture = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/search/jql")) {
       const { jql } = JSON.parse(options.body);
-      if (jql.includes("openSprints")) {
+      if (/\bopenSprints\b/i.test(jql)) {
         if (sprint.mode === "denied") return { ok: false, status: 403 };
+        if (sprint.mode === "invalid") return response({ issues: [], isLast: "false" });
+        if (sprint.mode === "bad row") return response({ issues: [{ fields: {} }], isLast: true });
+        if (sprint.mode === "bad key") return response({ issues: [ticket("DEMO-2"), ticket("DEMO-3?bad")] });
+        if (sprint.mode === "blank summary") return response({ issues: [{ key: "DEMO-2", fields: { ...ticket("DEMO-2").fields, summary: " " } }] });
+        if (sprint.mode === "bad parent") return response({ issues: [{ key: "DEMO-2", fields: { ...ticket("DEMO-2").fields, parent: {} } }] });
+        if (sprint.mode === "no status") return response({ issues: [{ key: "DEMO-2", fields: { summary: "Validate" } }] });
+        if (sprint.mode === "duplicate") return response({ issues: [ticket("DEMO-2"), ticket("DEMO-2")] });
+        if (sprint.mode === "partial empty") return response({ issues: [], isLast: false, nextPageToken: "next" });
+        if (sprint.mode === "conflict") return response({ issues: [ticket("DEMO-2")], isLast: true, nextPageToken: "next" });
         return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
       }
       const candidates = [...parents.keys()].filter(key => !hidden.has(key)).map(ticket);
@@ -132,13 +142,18 @@ test("denied writes preserve stored values and hidden issues are absent from cal
 test("sprint resolution distinguishes empty, truncated and unavailable results", async () => {
   const { fixture, sprint } = projectFixture();
   await save(fixture, "Epic", { keys: "DEMO-1" });
-  await inSequence(["normal", "truncated", "empty", "denied"], async (mode) => {
+  await inSequence(["normal", "truncated", "empty", "denied", "invalid", "conflict", "bad row", "bad key", "blank summary", "bad parent", "no status", "duplicate", "partial empty"], async (mode) => {
     sprint.mode = mode;
     const view = await fixture.call();
     const keys = ["normal", "truncated"].includes(mode) ? ["DEMO-2"] : [];
     assert.deepEqual(view.sprint.map((ticket: { key: string }) => ticket.key), keys);
     assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, keys);
-    assert.equal(Boolean(view.notice), mode === "truncated" || mode === "denied");
+    if (mode === "normal") assert.equal(view.notice, "");
+    if (mode === "truncated") assert.match(view.notice, /first page|partial/i);
+    if (!keys.length) {
+      const reason = mode === "partial empty" ? "partial" : mode === "empty" ? "empty" : "unavailable";
+      assertSprintFallback(view.notice, reason);
+    }
   });
 });
 

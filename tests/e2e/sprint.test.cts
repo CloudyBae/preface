@@ -1,11 +1,12 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
+const assertSprintFallback: import("../support/sprint-notice.cts").NoticeCheck = require("../support/sprint-notice.cts");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
 const { openApp, articles }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
-async function checkSelection(browser: Browser) {
+async function checkSelection(browser: Browser, selected: "Active sprints" | "Entire project" = "Active sprints") {
   await browser("mouse", "move", "1", "1");
   const states = await browser("eval", `Array.from(document.querySelectorAll("button, [role=button], [role=tab]"), item => {
     const style = getComputedStyle(item);
@@ -16,8 +17,8 @@ async function checkSelection(browser: Browser) {
   })`);
   const scopes = new Map<string, { state: string | null; appearance: string[] }>(JSON.parse(states));
   const active = scopes.get("Active sprints"), project = scopes.get("Entire project");
-  assert.equal(active?.state, "true");
-  assert.equal(project?.state, "false");
+  assert.equal(active?.state, String(selected === "Active sprints"));
+  assert.equal(project?.state, String(selected === "Entire project"));
   assert.notDeepEqual(active.appearance, project.appearance);
 }
 
@@ -76,6 +77,59 @@ test("active sprint reasons stay scoped, distinct and navigable", { timeout: 900
   await visit("DEMO-2");
   await visit("DEMO-3");
 });
+
+for (const outcome of ["empty", "unavailable"] as const) {
+  test(`${outcome} sprints keep the project readable on load and refresh`, async (t) => {
+    const active: string[] = [];
+    const fixture = createForgeFixture({
+      sprintKeys: active,
+      requestJira(path, options, fallback) {
+        if (!active.length && outcome === "unavailable" && path.includes("/search/jql") && /\bopenSprints\b/i.test(JSON.parse(options.body).jql)) {
+          return { ok: false, status: 503 };
+        }
+        return fallback(path, options);
+      },
+    });
+    const plan = { id: "future", type: "Commitment", title: "Partner window", why: "Plan the next integration.", status: "Target", keys: [], workScope: "unlinked" };
+    const linked = { ...plan, id: "linked", title: "Logging rollout", why: "Meet the monitoring deadline.", keys: ["DEMO-5"], workScope: "linked" };
+    fixture.state = { revision: 1, items: [plan, linked] };
+    const { origin, session } = await openApp(t, fixture);
+    const engineer = session(outcome);
+    const click = (name: string) => engineer("find", "role", "button", "click", "--name", name, "--exact");
+    async function checkFallback() {
+      await engineer("wait", "--load", "networkidle");
+      const view = await engineer("snapshot");
+      await checkSelection(engineer, "Entire project");
+      const notices = await engineer("find", "role", "status", "text", "--name", "Sprint results", "--exact");
+      assertSprintFallback(notices, outcome);
+      assert.ok(view.includes(fixture.state.items[0].title), view);
+      assert.match(view, /Plan the next integration/);
+      assert.ok(view.includes(linked.title) && view.includes(linked.why), view);
+      assert.match(view, /DEMO-5/);
+      assert.doesNotMatch(view, /DEMO-2/);
+    }
+    await engineer("open", origin + "/?workspace");
+    await checkFallback();
+    await click("Active sprints");
+    await checkFallback();
+    await click("Entire project");
+    active.push("DEMO-2");
+    fixture.state = { revision: 2, items: [{ ...plan, title: "New partner window" }, linked] };
+    await click("Refresh");
+    await engineer("wait", "--text", "New partner window");
+    const recovered = await engineer("snapshot");
+    await checkSelection(engineer, "Entire project");
+    assert.doesNotMatch(recovered, /status "Sprint results"/);
+    assert.doesNotMatch(recovered, /DEMO-2/);
+    await click("Active sprints");
+    await engineer("wait", "--text", "DEMO-2");
+    await checkSelection(engineer);
+    assert.doesNotMatch(await engineer("snapshot"), /New partner window/);
+    active.pop();
+    await click("Refresh");
+    await checkFallback();
+  });
+}
 
 test("a failed relevant source does not claim that the task has no rationale", { timeout: 90000 }, async (t) => {
   const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3", "DEMO-5"] });

@@ -83,7 +83,7 @@ function App() {
     [review, inspect] = useState<Review | null>(null),
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
-    [scope, choose] = useState("auto");
+    [scope, choose] = useState<"all" | "sprint">("sprint");
   async function run(change?: Change) {
     wait(true);
     fail("");
@@ -142,7 +142,7 @@ function App() {
       </main>
     );
   const { items, current, admin, sprint, notice, project } = data;
-  const active = scope === "auto" ? !!sprint.length : scope === "sprint";
+  const active = scope === "sprint" && sprint.length > 0;
   const list = items.filter((x) =>
     current ? x.origin : !active || workScopeOf(x) === "project" || x.matches.length,
   );
@@ -416,7 +416,7 @@ function App() {
         </button>
       </header>
       {alerts}
-      {notice && <p>{notice}</p>}
+      {notice && <output aria-label="Sprint results">{notice}</output>}
       {current && onlyBackground && data.associationStatus === "complete" && (
         <output aria-label="Project background only">No ticket-specific rationale is visible for this issue.</output>
       )}
@@ -456,7 +456,6 @@ function App() {
           {!current && active && (
             <section>
               <h2>Sprint work</h2>
-              {!sprint.length && <p>No visible active sprint issues.</p>}
               {sprint.map((i) => {
                 const relevant = list.filter((x) => x.keys.length && x.matches.includes(i.key));
                 const reasons = relevant.filter((x) => !x.restricted);
