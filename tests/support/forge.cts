@@ -39,8 +39,11 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
       } });
     }
     if (path.includes("/search/jql")) {
-      if (JSON.parse(options.body).jql.includes("openSprints")) return ok({ issues: [tickets[1]] });
-      return ok({ issues: fixture.access ? tickets : [] });
+      const { jql }: { jql: string } = JSON.parse(options.body);
+      if (jql.includes("openSprints")) return ok({ issues: [tickets[1]] });
+      const requested = jql.match(/\bkey\s+in\s*\(([^)]+)\)/i)?.[1].split(",").map(key => key.trim());
+      if (!requested) throw new Error("Expected a Jira issue key search");
+      return ok({ issues: fixture.access ? tickets.filter(ticket => requested.includes(ticket.key)) : [] });
     }
     const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];
     if (issueId) {
