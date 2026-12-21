@@ -16,7 +16,9 @@ function assertSprintCoverage(notice: string, shown: number) {
   const limit = /\b(?:up to|at most|limit|maximum|max|cap)(?: of| is)?[: ]+50\b|\b50[ -](?:issues? )?(?:limit|maximum|max|cap)\b/i;
   assert.match(notice, limit);
   const displayed = notice.replace(limit, "");
-  assert.match(displayed, new RegExp("\\b" + shown + "\\s+(?:issues?|tasks?|shown|visible|displayed)\\b", "i"));
+  const count = displayed.match(/\b(?:showing|displaying|visible|displayed|shown)[: ]+(\d+)\b/i)
+    ?? displayed.match(/\b(\d+)(?: (?:sprint )?(?:issues?|tasks?))?(?: are| is)? (?:visible|shown|displayed)\b/i);
+  assert.equal(count?.[1], String(shown), notice);
 }
 
 export type NoticeChecks = { assertSprintFallback: typeof assertSprintFallback; assertSprintCoverage: typeof assertSprintCoverage };
