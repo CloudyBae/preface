@@ -49,3 +49,23 @@ test("editing an epic commitment updates its children and leaves project backgro
   assert.match(panel, /No ticket-specific rationale/);
   assert.doesNotMatch(panel, /Partner validation window|Allow three weeks for partner validation/);
 });
+
+test("a link to both the child and its epic appears once as Direct", async (t) => {
+  const fixture = createForgeFixture();
+  const item = {
+    type: "Commitment", title: "Validate the partner release", why: "Keep the two-week partner test.",
+    status: "Confirmed", workScope: "linked", keys: "DEMO-1, DEMO-2",
+  };
+  assert.equal((await fixture.call({ action: "save", revision: 0, item })).saved, true);
+  const response = await fixture.call({}, { id: "23" }, "engineer");
+  assert.deepEqual(response.items.map((entry) => [entry.title, entry.origin]), [[item.title, "Direct"]]);
+
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("engineer");
+  await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", item.why);
+  const text = await engineer("get", "text", "body");
+  assert.equal(text.match(/Validate the partner release/g)?.length, 1);
+  assert.match(text, /\bDirect\b/);
+  assert.doesNotMatch(text, /From DEMO-1/);
+});
