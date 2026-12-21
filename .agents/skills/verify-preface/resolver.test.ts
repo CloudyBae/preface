@@ -1,6 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
-const assertSprintFallback: import("../../../tests/support/sprint-notice.cts").NoticeCheck = require("../../../tests/support/sprint-notice.cts");
+const { assertSprintFallback, assertSprintCoverage }: import("../../../tests/support/sprint-notice.cts").NoticeChecks = require("../../../tests/support/sprint-notice.cts");
 const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
@@ -44,7 +44,7 @@ test("Jira-only project creates, edits, reloads and removes every context type",
 function projectFixture() {
   const parents = new Map<string, string>([["DEMO-1", ""], ["DEMO-2", "DEMO-1"], ["DEMO-3", "DEMO-1"], ["DEMO-4", "DEMO-3"], ["DEMO-5", ""], ["OTHER-1", ""]]);
   const hidden = new Set<string>();
-  const sprint = { mode: "normal" };
+  const sprint: { count: number; markers: Record<string, unknown> | null } = { count: 1, markers: { isLast: true } };
   function ticket(key: string) {
     const parent = parents.get(key);
     return { key, fields: { project: { id: key.startsWith("OTHER") ? "13" : "12" }, summary: key, status: { name: "Open" }, parent: parent ? { key: parent } : null } };
@@ -53,17 +53,9 @@ function projectFixture() {
     if (path.includes("/search/jql")) {
       const { jql } = JSON.parse(options.body);
       if (/\bopenSprints\b/i.test(jql)) {
-        if (sprint.mode === "denied") return { ok: false, status: 403 };
-        if (sprint.mode === "invalid") return response({ issues: [], isLast: "false" });
-        if (sprint.mode === "bad row") return response({ issues: [{ fields: {} }], isLast: true });
-        if (sprint.mode === "bad key") return response({ issues: [ticket("DEMO-2"), ticket("DEMO-3?bad")] });
-        if (sprint.mode === "blank summary") return response({ issues: [{ key: "DEMO-2", fields: { ...ticket("DEMO-2").fields, summary: " " } }] });
-        if (sprint.mode === "bad parent") return response({ issues: [{ key: "DEMO-2", fields: { ...ticket("DEMO-2").fields, parent: {} } }] });
-        if (sprint.mode === "no status") return response({ issues: [{ key: "DEMO-2", fields: { summary: "Validate" } }] });
-        if (sprint.mode === "duplicate") return response({ issues: [ticket("DEMO-2"), ticket("DEMO-2")] });
-        if (sprint.mode === "partial empty") return response({ issues: [], isLast: false, nextPageToken: "next" });
-        if (sprint.mode === "conflict") return response({ issues: [ticket("DEMO-2")], isLast: true, nextPageToken: "next" });
-        return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
+        if (sprint.markers === null) return { ok: false, status: 403 };
+        const issues = Array.from({ length: sprint.count }, (_, index) => ticket("DEMO-" + (index + 2)));
+        return response({ issues, ...sprint.markers });
       }
       const candidates = [...parents.keys()].filter(key => !hidden.has(key)).map(ticket);
       return response({ issues: candidates.filter(matchesAssociation(jql)) });
@@ -139,22 +131,46 @@ test("denied writes preserve stored values and hidden issues are absent from cal
   assert.deepEqual((await fixture.call()).items, before.items);
 });
 
-test("sprint resolution distinguishes empty, truncated and unavailable results", async () => {
+test("sprint resolution discloses incomplete pages and preserves only a safe capped list", async () => {
   const { fixture, sprint } = projectFixture();
   await save(fixture, "Epic", { keys: "DEMO-1" });
-  await inSequence(["normal", "truncated", "empty", "denied", "invalid", "conflict", "bad row", "bad key", "blank summary", "bad parent", "no status", "duplicate", "partial empty"], async (mode) => {
-    sprint.mode = mode;
+  async function verifyPage(count: number, markers: typeof sprint.markers, shown: number, outcome: "complete" | "partial" | "empty" | "unavailable") {
+    Object.assign(sprint, { count, markers });
     const view = await fixture.call();
-    const keys = ["normal", "truncated"].includes(mode) ? ["DEMO-2"] : [];
-    assert.deepEqual(view.sprint.map((ticket: { key: string }) => ticket.key), keys);
-    assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, keys);
-    if (mode === "normal") assert.equal(view.notice, "");
-    if (mode === "truncated") assert.match(view.notice, /first page|partial/i);
-    if (!keys.length) {
-      const reason = mode === "partial empty" ? "partial" : mode === "empty" ? "empty" : "unavailable";
-      assertSprintFallback(view.notice, reason);
-    }
-  });
+    const expected = Array.from({ length: shown }, (_, index) => "DEMO-" + (index + 2));
+    assert.deepEqual(view.sprint.map(ticket => ticket.key), expected);
+    assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, expected.slice(0, 2));
+    if (outcome === "complete") assert.equal(view.notice, "");
+    else if (!shown) assertSprintFallback(view.notice, outcome);
+    else assertSprintCoverage(view.notice, shown);
+  }
+  await verifyPage(1, {}, 1, "complete");
+  await verifyPage(49, { isLast: true }, 49, "complete");
+  await verifyPage(49, { isLast: false }, 49, "partial");
+  await verifyPage(50, { isLast: true, nextPageToken: null }, 50, "complete");
+  await verifyPage(50, { nextPageToken: "next" }, 50, "partial");
+  await verifyPage(1, { isLast: false }, 1, "partial");
+  await verifyPage(51, { isLast: true }, 50, "partial");
+  await verifyPage(51, { nextPageToken: "next" }, 50, "partial");
+  await verifyPage(0, { isLast: true }, 0, "empty");
+  await verifyPage(0, { nextPageToken: "next" }, 0, "partial");
+  await verifyPage(0, { isLast: "false" }, 0, "unavailable");
+  await verifyPage(1, { isLast: 0, nextPageToken: false }, 0, "unavailable");
+  await verifyPage(1, { isLast: true, nextPageToken: "unexpected" }, 0, "unavailable");
+  await verifyPage(1, null, 0, "unavailable");
+  const fields = { summary: "Validate", status: { name: "Open" } };
+  const valid = { key: "DEMO-2", fields };
+  const firstPage = Array.from({ length: 50 }, (_, index) => ({ key: "DEMO-" + (index + 2), fields }));
+  await inSequence([
+    [{ fields: {} }],
+    [valid, { key: "DEMO-3?bad", fields }],
+    [{ key: "DEMO-2", fields: { ...fields, summary: " " } }],
+    [{ key: "DEMO-2", fields: { ...fields, parent: {} } }],
+    [{ key: "DEMO-2", fields: { summary: "Validate" } }],
+    [valid, valid],
+    [...firstPage, valid],
+    [...firstPage, { fields: {} }],
+  ], issues => verifyPage(issues.length, { issues, isLast: true }, 0, "unavailable"));
 });
 
 test("context capacity and oversized inputs reject writes without losing existing items", async () => {

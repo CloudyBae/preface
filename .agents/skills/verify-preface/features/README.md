@@ -27,7 +27,7 @@ Each row names the evidence route. The hosted procedures specify the remaining r
 | AT02 Portfolio, dates, status, decisions and sources | 01, 03, 07 | browser | live-forge |
 | AT03 Sibling scopes and shared edits | 01, 02, 04, 05 | browser, resolver | live-forge |
 | AT04 Direct precedence, moved issue and one-hop limit | 02, 05 | browser, resolver | live-forge |
-| AT05 Sprint data completeness and fallback | 04, 10 | [Task reasons and links](../../../../tests/e2e/sprint.test.cts), resolver | live-forge |
+| AT05 Sprint data completeness and fallback | 04, 10 | [Sprint reasons, recovery and coverage](../../../../tests/e2e/sprint.test.cts), resolver | live-forge |
 | AT06 Changed source and explicitly linked work | 04, 05, 06 | browser, resolver | live-forge |
 | AT07 Cancellation, stale acknowledgment and persistence | 06 | browser, resolver | live-forge |
 | AT08 Typo-only update and revoked source | 06, 09 | browser, resolver | live-forge |

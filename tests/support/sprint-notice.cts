@@ -11,5 +11,15 @@ function assertSprintFallback(notice: string, outcome: "empty" | "partial" | "un
   assert.equal(partial.test(notice), outcome === "partial", notice);
 }
 
-export type NoticeCheck = typeof assertSprintFallback;
-module.exports = assertSprintFallback;
+function assertSprintCoverage(notice: string, shown: number) {
+  assert.match(notice, /\b(?:partial|incomplete|truncated)\b/i);
+  const limit = /\b(?:up to|at most|limit|maximum|max|cap)(?: of| is)?[: ]+50\b|\b50[ -](?:issues? )?(?:limit|maximum|max|cap)\b/i;
+  assert.match(notice, limit);
+  const displayed = notice.replace(limit, "");
+  const count = displayed.match(/\b(?:showing|displaying|visible|displayed|shown|list (?:has|shows|contains))[: ]+(\d+)(?= (?:sprint )?(?:issues?|tasks?)\b|[.,;)]|$)/i)
+    ?? displayed.match(/\b(\d+)(?: (?:sprint )?(?:issues?|tasks?))?(?: are| is)? (?:visible|shown|displayed)\b/i);
+  assert.equal(count?.[1], String(shown), notice);
+}
+
+export type NoticeChecks = { assertSprintFallback: typeof assertSprintFallback; assertSprintCoverage: typeof assertSprintCoverage };
+module.exports = { assertSprintFallback, assertSprintCoverage };

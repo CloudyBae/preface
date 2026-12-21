@@ -1,6 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
-const assertSprintFallback: import("../support/sprint-notice.cts").NoticeCheck = require("../support/sprint-notice.cts");
+const { assertSprintFallback, assertSprintCoverage }: import("../support/sprint-notice.cts").NoticeChecks = require("../support/sprint-notice.cts");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
 const { openApp, articles }: import("./support.cts").Tools = require("./support.cts");
 
@@ -158,3 +158,64 @@ test("a failed relevant source does not claim that the task has no rationale", {
   assert.doesNotMatch(unrelated, /Prepare accounts for validation/);
   assert.doesNotMatch(unrelated, /source.*(?:unavailable|cannot|failed|could not)|Keep signed validation|Partner sign-off/i);
 });
+
+function coverageBeforeTasks() {
+  const notice = document.querySelector('[aria-label="Sprint results"]');
+  if (!notice?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  const box = notice.getBoundingClientRect();
+  const tasks = Array.from(document.querySelectorAll('button, a, [role="link"], [role="button"]'))
+    .filter(item => /\bDEMO-\d+\b/.test(item.getAttribute("aria-label") ?? item.textContent ?? ""));
+  return box.width > 0 && box.height > 0 && tasks.length > 0 &&
+    tasks.every(item => box.bottom <= item.getBoundingClientRect().top);
+}
+
+for (const [count, kind] of [[1, "continuing"], [50, "complete"], [51, "oversized"]] as const) {
+  test(`sprint coverage is disclosed before work (${kind} page)`, async (t) => {
+    const issues = Array.from({ length: count }, (_, index) => ({
+      key: "DEMO-" + (index + 2),
+      fields: { summary: "Task " + (index + 2), status: { name: "Open" } },
+    }));
+    const fixture = createForgeFixture({ requestJira(path, options, fallback) {
+      if (path.includes("/search/jql") && /\bopenSprints\b/i.test(JSON.parse(options.body).jql)) {
+        const { maxResults = 50 }: { maxResults?: number } = JSON.parse(options.body);
+        const page = kind === "oversized" ? { issues, isLast: true }
+          : kind === "continuing" ? { issues, nextPageToken: "next" }
+          : { issues: issues.slice(0, maxResults), isLast: maxResults >= count };
+        return { ok: true, json: () => page };
+      }
+      return fallback(path, options);
+    } });
+    const { origin, session } = await openApp(t, fixture);
+    const engineer = session("partial-" + count);
+    await engineer("open", origin + "/?workspace");
+    await engineer("wait", "--load", "networkidle");
+    const view = await engineer("snapshot");
+    const keys = articles(view).flatMap(card => card.actions.flatMap(action => action.name.match(/\bDEMO-\d+\b/g) ?? []));
+    const expected = issues.slice(0, 50).map(issue => issue.key);
+    assert.deepEqual(keys.toSorted(), expected.toSorted());
+    const status = /status "Sprint results"/;
+    if (kind === "complete") {
+      assert.doesNotMatch(view, status);
+      assert.doesNotMatch(view, /partial|incomplete/i);
+      return;
+    }
+    async function checkCoverage(snapshot: string) {
+      const first = snapshot.search(/\bDEMO-\d+\b/);
+      assert.ok(first > 0, snapshot);
+      assert.match(snapshot.slice(0, first), status);
+      const notice = await engineer("find", "role", "status", "text", "--name", "Sprint results", "--exact");
+      assertSprintCoverage(notice, expected.length);
+      assert.equal(JSON.parse(await engineer("eval", "(" + coverageBeforeTasks.toString() + ")()")), true, notice);
+    }
+    await checkCoverage(view);
+    await engineer("find", "role", "button", "click", "--name", "Entire project", "--exact");
+    await checkSelection(engineer, "Entire project");
+    const project = await engineer("snapshot");
+    assert.doesNotMatch(project, status);
+    assert.doesNotMatch(await engineer("get", "text", "body"), /\b(?:partial|incomplete|truncated)\b|\b\d+ (?:sprint )?issues?\b/i);
+    assert.doesNotMatch(project, /\bDEMO-\d+\b/);
+    await engineer("find", "role", "button", "click", "--name", "Active sprints", "--exact");
+    await checkSelection(engineer);
+    await checkCoverage(await engineer("snapshot"));
+  });
+}
