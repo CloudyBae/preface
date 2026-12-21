@@ -36,7 +36,9 @@ let state,
   admin = true,
   browse = true,
   version = 11,
-  access = true;
+  access = true,
+  pageStatuses = new Map(),
+  malformedPages = new Set();
 const response = (value) => ({ ok: true, json: async () => value });
 const ticket = {
   key: "DEMO-2",
@@ -79,10 +81,14 @@ stub("@forge/api", {
           path.includes("DEMO-1") ? { ...ticket, key: "DEMO-1" } : ticket,
         );
       },
-      requestConfluence: async () =>
-        version
-          ? response({ title: "Example", version: { number: version } })
-          : { ok: false },
+      requestConfluence: async (path) =>
+        pageStatuses.has(path.split("/").at(-1))
+          ? { ok: false, status: pageStatuses.get(path.split("/").at(-1)) }
+          : malformedPages.has(path.split("/").at(-1))
+            ? response({ title: "Example", version: {} })
+          : version !== null
+            ? response({ title: "Example", version: { number: version } })
+            : { ok: false, status: 403 },
     }),
   },
 });
@@ -124,6 +130,61 @@ test("read/write and review flow with simulated Jira, Confluence and KVS", async
   assert.notEqual(redacted.why, sample.why);
   access = false;
   assert.deepEqual((await call()).items, []);
+});
+
+test("ticket page status follows visible source availability without changing storage", async () => {
+  access = true;
+  version = 11;
+  state = {
+    revision: 1,
+    items: [
+      { ...sample, id: "ticket-entry", keys: ["DEMO-1"], page: "55" },
+      {
+        ...sample,
+        id: "independent-entry",
+        keys: ["DEMO-1"],
+        page: "",
+        title: "Independent commitment",
+      },
+    ],
+  };
+  const stored = structuredClone(state);
+  let result = await call({}, { id: "23" });
+  assert.equal(result.sourceStatus, "complete");
+  assert.equal(result.items[0].source.title, "Example");
+  assert.deepEqual(state, stored);
+
+  pageStatuses = new Map([["55", 503]]);
+  result = await call({}, { id: "23" });
+  assert.equal(result.sourceStatus, "partial");
+  assert.equal(result.items[0].restricted, true);
+  assert.equal(result.items[0].page, undefined);
+  assert.equal(result.items[0].title, "Source unavailable");
+  assert.equal(result.items[0].why, "Check Confluence connection or access.");
+  assert.equal(
+    result.items.some((item) => item.title === "Independent commitment"),
+    true,
+  );
+  assert.deepEqual(state, stored);
+
+  pageStatuses = new Map([["55", 403]]);
+  result = await call({}, { id: "23" });
+  assert.equal(result.sourceStatus, "complete");
+  assert.equal(result.items[0].restricted, true);
+
+  pageStatuses = new Map();
+  malformedPages = new Set(["55"]);
+  result = await call({}, { id: "23" });
+  assert.equal(result.sourceStatus, "partial");
+
+  access = false;
+  pageStatuses = new Map([["55", 503]]);
+  malformedPages = new Set();
+  result = await call({}, { id: "23" });
+  assert.equal(result.sourceStatus, "complete");
+  assert.deepEqual(result.items, []);
+  pageStatuses = new Map();
+  access = true;
 });
 
 test("unlinked commitments stay out of ticket results until Product confirms the issue", async () => {

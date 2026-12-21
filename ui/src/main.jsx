@@ -102,7 +102,7 @@ function App() {
         )}
       </main>
     );
-  const { items, current, admin, sprint, notice, project } = data;
+  const { items, current, admin, sprint, notice, project, sourceStatus } = data;
   const active = scope === "auto" ? !!sprint.length : scope === "sprint";
   const list = items.filter((x) =>
     current ? x.origin : !active || workScopeOf(x) === "project" || x.matches.length,
@@ -357,6 +357,9 @@ function App() {
       </header>
       {alerts}
       {notice && <p>{notice}</p>}
+      {current && sourceStatus === "partial" && (
+        <p role="status">Some page sources could not be loaded. Context may be incomplete.</p>
+      )}
       {data.hidden && (
         <p>
           Some records have inaccessible or unindexed issue links. Try
