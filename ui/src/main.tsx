@@ -385,7 +385,7 @@ function App() {
       </header>
       {alerts}
       {notice && <p>{notice}</p>}
-      {data.sourceStatus === "partial" && (
+      {current && data.sourceStatus === "partial" && (
         <output>Some source pages could not be checked. Refresh to try again.</output>
       )}
       {data.hidden && (
