@@ -49,3 +49,11 @@ The [official amendment](PREFACE-AI-CONTEXT.md) adds P0-11 to the existing MVP. 
 - [ ] **AT19 · Read-only input and output**. Accept one issue_key string only. Reject extra fields, multiple keys and mutation inputs. Verify instruction-like authored text stays data and neither Preface storage, review state nor Jira/Confluence changes.
 - [ ] **AT20 · Failure states**. Observe authorized empty, background only, incomplete dependency lookups and failed client connection separately. The agent must report uncertainty without inventing constraints or implying none exist.
 - [ ] **AT21 · Developer outcome**. Give the real key and the approved standing retrieval instruction only. Capture tool invocation separately from the agent answer. Require the date rationale, a v1 regression test, and a precise unresolved optional-versus-required question before implementation.
+
+## Local verification
+
+Each row records a locally verified outcome with fictional services. The candidate is the first 12 characters of the verifier’s copied source digest. Use the linked tests at that revision to reproduce it. The hosted checklist above stays open until someone observes the installed app.
+
+| Candidate | Role | Observation | Evidence |
+|---|---|---|---|
+| 79bff1d6c95e | Engineer | A page outage signaled partial context and preserved an independent commitment. A hidden association caused no warning. | [Resolver](tests/source-access.test.cts) and [panel](.agents/skills/verify-preface/browser.test.ts) |

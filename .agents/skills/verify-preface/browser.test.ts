@@ -93,3 +93,19 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
   assert.match(updated, /v12/);
   assert.doesNotMatch(updated, /Source updated/);
 });
+
+test("engineer sees partial source status and independent rationale without protected page details", async (t) => {
+  const { fixture, origin, engineer } = await workspace(t);
+  await fixture.call({ action: "save", revision: 0, item: {
+    type: "Commitment", title: "Release API", why: "Keep validation on schedule.", keys: "", page: "", status: "Confirmed",
+  }});
+  await fixture.call({ action: "save", revision: 1, item: {
+    type: "Requirement", title: "Page backed", why: "Protected page rationale.", keys: "", page: "55", status: "Confirmed",
+  }});
+  fixture.sourceFailure = "throw";
+  await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", "Some source pages could not be checked");
+  const panel = await engineer("snapshot");
+  assert.match(panel, /Keep validation on schedule\./);
+  assert.doesNotMatch(panel, /Protected page rationale|Example|pageId=55/);
+});
