@@ -1,6 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
-const assertSprintFallback: import("../support/sprint-notice.cts").NoticeCheck = require("../support/sprint-notice.cts");
+const { assertSprintFallback, assertSprintCoverage }: import("../support/sprint-notice.cts").NoticeChecks = require("../support/sprint-notice.cts");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
 const { openApp, articles }: import("./support.cts").Tools = require("./support.cts");
 
@@ -183,16 +183,27 @@ for (const [count, kind] of [[1, "continuing"], [50, "complete"], [51, "oversize
     const keys = articles(view).flatMap(card => card.actions.flatMap(action => action.name.match(/\bDEMO-\d+\b/g) ?? []));
     const expected = issues.slice(0, 50).map(issue => issue.key);
     assert.deepEqual(keys.toSorted(), expected.toSorted());
-    const partial = /partial|incomplete/i;
+    const status = /status "Sprint results"/;
     if (kind === "complete") {
-      assert.doesNotMatch(view, partial);
-    } else {
-      const first = view.search(/\bDEMO-\d+\b/);
-      assert.ok(first > 0, view);
-      const notice = view.slice(0, first);
-      assert.match(notice, partial);
-      assert.match(notice, /\b50\b/);
-      assert.match(notice, count === 1 ? /\b1 issue\b/ : /\b50 issues\b/);
+      assert.doesNotMatch(view, status);
+      assert.doesNotMatch(view, /partial|incomplete/i);
+      return;
     }
+    async function checkCoverage(snapshot: string) {
+      const first = snapshot.search(/\bDEMO-\d+\b/);
+      assert.ok(first > 0, snapshot);
+      assert.match(snapshot.slice(0, first), status);
+      const notice = await engineer("find", "role", "status", "text", "--name", "Sprint results", "--exact");
+      assertSprintCoverage(notice, expected.length);
+    }
+    await checkCoverage(view);
+    await engineer("find", "role", "button", "click", "--name", "Entire project", "--exact");
+    await checkSelection(engineer, "Entire project");
+    const project = await engineer("snapshot");
+    assert.doesNotMatch(project, status);
+    assert.doesNotMatch(project, /\bDEMO-\d+\b/);
+    await engineer("find", "role", "button", "click", "--name", "Active sprints", "--exact");
+    await checkSelection(engineer);
+    await checkCoverage(await engineer("snapshot"));
   });
 }
