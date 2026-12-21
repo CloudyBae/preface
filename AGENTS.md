@@ -10,3 +10,5 @@ Start with the [repository guide](README.md). Follow the [implementation plan](d
 - Reproduce a defect before fixing it. Test wrong answers as well as happy paths. Run `bun run lint`, `bun run typecheck` and `bun run test` for each change. The test command runs unit, resolver integration and agent-browser E2E suites, including the UI build. Install the browser once with `bun run agent-browser install`. Use `bun ci` for a frozen install. Use forge lint when authenticated. Do not replace integration checks with mock results.
 - Work locally while waiting for personal login. Keep production deploy, external sharing, video upload and submission for explicit user direction. Do not assume access to anything outside this folder.
 - Report commands run, actual results, live checks still open and the next most useful step. Avoid speculative features or repeated review loops. Stop expanding scope once the agreed P0 flow works.
+
+Use the [local handoff verifier](.agents/skills/verify-preface/SKILL.md) to verify Product confirmation and engineer readback.
