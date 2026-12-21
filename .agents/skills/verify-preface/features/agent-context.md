@@ -20,7 +20,9 @@ The action is available to the local test harness. The [client procedure](live-a
 
 Run `.agents/skills/verify-preface/verify.mts drive agent-context` from a prepared checkout. Inspect the named results in the evidence directory. Compare the response to the authorized facts and the complete stored state before and after repeated reads. Check the recorded provider operations for writes. Jira’s issue search uses a read-only POST.
 
-Try a denied issue, an unreadable project, a mismatched installation and a page outage. Denial must return no business facts. An incomplete source check must distinguish partial evidence from a successful empty lookup.
+Compare a Jira permission denial with a missing issue. Both should give the same response, including status, with no private identifiers or facts. Check missing consent separately. Remove the engineer’s project access, verify that another project and Product still work, then restore access. For page-only denial the independent Jira fact must remain visible with no clue to the protected entry. Check that the app credential works in a separate control and stays unused during the action.
+
+Try a mismatched installation and a page outage. An incomplete source check must distinguish partial evidence from a successful empty lookup.
 
 Use one caller across two project keys and two synthetic installations. The installations deliberately share a Jira issue key and project ID. Compare each result with the independently seeded fact for that project and site. Check that a reader authorized only for the second project cannot read the first.
 

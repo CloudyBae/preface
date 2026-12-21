@@ -7,12 +7,12 @@ type Override = (path: string, options: RequestOptions, fallback: Jira) => Respo
 type View = {sourceStatus: "complete" | "partial"; associationStatus: "complete" | "partial"; revision: number; items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
 type Mutation = {saved?: boolean; error?: string};
 type ActionContext = {principal?: {accountId?: string}; installation?: {ari?: {installationId?: string}}};
-type Operation = {kind: string; path?: string; method?: string; accountId?: string; asUserArgumentCount?: number};
+type Operation = {kind: string; path?: string; method?: string; status?: number; accountId?: string; asUserArgumentCount?: number};
 type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
-export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; operations: Operation[]; call: Call; action: (payload: unknown, context?: ActionContext) => Promise<unknown>};
+export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; operations: Operation[]; appRead: (path: string) => Response; appReadPage: (id: string) => Response; call: Call; action: (payload: unknown, context?: ActionContext) => Promise<unknown>};
 export type Tools = {createForgeFixture: typeof createForgeFixture; matchesAssociation: typeof matchesAssociation};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
@@ -32,6 +32,8 @@ interface FixtureOptions {
   sharedStorage?: Map<string, State>;
   extraIssues?: { id: string; key: string; projectId: string }[];
   permissions?: Record<string, { browse: boolean; admin?: boolean }>;
+  missingConsent?: Set<string>;
+  pageAccess?: Record<string, boolean>;
 }
 
 function createForgeFixture(overrides: FixtureOptions = {}) {
@@ -39,7 +41,7 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
   const installationId = overrides.installationId ?? "installation-12";
   const stored = overrides.sharedStorage ?? new Map<string, State>();
   const operations: Operation[] = [];
-  const fixture: ForgeFixture = { operations, action: async () => { throw new Error("Action fixture not initialized"); }, call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored.get(`${installationId}:brief:12`) ?? {revision: 0, items: []}; },
+  const fixture: ForgeFixture = { operations, appRead: () => { throw new Error("App fixture not initialized"); }, appReadPage: () => { throw new Error("App fixture not initialized"); }, action: async () => { throw new Error("Action fixture not initialized"); }, call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored.get(`${installationId}:brief:12`) ?? {revision: 0, items: []}; },
     set state(next: State) { stored.set(`${installationId}:brief:12`, next); }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
   const tickets = [
     { id: "21", key: "DEMO-1", parent: "", summary: "Epic" },
@@ -94,9 +96,13 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
       operations.push({ kind: "as-user", accountId: caller.getStore(), asUserArgumentCount: requested.length });
       return {
         requestJira: (path: string, options?: RequestOptions) => {
+          if (overrides.missingConsent?.has(`${installationId}:${caller.getStore()}`)) throw new Error("Caller consent required");
           const request = options ?? { body: "" };
-          operations.push({ kind: "jira", path, method: request.method ?? "GET" });
-          return overrides.requestJira ? overrides.requestJira(path, request, requestJira) : requestJira(path, request);
+          const operation: Operation = { kind: "jira", path, method: request.method ?? "GET" };
+          operations.push(operation);
+          const response = overrides.requestJira ? overrides.requestJira(path, request, requestJira) : requestJira(path, request);
+          operation.status = response.status;
+          return response;
         },
         requestConfluence(path: string, options?: RequestOptions) {
           operations.push({ kind: "confluence", path, method: options?.method ?? "GET" });
@@ -104,7 +110,24 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
           if (fixture.sourceFailure === "throw") throw new Error("temporary outage");
           if (fixture.sourceFailure === "server") return { ok: false, status: 503 };
           if (fixture.sourceFailure === "malformed") return { ok: true, status: 200, json: () => ({ title: "Example", version: {} }) };
-          return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
+          const allowed = overrides.pageAccess?.[`${installationId}:${caller.getStore()}`] ?? Boolean(fixture.version);
+          return allowed ? ok({ title: "Example", version: { number: fixture.version ?? 11 } }) : { ok: false, status: 403 };
+        },
+      };
+    },
+    asApp: () => {
+      operations.push({ kind: "as-app-factory" });
+      return {
+        requestJira(path: string, options: RequestOptions = { body: "" }) {
+          operations.push({ kind: "as-app-jira", path, method: options.method ?? "GET" });
+          if (path.includes("/mypermissions")) return ok({ permissions: {
+            BROWSE_PROJECTS: { havePermission: true }, ADMINISTER_PROJECTS: { havePermission: true },
+          } });
+          return requestJira(path, options);
+        },
+        requestConfluence(path: string) {
+          operations.push({ kind: "as-app-confluence", path, method: "GET" });
+          return ok({ title: "Example", version: { number: 11 } });
         },
       };
     },
@@ -112,7 +135,7 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
   const NodeModule: typeof import("node:module") = require("node:module");
   const injected = new Map<string, unknown>([
     [require.resolve("@forge/kvs"), { kvs }],
-    [require.resolve("@forge/api"), { route: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values), getAppContext: api.getAppContext, asUser: api.asUser, default: api }],
+    [require.resolve("@forge/api"), { route: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values), getAppContext: api.getAppContext, asUser: api.asUser, asApp: api.asApp, default: api }],
   ]);
   const entry = require.resolve("../../src/index.ts");
   const original = new Map([entry, ...injected.keys()].map((id) => [id, require.cache[id]]));
@@ -120,6 +143,8 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
     for (const [id, exports] of injected) require.cache[id] = Object.assign(new NodeModule(id), { filename: id, loaded: true, exports });
     delete require.cache[entry];
     const { handler, getWorkContext } = require(entry);
+    fixture.appRead = path => api.asApp().requestJira(path, { body: "" });
+    fixture.appReadPage = id => api.asApp().requestConfluence(`/wiki/api/v2/pages/${id}`);
     fixture.action = (payload, context = { principal: { accountId: "viewer" }, installation: { ari: { installationId } } }) => caller.run(context.principal?.accountId ?? "", () => getWorkContext(payload, context));
     fixture.call = (payload = {}, issue?: {id: string}, role = "product") => caller.run(role, () => handler({
       context: { extension: { project: { id: "12" }, issue } },
