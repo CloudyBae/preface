@@ -40,6 +40,8 @@ Open Active sprints as an engineer. Check a task with a direct commitment and an
 
 A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
 
+Save a newer version of the same commitment after opening the editor. Submit the older draft. Check the draft and recovery message before canceling. Refresh, compare the latest entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
+
 ## Gotchas
 
 Personal-site navigation, native link destinations, installed permissions and the complete interaction-quality checks require the [hosted procedure](live-forge.md).
