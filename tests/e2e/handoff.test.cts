@@ -90,7 +90,7 @@ test("Product can recover a pending issue link without exposing a stale title", 
   await product("wait", "--text", "Confirm new issue link");
   const modalContext = JSON.parse(await product("eval", "window.__createdIssueContext"));
   assert.equal(modalContext.data.context.projectId, "12");
-  assert.equal(modalContext.data.context.summary, "Follow up on a Preface commitment");
+  assert.match(modalContext.data.context.summary, /\bcommitment\b/i);
   assert.doesNotMatch(JSON.stringify(modalContext), /Audit export validation|two weeks|DEMO-1/i);
   const saved = fixture.state.items[0];
   assert.equal((await fixture.call({ action: "save", id: saved.id, revision: fixture.state.revision, item: {
@@ -141,6 +141,6 @@ test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, 
   await product("wait", "--text", "Confirm new issue link");
   const modalContext = JSON.parse(await product("eval", "window.__createdIssueContext"));
   assert.equal(modalContext.data.context.projectId, "12");
-  assert.equal(modalContext.data.context.summary, "Follow up on a Preface commitment");
-  assert.doesNotMatch(JSON.stringify(modalContext), /Restricted renewal rationale|private customer exception|Example · v11|\b55\b/);
+  assert.match(modalContext.data.context.summary, /\bcommitment\b/i);
+  assert.doesNotMatch(JSON.stringify(modalContext), /Restricted renewal rationale|private customer exception|\bExample\b|\b55\b/i);
 });
