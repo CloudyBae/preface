@@ -330,12 +330,13 @@ function App() {
         <SourceReview
           review={review}
           admin={admin}
-          busy={busy}
+          busy={busy || creating}
           renderTicket={(key) => <Ticket k={key} />}
           onOpen={() => router.open("/wiki/pages/viewpage.action?pageId=" + review.page)}
           onRefresh={() => run()}
           onBack={() => { inspect(null); fail(""); }}
           onReview={() => run({ action: "review", id: review.id, version: review.source.version })}
+          onCreate={() => create(review)}
         />
       </>
     );

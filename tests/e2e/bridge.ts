@@ -4,19 +4,23 @@ Object.assign(window, { __bridge: {
       history.pushState({}, "", args.url);
       return null;
     }
-    const workspace = new URLSearchParams(location.search).has("workspace");
-    const engineer = location.search.startsWith("?engineer");
-    if (name === "openIssueCreateModal" && !engineer) {
+    const params = new URLSearchParams(location.search);
+    const workspace = params.has("workspace");
+    const engineer = params.has("engineer");
+    const issue = params.get("issue") ?? (engineer ? "23" : null);
+    if (name === "openIssueCreateModal") {
       Object.assign(window, { __createdIssueContext: args });
       const payload = sessionStorage.getItem("cancelNextIssue") ? [] : [{ issueId: "23" }];
       sessionStorage.removeItem("cancelNextIssue");
       const creations = JSON.parse(sessionStorage.getItem("jiraResults") ?? "[]");
-      sessionStorage.setItem("jiraResults", JSON.stringify([...creations, payload.map(issue => issue.issueId)]));
+      sessionStorage.setItem("jiraResults", JSON.stringify([...creations, payload.map(createdIssue => createdIssue.issueId)]));
       args.data?.onClose({ payload });
       return null;
     }
     if (name !== "invoke") throw new Error("Unexpected Forge bridge call: " + name);
-    const response = await fetch(workspace ? "/workspace" : engineer ? "/engineer/" + encodeURIComponent(new URLSearchParams(location.search).get("issue") ?? "23") : "/product", {
+    const issueRoute = engineer ? "/engineer/" : "/product/";
+    const path = workspace ? "/workspace" : issue ? issueRoute + encodeURIComponent(issue) : "/product";
+    const response = await fetch(path, {
       method: "POST",
       body: JSON.stringify(args.payload),
     });

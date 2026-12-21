@@ -31,7 +31,7 @@ Each row names the evidence route. The hosted procedures specify the remaining r
 | AT06 Changed source and explicitly linked work | 04, 05, 06 | browser, resolver | live-forge |
 | AT07 Cancellation, stale acknowledgment and persistence | 06 | browser, resolver | live-forge |
 | AT08 Typo-only update and revoked source | 06, 09 | browser, resolver | live-forge |
-| AT09 Unlinked commitment, native creation, confirmation, engineer readback | 02, 08, 09, 11 | issue-handoff, resolver | live-forge, live-agent |
+| AT09 Unlinked commitment, native creation, confirmation, engineer readback | 02, 08, 09, 11 | browser, issue-handoff, resolver | live-forge, live-agent |
 | AT10 Project-wide entry after creation | 02, 08 | issue-handoff, resolver | live-forge |
 | AT11 Authorization at mutation and response boundaries | 07, 09 | resolver | live-forge |
 | AT12 Validation, outages and prototype limits | 01, 07, 10 | browser, resolver, issue-handoff | live-forge |

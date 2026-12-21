@@ -11,7 +11,7 @@ interface Review {
   workScope?: WorkScope;
 }
 
-export function SourceReview({ review, admin, busy, renderTicket, onOpen, onRefresh, onBack, onReview }: {
+export function SourceReview({ review, admin, busy, renderTicket, onOpen, onRefresh, onBack, onReview, onCreate }: {
   review: Review;
   admin: boolean;
   busy: boolean;
@@ -20,6 +20,7 @@ export function SourceReview({ review, admin, busy, renderTicket, onOpen, onRefr
   onRefresh: () => void;
   onBack: () => void;
   onReview: () => void;
+  onCreate: () => void;
 }) {
   const inherited = review.keys.length ? review.matches.filter(key => !review.keys.includes(key)) : [];
   return (
@@ -37,6 +38,8 @@ export function SourceReview({ review, admin, busy, renderTicket, onOpen, onRefr
         <p>Other tickets may also inherit this context.</p>
       </>}
       <p>Marking this context item reviewed applies to everyone. It leaves Jira tickets unchanged.</p>
+      {admin && <button disabled={busy || review.keys.length >= 8} onClick={onCreate}>Create Jira issue</button>}
+      {admin && review.keys.length >= 8 && <small>All eight issue links are in use.</small>}
       {admin && <button className="primary" disabled={busy} onClick={onReview}>Mark v{review.source.version} reviewed</button>}
       <button disabled={busy} onClick={onRefresh}>Refresh</button>
       <button onClick={onBack}>Back</button>
