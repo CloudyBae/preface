@@ -16,7 +16,7 @@ const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:a
 
 const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
 
-function createForgeFixture(overrides: {requestJira?: Override; project?: boolean} = {}) {
+function createForgeFixture(overrides: {requestJira?: Override; project?: boolean; sprintKeys?: string[]} = {}) {
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
   const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
@@ -40,7 +40,10 @@ function createForgeFixture(overrides: {requestJira?: Override; project?: boolea
       } });
     }
     if (path.includes("/search/jql")) {
-      if (JSON.parse(options.body).jql.includes("openSprints")) return ok({ issues: overrides.project ? tickets : tickets.slice(1, 2) });
+      if (JSON.parse(options.body).jql.includes("openSprints")) {
+        const active = overrides.sprintKeys;
+        return ok({ issues: active ? tickets.filter((issue) => active.includes(issue.key)) : overrides.project ? tickets : tickets.slice(1, 2) });
+      }
       return ok({ issues: fixture.access ? (overrides.project ? tickets : [tickets[1], { key: "DEMO-1" }]) : [] });
     }
     const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];

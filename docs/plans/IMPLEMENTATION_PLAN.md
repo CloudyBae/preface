@@ -27,7 +27,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 | [5. Inherit the epic’s reason](#package-5-inherit-the-epics-reason) | One edit to an epic commitment changes the reason on both immediate children and leaves the unrelated logging ticket with project background only. | 1, 2 | None | None | Verified locally | Personal Jira · pending |
 | [6. Prefer a direct link](#package-6-prefer-a-direct-link) | An entry linked to both child and parent appears once on the child as direct. | 5 | None | None | Verified locally | Personal Jira · pending |
 | [7. Stop at the immediate parent](#package-7-stop-at-the-immediate-parent) | After reparenting a ticket, refresh shows only facts applicable through its new immediate parent. | 5 | None | None | Verified locally | Personal Jira · pending |
-| [8. Explain active work](#package-8-explain-active-work) | In Active sprints, an engineer sees why a visible task matters without unrelated future-client work. | 4, 5 | None | None | Planned | Personal Jira · pending |
+| [8. Explain active work](#package-8-explain-active-work) | In Active sprints, an engineer sees why a visible task matters without unrelated future-client work. | 4, 5 | None | None | Verified locally | Personal Jira · pending |
 | [9. Recover from unavailable sprint data](#package-9-recover-from-unavailable-sprint-data) | When the sprint query fails or returns no work, the workspace opens Entire project with the correct explanation. | 8 | None | None | Planned | Personal Jira · pending |
 | [10. Disclose truncated sprint results](#package-10-disclose-truncated-sprint-results) | A capped sprint result identifies its list as partial before the reader relies on it. | 8 | None | None | Planned | Personal Jira · pending |
 | [11. Record work before a ticket exists](#package-11-record-work-before-a-ticket-exists) | Product saves a commitment as No work linked yet and finds it only in Entire project. | Existing scope support | None | None | Planned | Personal Jira · pending |
@@ -441,7 +441,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 73f723ff4c7f. Hosted qualification remains open.
 
 </details>
 

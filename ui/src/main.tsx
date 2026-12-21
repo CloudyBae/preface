@@ -457,22 +457,19 @@ function App() {
             <section>
               <h2>Sprint work</h2>
               {!sprint.length && <p>No visible active sprint issues.</p>}
-              {sprint.map((i) => (
-                <article key={i.key}>
-                  <Ticket k={i.key} /> <b>{i.summary}</b> · {i.status}
-                  <p>
-                    {list
-                      .filter(
-                        (x) =>
-                          x.keys.length &&
-                          x.matches.includes(i.key) &&
-                          !x.restricted,
-                      )
-                      .map((x) => x.why)
-                      .join(" · ") || (data.associationStatus === "partial" ? "Linked rationale could not be verified. Refresh to try again." : "No linked rationale yet")}
-                  </p>
-                </article>
-              ))}
+              {sprint.map((i) => {
+                const relevant = list.filter((x) => x.keys.length && x.matches.includes(i.key));
+                const reasons = relevant.filter((x) => !x.restricted);
+                const unavailable = relevant.some((x) => x.restricted);
+                return (
+                  <article key={i.key} aria-label={i.key}>
+                    <Ticket k={i.key} /> <b>{i.summary}</b> · {i.status}
+                    {reasons.length > 0 && <ul>{reasons.map((x) => <li key={x.id}><strong>{x.type}:</strong> {x.why}</li>)}</ul>}
+                    {unavailable && <p>Relevant source unavailable. Refresh to try again.</p>}
+                    {!reasons.length && !unavailable && <p>{data.associationStatus === "partial" ? "Linked rationale could not be verified. Refresh to try again." : "No linked rationale yet"}</p>}
+                  </article>
+                );
+              })}
             </section>
           )}
           {entireProject
