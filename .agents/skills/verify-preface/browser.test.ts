@@ -97,17 +97,24 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
 test("engineer sees partial source status and independent rationale without protected page details", async (t) => {
   const { fixture, origin, engineer } = await workspace(t);
   await fixture.call({ action: "save", revision: 0, item: {
-    type: "Commitment", title: "Release API", why: "Keep validation on schedule.", keys: "", page: "", status: "Confirmed",
+    type: "Commitment", title: "Release API", why: "Keep validation on schedule.", keys: "DEMO-2", page: "", status: "Confirmed",
   }});
   await fixture.call({ action: "save", revision: 1, item: {
     type: "Requirement", title: "Page backed", why: "Protected page rationale.", keys: "", page: "55", status: "Confirmed",
   }});
-  fixture.sourceFailure = "throw";
   await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", "Protected page rationale.");
+  assert.match(await engineer("snapshot"), /Example · v11/);
+  fixture.sourceFailure = "throw";
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--text", "Some source pages could not be checked");
   const panel = await engineer("snapshot");
   assert.match(panel, /Keep validation on schedule\./);
-  assert.doesNotMatch(panel, /Protected page rationale|Page backed|Example|v11|↗/);
+  assert.match(panel, /(?:button|link) "[^"]*\bDEMO-2\b/);
+  const unavailable = panel.split(/- article\b/).find(entry => entry.includes("Source unavailable"));
+  assert.ok(unavailable);
+  assert.doesNotMatch(unavailable, /- (?:button|link)\b/);
+  assert.doesNotMatch(panel, /Protected page rationale|Page backed|Example|v11/);
 });
 
 test("a future page outage does not distract from available sprint work", async (t) => {
@@ -131,7 +138,7 @@ test("a future page outage does not distract from available sprint work", async 
 });
 
 test("issue panel retries a failed Jira association lookup while keeping independent rationale", async (t) => {
-  let failAssociations = true;
+  let failAssociations = false;
   const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
     if (failAssociations && path.includes("/search/jql")) return { ok: false, status: 503 };
     return fallback(path, options);
@@ -143,13 +150,17 @@ test("issue panel retries a failed Jira association lookup while keeping indepen
   const { origin, session } = await openApp(t, fixture);
   const engineer = session("engineer");
   await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", "Ticket only rationale.");
+  failAssociations = true;
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--text", "Some issue links could not be checked");
   let panel = await engineer("snapshot");
   assert.match(panel, /Keep the launch plan intact\./);
-  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale/);
+  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale|DEMO-1/);
   failAssociations = false;
   await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--text", "Ticket only rationale.");
   panel = await engineer("snapshot");
+  assert.match(panel, /Keep the launch plan intact\./);
   assert.doesNotMatch(panel, /Some issue links could not be checked/);
 });
