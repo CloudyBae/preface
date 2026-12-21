@@ -1,0 +1,51 @@
+# Verification checklist
+
+These are manual acceptance targets. A checkmark should represent an observed result. Use only personal demo data, real generated issue keys and the page ID from your site. Keep credential values out of logs.
+
+## Fixture
+
+Create Title Management Platform as a company-managed Scrum project, an epic Client A onboarding, two child tasks Add external IDs and Validate API, and one unrelated task Improve logging. Start a sprint with the tasks. Publish a normal Confluence page named Client A requirements with the sentence “External IDs are optional for Client A.” Keep its actual numeric ID and version.
+
+| Type | Title and reason | Applies to |
+|---|---|---|
+| Objective | Automate title matching. Reduce manual reconciliation. | Entire project |
+| Commitment | API release, Jan 8 2027. Give Client A seven days to validate. | Epic |
+| Commitment | Client A onboarding, Jan 15 2027. Begin automated imports. | Epic |
+| Requirement | Provide external IDs. Match titles across catalogs. | First child plus the Confluence page |
+| Decision | Preserve v1 responses. Existing consumers still depend on them. | Epic |
+| Reference | Rollout plan. Coordinate client validation. | Epic plus a safe example HTTPS URL |
+
+The artwork uses TITLE-100, TITLE-102, TITLE-108 and v11/v12 for illustration. Actual keys and versions will differ. Use the first child only to test direct versus inherited scope. Link the second child later to reproduce the two-ticket review mockup.
+
+## P0 acceptance
+
+- [ ] Fresh install opens without IDs from the developer site. Jira-only project supports an objective and an HTTPS link.
+- [ ] Project admin can create, modify, reload and remove an item. A non-admin cannot write, including by calling the resolver directly.
+- [ ] Both children inherit the two commitments and decision. Only the first gets the direct requirement. The unrelated task gets project background alone. A direct plus parent match renders once.
+- [ ] Active sprints includes the expected tasks and rationale. Entire project includes future plans. An empty or inaccessible sprint has a useful fallback.
+- [ ] Product records a customer commitment as No work linked yet. Check Entire project includes it and active sprint, issue and agent responses exclude it. Product opens Jira creation in the correct project. Cancel before creation leaves no issue. Complete then confirm a new link. Cancelling confirmation leaves the created issue intact and the commitment unlinked. Retry a failed association without creating a second issue. Confirm direct relevance after saving. Repeat creation from a project-wide entry and verify it stays project-wide.
+- [ ] Use a second personal demo account with project browse and ordinary Jira Create Issues permission, without Administer Projects. Start on the active board, find the rationale, date and source, and open the issue. No Preface create action is available. A direct association attempt is denied with unchanged storage.
+- [ ] Publish “External IDs are required for Client A.” Refresh. The project and linked ticket show a review warning. A typo-only change also triggers the neutral warning.
+- [ ] Review one revision and publish another before clicking acknowledge. Reject the stale acknowledgment. Refresh, inspect the latest source and acknowledge it. The new baseline persists. The ticket text is unchanged.
+- [ ] Remove Confluence permission for another test viewer. The source title, URL, rationale, version and body remain absent from their response. A missing connection does not clear a warning as reviewed.
+- [ ] Restrict a linked issue or use another project. Verify no restricted keys or metadata appear. Check stale-edit and cross-project save attempts. An authorization failure must not mutate stored context.
+- [ ] Test keyboard-only operation, small issue panel, long labels, missing page, duplicate key, offline error, refresh and no double creation.
+- [ ] Repeat the judge instructions against a clean production installation. Record environment, build, results and outstanding failures.
+
+## Optional user evaluation
+
+Use two comparable fictional projects. Ask three to five engineers to answer equivalent questions with normal Jira and with Context. Alternate which tool is first. Ask who needs the work, why the date matters, which requirement applies, where the authoritative source lives, whether it changed and which other work depends on it.
+
+Record correct answers, time to correct answer, page switches, missed edits, questions to colleagues and time for Product to enter a commitment. Exploratory goals are 30% lower median time without reduced accuracy, no missed deliberate edit and under one minute to add a commitment. These are proposed benchmarks, not measured outcomes. Report the sample size and failures.
+
+## Coding-agent retrieval acceptance
+
+The [official amendment](PREFACE-AI-CONTEXT.md) adds P0-11 to the existing MVP. Each case below is open. Record the app installation and environment, caller role, actual client-visible tool name and sanitized evidence. Keep the invocation trace separate from the answer.
+
+- [ ] **AT15 · Real Codex client**. Discover and invoke in a fresh Codex VS Code thread outside the fixture docs. Record the discovered name and sanitized call. A unique Preface-only reason and its later edit must appear on separate calls for the same real key without editing Jira or pasting context.
+- [ ] **AT16 · Relevance parity**. Compare the issue panel and raw tool result as the same caller for child, sibling, unrelated issue and grandchild. Check direct precedence, one-hop inheritance, deduplication, project background and unrelated-client exclusion.
+- [ ] **AT17 · Source freshness**. Read before and after a real page edit including a typo. Check exact versions and neutral uncertainty, verify two reads preserve the baseline and human acknowledgment changes the next result.
+- [ ] **AT18 · Caller and installation isolation**. Exercise an authorized non-admin, restricted or nonexistent issue, revoked page, missing app consent and separate project/installation controls. Compare sanitized raw errors and results. Never disclose restricted metadata or hidden counts or use broader credentials.
+- [ ] **AT19 · Read-only input and output**. Accept one issue_key string only. Reject extra fields, multiple keys and mutation inputs. Verify instruction-like authored text stays data and neither Preface storage, review state nor Jira/Confluence changes.
+- [ ] **AT20 · Failure states**. Observe authorized empty, background only, incomplete dependency lookups and failed client connection separately. The agent must report uncertainty without inventing constraints or implying none exist.
+- [ ] **AT21 · Developer outcome**. Give the real key and the approved standing retrieval instruction only. Capture tool invocation separately from the agent answer. Require the date rationale, a v1 regression test, and a precise unresolved optional-versus-required question before implementation.

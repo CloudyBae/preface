@@ -1,0 +1,34 @@
+modules:
+  jira:projectPage:
+    - key: context-home
+      title: Preface
+      resource: workspace
+      resolver:
+        function: backend
+  jira:issueContext:
+    - key: context-ticket
+      title: Preface
+      label: Business context
+      resource: workspace
+      resolver:
+        function: backend
+  function:
+    - key: backend
+      handler: index.handler
+resources:
+  - key: workspace
+    path: ui/dist
+permissions:
+  scopes:
+    - read:jira-work
+    - read:page:confluence
+    - storage:app
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  runtime:
+    name: nodejs24.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false

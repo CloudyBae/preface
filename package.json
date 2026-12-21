@@ -1,0 +1,27 @@
+{
+  "name": "preface",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "vite build ui --base=./",
+    "test": "node --test tests/*.test.cjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/bridge": "^7.5.1",
+    "@forge/jira-bridge": "^1.5.0",
+    "@forge/kvs": "^2.1.5",
+    "@forge/resolver": "^2.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.4"
+  },
+  "private": true,
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
