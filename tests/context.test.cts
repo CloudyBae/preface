@@ -98,7 +98,7 @@ for (const failure of ["rejected", "truncated", "malformed"] as const) {
     const original = structuredClone(reader.state);
     const result = await reader.call({}, { id: "23" }, "engineer");
     assert.equal(result.associationStatus, "partial");
-    assert.ok(result.items.some(item => item.why === "Keep validation on schedule."));
+    assert.deepEqual(result.items.map(item => [item.id, item.why, item.keys]), [["independent", "Keep validation on schedule.", []]]);
     assert.doesNotMatch(JSON.stringify(result), /Private title|Private constraint|DEMO-9|withheld|503|Jira returned/);
     assert.deepEqual(reader.state, original);
   });

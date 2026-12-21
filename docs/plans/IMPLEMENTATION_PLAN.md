@@ -22,7 +22,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 | --- | --- | --- | --- | --- | --- | --- |
 | [1. One source fails](#package-1-one-source-fails) | With one failed page lookup, the engineer still sees the independent commitment and an explicit partial result without protected page details. | Existing ticket panel | None | None | Verified locally | Personal Jira + Confluence · pending |
 | [2. One Jira lookup fails](#package-2-one-jira-lookup-fails) | When Jira rejects an association search, the raw response marks the lookup partial and retains the independent authorized commitment while omitting every entry and identifier whose visibility depended on that search. | 1 | None | None | Verified locally | Personal Jira · pending |
-| [3. Manage an entry without Confluence](#package-3-manage-an-entry-without-confluence) | Product can create, edit, reload and remove an entry using Jira alone. | Existing authoring UI; personal Jira installation for live | None | None | Planned | Personal Jira · pending |
+| [3. Manage an entry without Confluence](#package-3-manage-an-entry-without-confluence) | Product can create, edit, reload and remove an entry using Jira alone. | Existing authoring UI; personal Jira installation for live | None | None | Verified locally | Personal Jira · pending |
 | [4. Find the customer deadline](#package-4-find-the-customer-deadline) | From Entire project, the engineer can identify which customer needs the earlier release, its date, rationale, source and known linked work. | Existing project view | None | None | Verified locally | Personal Jira · pending |
 | [5. Inherit the epic’s reason](#package-5-inherit-the-epics-reason) | One edit to an epic commitment changes the reason on both immediate children and leaves the unrelated logging ticket with project background only. | 1, 2 | None | None | Planned | Personal Jira · pending |
 | [6. Prefer a direct link](#package-6-prefer-a-direct-link) | An entry linked to both child and parent appears once on the child as direct. | 5 | None | None | Planned | Personal Jira · pending |
@@ -111,7 +111,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 26e80956bfe4. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 0b4d883e3e25. Hosted qualification remains open.
 
 </details>
 
@@ -158,7 +158,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate d7935f8b9902. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate bc66b1de9f48. Hosted qualification remains open.
 
 </details>
 
@@ -205,7 +205,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 318958aaa660. Hosted qualification remains open.
 
 </details>
 
@@ -252,7 +252,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 00ec027df46c. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 07987d262fe8. Hosted qualification remains open.
 
 </details>
 

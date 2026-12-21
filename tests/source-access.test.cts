@@ -32,6 +32,7 @@ test("revoking a reader's page access removes source-derived details on their ne
   assert.ok(restricted?.restricted);
   assert.equal(restricted.source, undefined);
   assert.equal(restricted.page, undefined);
+  assert.equal(restricted.url, undefined);
   assert.equal(restricted.reviewed, undefined);
   assert.equal(restricted.owner, undefined);
   assert.equal(restricted.date, undefined);
@@ -58,6 +59,7 @@ for (const failure of ["server", "throw", "malformed"] as const) {
     assert.ok(redacted);
     assert.equal(redacted.source, undefined);
     assert.equal(redacted.page, undefined);
+    assert.equal(redacted.url, undefined);
     assert.equal(redacted.reviewed, undefined);
     assert.equal(redacted.owner, undefined);
     assert.equal(redacted.date, undefined);
@@ -74,6 +76,6 @@ test("a hidden Jira association cannot affect source status or expose its ID", a
   fixture.sourceFailure = "server";
   const result = await fixture.call({}, { id: "23" }, "engineer");
   assert.equal(result.sourceStatus, "complete");
-  assert.ok(!JSON.stringify(result).includes("DEMO-404"));
-  assert.ok(!JSON.stringify(result).includes("Hidden source"));
+  assert.deepEqual(result.items, []);
+  assert.doesNotMatch(JSON.stringify(result), /DEMO-404|hidden-item|Hidden source|Hidden rationale/);
 });

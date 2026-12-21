@@ -8,6 +8,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 ## Sub-features
 
 - Switch sprint and project scope, edit entries and inspect source updates. source: ui/src/main.tsx#App
+- Create, edit, reload and remove objectives and HTTPS references with Confluence unavailable. source: ui/src/main.tsx#App
 - Compare the confirmed project objective, dated commitments and unscheduled plans. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata. source: ui/src/main.tsx#Source
@@ -22,6 +23,8 @@ Open Preface, switch between Active sprints and Entire project, then open the is
 Preconditions: Installed browser and dependencies, with a passing doctor.
 
 Run `.agents/skills/verify-preface/verify.mts drive browser`. Read the browser log for the specific interactions and assertions executed. For confirmation across roles also run `.agents/skills/verify-preface/verify.mts drive issue-handoff`.
+
+With Confluence unavailable, replace the HTTPS reference and reload Entire project. Check that only the new destination appears. After removal, reload and confirm that both the entry and its link are gone.
 
 In Entire project, compare the project objective with the linked sprint objective. Check each customer’s date, reason, evidence and Jira links together. Undated commitments should follow the dated work.
 
