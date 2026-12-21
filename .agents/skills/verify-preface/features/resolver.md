@@ -11,6 +11,7 @@ entry_point: Jira project page or issue panel invoking workspace
 - Determine direct, parent or project relevance. source: src/rules.ts#relation
 - Compare reviewed and current versions. source: src/rules.ts#freshness
 - Separate failed page reads from denied access and omit protected details in both cases. source: src/index.ts#source
+- Keep entries whose links all appear on a valid first page, mark the search partial and withhold entries with any unverified link. Reject malformed responses. source: src/index.ts#execute
 - Load, save, link, remove and review as the caller. source: src/index.ts#execute
 
 ## How to get to it (user POV)

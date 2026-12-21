@@ -4,7 +4,7 @@ interface JiraIssue {
   key: string;
   fields: { project: { id: string | number }; summary: string; parent?: { key: string }; status?: { name: string } };
 }
-interface IssueSearch { issues: JiraIssue[]; nextPageToken?: string; isLast?: boolean }
+interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: unknown }
 interface Permissions { permissions: Record<string, { havePermission: boolean } | undefined> }
 interface WorkspaceRequest {
   context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
@@ -24,6 +24,14 @@ async function jira<T>(path: ReturnType<typeof route>, options?: Parameters<Retu
   const r = await api.asUser().requestJira(path, options);
   check(r.ok, "Jira returned " + r.status + ". Check access and issue keys.");
   return r.json();
+}
+function hasMoreIssues({ isLast, nextPageToken }: IssueSearch) {
+  const hasToken = typeof nextPageToken === "string" && nextPageToken.trim().length > 0;
+  check(isLast === undefined || typeof isLast === "boolean", "Invalid Jira page marker.");
+  check(nextPageToken === undefined || nextPageToken === null || hasToken, "Invalid Jira page token.");
+  if (isLast !== undefined && nextPageToken !== undefined)
+    check(isLast !== hasToken, "Inconsistent Jira page markers.");
+  return isLast === false || hasToken;
 }
 function compact(i: JiraIssue) {
   return {
@@ -91,7 +99,11 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     if (action === "linkCreated") {
       check(old && Array.isArray(payload.issueIds) && payload.issueIds.length > 0 &&
         payload.issueIds.length <= 8 && payload.issueIds.every((id) => typeof id === "string" && /^\d+$/.test(id)), "Invalid created issue IDs.");
-      const created = await Promise.all(payload.issueIds.map((id) => issue(id, project)));
+      const created = await Promise.all(payload.issueIds.map((id) => issue(id, project))).catch(() => null);
+      if (!created) return {
+        error: "Jira could not verify the new issue in this project. Check access or retry.",
+        retryLink: payload.revision === revision,
+      };
       const keys = [...new Set([...old.keys, ...created.map((item) => item.key)])];
       if (workScopeOf(old) === "project" || keys.length === old.keys.length)
         return { saved: true };
@@ -99,7 +111,11 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       check(keys.length <= 8, "Link limit is 8 issues.");
       old.keys = keys;
       old.workScope = "linked";
-      await kvs.set(key, { revision: revision + 1, items });
+      try {
+        await kvs.set(key, { revision: revision + 1, items });
+      } catch {
+        return { error: "Could not confirm the link was saved. Retry with the same issue.", retryLink: true };
+      }
       return { saved: true };
     }
     check(
@@ -168,22 +184,31 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       notice = "Sprint data unavailable. Showing project context.";
     }
   }
-  // Never expose unreadable issue keys. Only administrators can edit fully visible associations.
   const keys = [...new Set(applicable.flatMap((i) => i.keys))];
-  const visible = new Set();
+  const visible = new Set<string>();
+  let associationPartial = false;
   for (let i = 0; i < keys.length; i += 40) {
+    const batch = keys.slice(i, i + 40);
     const jql =
       "project = " +
       project +
       " AND key in (" +
-      keys.slice(i, i + 40).join(",") +
+      batch.join(",") +
       ")";
-    const res = await jira<IssueSearch>(route`/rest/api/3/search/jql`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jql, fields: ["summary"], maxResults: 40 }),
-    });
-    for (const x of res.issues) visible.add(x.key);
+    try {
+      const res = await jira<IssueSearch>(route`/rest/api/3/search/jql`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jql, fields: ["summary"], maxResults: 40 }),
+      });
+      check(Array.isArray(res.issues), "Invalid Jira search response.");
+      if (hasMoreIssues(res)) associationPartial = true;
+      const batchKeys = new Set(batch);
+      check(res.issues.every((x) => x && typeof x.key === "string" && x.key.length > 0), "Invalid Jira search issue.");
+      for (const x of res.issues) if (batchKeys.has(x.key)) visible.add(x.key);
+    } catch {
+      associationPartial = true;
+    }
   }
   const authorized = applicable.filter((x) => x.keys.every((k) => visible.has(k)));
   const pages = [...new Set(authorized.map((item) => item.page).filter(Boolean))];
@@ -223,6 +248,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     current,
     notice,
     sourceStatus,
+    associationStatus: associationPartial ? "partial" : "complete",
     hidden: admin && shown.length < applicable.length,
   };
 }

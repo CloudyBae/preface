@@ -36,7 +36,7 @@ interface Item extends Partial<Omit<Draft, "keys" | "workScope">> {
   reviewed?: number;
 }
 type Workspace = Omit<ResolverWorkspace, "items"> & { items: Item[] };
-interface Pending { id: string; title: string; issueIds: string[]; projectWide: boolean }
+interface Pending { id: string; issueIds: string[]; verified: boolean }
 type Change =
   | { action: "save"; item: Draft; id?: string }
   | { action: "remove"; id: string }
@@ -89,12 +89,18 @@ function App() {
     fail("");
     try {
       if (change && data) {
-        const response = await invoke<{ saved: true } | { error: string }>("workspace", {
+        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean }>("workspace", {
           ...change,
           revision: data.revision,
         });
         const result = "body" in response ? response.body : response;
-        if ("error" in result) throw new Error(result.error);
+        if ("error" in result) {
+          if (change.action === "linkCreated" && result.retryLink) {
+            fail(result.error);
+            return;
+          }
+          throw new Error(result.error);
+        }
         edit(null);
         inspect(null);
         confirmLink(null);
@@ -106,9 +112,14 @@ function App() {
         set(undefined);
         throw new Error(result.error);
       }
-      if (pending && (!result.admin || !result.items.some((item) => item.id === pending.id && !("restricted" in item && item.restricted)))) confirmLink(null);
+      if (pending && !change) {
+        const entry = result.items.find((item) => item.id === pending.id);
+        const denied = entry ? "restricted" in entry && entry.restricted : result.associationStatus === "complete";
+        confirmLink(result.admin && !denied ? { ...pending, verified: !!entry } : null);
+      }
       set(result);
     } catch (e) {
+      if (pending) confirmLink((open) => open && { ...open, verified: false });
       fail((e instanceof Error && e.message) || "Check Forge logs and site permissions.");
     } finally {
       wait(false);
@@ -154,7 +165,7 @@ function App() {
     fail("");
     createJiraWork(project, (issueIds) => {
       setCreating(false);
-      if (issueIds.length) confirmLink({ id: x.id, title: x.title, issueIds, projectWide: workScopeOf(x) === "project" });
+      if (issueIds.length) confirmLink({ id: x.id, issueIds, verified: true });
     }).catch((error: unknown) => {
       setCreating(false);
       fail(error instanceof Error ? error.message : "Issue creation failed.");
@@ -166,24 +177,37 @@ function App() {
     admin &&
     !x.restricted && (
       <div className="row">
-        <button onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
+        <button disabled={busy} onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
           Edit
         </button>
         <button disabled={creating || busy || x.keys.length >= 8} onClick={() => create(x)}>Create Jira issue</button>
         {x.keys.length >= 8 && <small>All eight issue links are in use.</small>}
       </div>
     );
-  if (pending) return (
-    <main className="form">
-      <h1>Confirm new issue link</h1>
-      <p>Jira already created issue {pending.issueIds.join(", ")}. {pending.projectWide ? "Verify that the new work belongs to this project. This context will stay project-wide." : `Link it to ${pending.title}?`}</p>
-      <p>Cancel leaves the issue in Jira. If verification or saving fails, retry here.</p>
-      {alerts}
-      <button disabled={busy} onClick={() => run({ action: "linkCreated", id: pending.id, issueIds: pending.issueIds })}>{pending.projectWide ? "Verify project" : "Confirm link"}</button>
-      {error && <button disabled={busy} onClick={() => run()}>Refresh before retry</button>}
-      <button disabled={busy} onClick={() => { confirmLink(null); fail(""); }}>Cancel</button>
-    </main>
-  );
+  if (pending) {
+    const entry = pending.verified && data.items.find((item) => item.id === pending.id && !item.restricted);
+    const projectWide = entry && workScopeOf(entry) === "project";
+    return (
+      <main className="form">
+        <h1>Confirm new issue link</h1>
+        <p>Jira already created issue {pending.issueIds.join(", ")}.</p>
+        {entry ? (
+          <p>{projectWide ? "Verify that the new work belongs to this project. This context will stay project-wide." : `Link it to ${entry.title}?`}</p>
+        ) : (
+          <output>{data.associationStatus === "partial"
+            ? "Some issue links could not be checked. Refresh to verify the context."
+            : "Refresh to verify the context before confirming its link."}</output>
+        )}
+        <p>Cancel leaves the issue in Jira. If verification or saving fails, retry here.</p>
+        {alerts}
+        <button disabled={busy || !entry} onClick={() => run({ action: "linkCreated", id: pending.id, issueIds: pending.issueIds })}>
+          {projectWide ? "Verify project" : "Confirm link"}
+        </button>
+        {(!entry || error) && <button disabled={busy} onClick={() => run()}>Refresh before retry</button>}
+        <button disabled={busy} onClick={() => { confirmLink(null); fail(""); }}>Cancel</button>
+      </main>
+    );
+  }
   if (draft) {
     const field = (k: keyof typeof blank, label: string, options?: string[] | null, type = "text") => {
       const props = {
@@ -388,7 +412,10 @@ function App() {
       {current && data.sourceStatus === "partial" && (
         <output>Some source pages could not be checked. Refresh to try again.</output>
       )}
-      {data.hidden && (
+      {data.associationStatus === "partial" && (
+        <output>Some issue links could not be checked. Refresh to try again.</output>
+      )}
+      {data.hidden && data.associationStatus !== "partial" && (
         <p>
           Some records have inaccessible or unindexed issue links. Try
           refreshing later.
@@ -398,10 +425,10 @@ function App() {
       {changed.map((x) => (
         <div key={x.id} className="notice">
           <strong>Source updated · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button onClick={() => inspect(x)}>Review</button>
+          {x.source.version} <button disabled={busy} onClick={() => inspect(x)}>Review</button>
         </div>
       ))}
-      {!list.length && (
+      {!list.length && data.associationStatus !== "partial" && (
         <p className="notice">
           {current
             ? "No context linked yet. Ask Product to link this ticket or its parent."
@@ -428,7 +455,7 @@ function App() {
                           !x.restricted,
                       )
                       .map((x) => x.why)
-                      .join(" · ") || "No linked rationale yet"}
+                      .join(" · ") || (data.associationStatus === "partial" ? "Linked rationale could not be verified. Refresh to try again." : "No linked rationale yet")}
                   </p>
                 </article>
               ))}

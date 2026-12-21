@@ -136,3 +136,84 @@ test("a future page outage does not distract from available sprint work", async 
   await product("wait", "--text", "Source unavailable");
   assert.doesNotMatch(await product("snapshot"), /Next year|Private plans/i);
 });
+
+test("Product cannot open a stale editor or review while Jira rechecks access", { timeout: 30_000 }, async (t) => {
+  const gate = Promise.withResolvers<void>();
+  let refreshing = false;
+  const fixture = createForgeFixture({ requestJira(path, options, fallback) {
+    if (refreshing && path.includes("/search/jql") && !JSON.parse(options.body).jql.includes("openSprints"))
+      return { ok: true, json: async () => {
+        await gate.promise;
+        return { issues: [], isLast: false };
+      } };
+    return fallback(path, options);
+  } });
+  fixture.state = { revision: 1, items: [{
+    id: "decision", title: "Audit retention", why: "Archive after a month.", type: "Decision",
+    status: "Confirmed", keys: ["DEMO-1"], page: "55", reviewed: 10,
+  }] };
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("product");
+  await product("open", origin);
+  await product("wait", "--text", "Source updated");
+  const available = await product("snapshot");
+  assert.match(available, /button "Edit"(?! [^\n]*disabled)/);
+  assert.match(available, /button "Review"(?! [^\n]*disabled)/);
+  refreshing = true;
+  try {
+    await product("find", "role", "button", "click", "--name", "Refresh", "--exact");
+    assert.doesNotMatch(await product("snapshot"), /button "(?:Edit|Review)"(?! [^\n]*disabled)/);
+  } finally {
+    gate.resolve();
+  }
+  await product("wait", "--text", "Some issue links could not be checked");
+  assert.doesNotMatch(await product("snapshot"), /Audit retention|Archive after a month|DEMO-1\b/);
+});
+
+test("issue panel retries a failed Jira association lookup while keeping independent rationale", async (t) => {
+  let failAssociations = false;
+  const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
+    if (failAssociations && path.includes("/search/jql")) return { ok: false, status: 503 };
+    return fallback(path, options);
+  } });
+  fixture.state = { revision: 2, items: [
+    { type: "Commitment", title: "Independent rationale", why: "Keep the launch plan intact.", keys: [], page: "", status: "Confirmed", id: "independent" },
+    { type: "Commitment", title: "Linked rationale", why: "Ticket only rationale.", keys: ["DEMO-1"], page: "", status: "Confirmed", id: "linked" },
+  ] };
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("engineer");
+  await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", "Ticket only rationale.");
+  failAssociations = true;
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
+  await engineer("wait", "--text", "Some issue links could not be checked");
+  let panel = await engineer("snapshot");
+  assert.match(panel, /Keep the launch plan intact\./);
+  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale|DEMO-1/);
+  failAssociations = false;
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
+  await engineer("wait", "--text", "Ticket only rationale.");
+  panel = await engineer("snapshot");
+  assert.match(panel, /Keep the launch plan intact\./);
+  assert.doesNotMatch(panel, /Some issue links could not be checked/);
+});
+
+test("sprint work reports uncertain linked rationale during a partial association lookup", async (t) => {
+  const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
+    if (path.includes("/search/jql") && !JSON.parse(options.body).jql.includes("openSprints")) return { ok: false, status: 503 };
+    return fallback(path, options);
+  } });
+  fixture.state = { revision: 3, items: [
+    { type: "Commitment", title: "Private sprint reason", why: "Only visible after link verification.", keys: ["DEMO-1"], page: "", status: "Confirmed", id: "linked" },
+  ] };
+  fixture.admin = false;
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("engineer");
+  await engineer("open", origin);
+  await engineer("wait", "--text", "Sprint work");
+  await engineer("find", "role", "button", "click", "--name", "Active sprints");
+  await engineer("wait", "--text", "Linked rationale could not be verified");
+  const panel = await engineer("snapshot");
+  assert.match(panel, /DEMO-2/);
+  assert.doesNotMatch(panel, /No linked rationale yet|Only visible after link verification\.|Private sprint reason/);
+});
