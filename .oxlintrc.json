@@ -1,0 +1,119 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "node",
+    "promise",
+    "react",
+    "react-perf",
+    "jsx-a11y"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error",
+    "pedantic": "warn",
+    "style": "warn",
+    "nursery": "warn"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "env": {
+    "es2024": true,
+    "node": false,
+    "browser": false
+  },
+  "rules": {
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-new-func": "error",
+    "no-debugger": "error",
+    "no-console": "error",
+    "no-alert": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "typescript/no-explicit-any": "error",
+    "id-length": "off",
+    "one-var": "off",
+    "sort-keys": "off",
+    "sort-vars": "off",
+    "sort-imports": "off",
+    "no-ternary": "off",
+    "no-magic-numbers": "off",
+    "func-style": "off",
+    "import/no-named-export": "off",
+    "import/prefer-default-export": "off",
+    "import/no-nodejs-modules": "off"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/**/*",
+        "tests/**/*"
+      ],
+      "env": {
+        "node": true
+      }
+    },
+    {
+      "files": [
+        "ui/src/**/*"
+      ],
+      "env": {
+        "browser": true
+      }
+    },
+    {
+      "files": [
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.cjs"
+      ],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/strict-boolean-expressions": "off"
+      }
+    },
+    {
+      "files": [
+        "src/index.js"
+      ],
+      "rules": {
+        "no-shadow": "warn",
+        "no-await-in-loop": "warn",
+        "oxc/no-map-spread": "warn"
+      }
+    },
+    {
+      "files": [
+        "ui/src/main.jsx"
+      ],
+      "rules": {
+        "react-perf/jsx-no-new-function-as-prop": "warn",
+        "typescript/no-floating-promises": "warn",
+        "react/set-state-in-effect": "warn",
+        "react/exhaustive-effect-dependencies": "warn",
+        "react-hooks/exhaustive-deps": "warn",
+        "no-shadow": "warn",
+        "import/no-unassigned-import": "warn",
+        "unicorn/no-array-sort": "warn"
+      }
+    },
+    {
+      "files": [
+        "ui/src/create-jira-work.ts"
+      ],
+      "rules": {
+        "typescript/no-unnecessary-type-conversion": "warn"
+      }
+    }
+  ]
+}

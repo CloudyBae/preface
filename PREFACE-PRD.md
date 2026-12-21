@@ -295,7 +295,7 @@ Report paired observations, sample size, failures and caveats. These are targets
 
 ## 11. Verification and Codegeist demonstration
 
-1. Run npm ci with the repository's supported Node version, then npm test, npm run build and authenticated forge lint when available. Document actual outputs and failures. A passing build alone is insufficient.
+1. Run `bun ci` with the repository’s supported Node version, then run the lint, typecheck, test and build scripts with Bun. Run authenticated Forge lint when available. Document actual outputs and failures. A passing build alone is insufficient.
 2. Verify the development installation on a personal site when authorized. Test both placements, Jira-only behavior and same-site Confluence with an admin and a restricted viewer. Check real modal results, permissions and persistence after reload.
 3. Demo the ambiguous ticket first. Reveal the inherited January 8 reason, contrast the unrelated task, edit the source, inspect the warning, create a follow-up and acknowledge the correct revision. End by reopening the ticket and showing what stayed unchanged.
 4. Keep distribution separate from implementation. Before public submission verify [current competition rules](https://codegeist2026.devpost.com/rules), deadlines, category, video, setup instructions and install requirements. Test a clean authorized installation. Do not assume development data transfers. Keep credentials, proprietary data and speculative claims out of the demo.

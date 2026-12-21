@@ -7,7 +7,8 @@ A small Jira Cloud demo. Use an isolated personal developer site and fictional d
 Install Node 24 LTS (24.22.1 or newer in the 24.x series) from https://nodejs.org/en/download or use nvm install 24 followed by nvm use 24. Run in Terminal using your normal user.
 
     node --version
-    npm install -g @forge/cli@latest
+    npm install -g bun@1.5.0 @forge/cli@latest
+    bun --version
     forge --version
     forge login
     forge whoami
@@ -16,10 +17,11 @@ For login, visit https://id.atlassian.com/manage-profile/security/api-tokens and
 
 ## 2. From the extracted context folder
 
-    npm ci
-    npm test
-    npm run typecheck
-    npm run build
+    bun ci
+    bun run lint
+    bun run test
+    bun run typecheck
+    bun run build
 
 Only proceed on a personal development site with no paid services or overage consent. Registration is currently blocked at billing consent. When an authorized path exists, provision the site with `forge site provision` and, if the manifest still has its placeholder ID, run `forge register Preface` once. The placeholder ID in manifest.yml becomes your real app ID. Choose your personal development space when prompted. If a previous registration succeeded, keep its manifest. Do not run forge create on this folder.
 
@@ -57,9 +59,10 @@ Accept installation scopes after reviewing them. The first install enables the p
 
 ## 5. Iterate and troubleshoot
 
-    npm test
-    npm run typecheck
-    npm run build
+    bun run lint
+    bun run test
+    bun run typecheck
+    bun run build
     forge lint
     forge deploy -e development
     forge logs -e development

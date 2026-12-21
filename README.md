@@ -13,13 +13,16 @@ Preface brings customer commitments, deadlines and their rationale into Jira. Pr
 | Compare the UI with the drafts | [Design guide](docs/DESIGN.md), [five original mockups](mockups/index.html) and [interactive prototype](mockups/preface-prototype.html) |
 | Walk through the product as Product and Engineering | [Development demo](docs/DEMO.md) |
 
-The Forge backend lives in `src/`, the Jira UI in `ui/src/`, and resolver tests in `tests/`. Run the local checks from the repository root with Node 24.
+The Forge backend lives in `src/`, the Jira UI in `ui/src/`, and resolver tests in `tests/`. Use Bun 1.5.0 to install dependencies and run scripts. The resolver tests and the hosted Forge functions use Node 24. GitHub Actions runs these checks on pull requests and pushes to `main`.
 
 ```sh
-npm ci
-npm test
-npm run typecheck
-npm run build
+bun ci
+bun run lint
+bun run test
+bun run typecheck
+bun run build
 ```
+
+Oxlint checks the resolver, UI and tests. Correctness, suspicious code and performance findings fail CI by default. Style, pedantic and experimental findings are advisory. The lint configuration lists legacy exceptions by file and keeps type-aware safety checks on TypeScript sources.
 
 The [original handoff](docs/history/ORIGINAL_HANDOFF.md) and [research notes](docs/history/RESEARCH.md) preserve the project background. This Mac also holds previous plan revisions and their evidence in `docs/archived-plans/`. [Codegeist notes](docs/CODEGEIST.md) cover the contest separately.
