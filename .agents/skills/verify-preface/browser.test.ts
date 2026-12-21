@@ -93,3 +93,46 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
   assert.match(updated, /v12/);
   assert.doesNotMatch(updated, /Source updated/);
 });
+
+test("engineer sees partial source status and independent rationale without protected page details", async (t) => {
+  const { fixture, origin, engineer } = await workspace(t);
+  await fixture.call({ action: "save", revision: 0, item: {
+    type: "Commitment", title: "Release API", why: "Keep validation on schedule.", keys: "DEMO-2", page: "", status: "Confirmed",
+  }});
+  await fixture.call({ action: "save", revision: 1, item: {
+    type: "Requirement", title: "Page backed", why: "Protected page rationale.", keys: "", page: "55", status: "Confirmed",
+  }});
+  await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", "Protected page rationale.");
+  assert.match(await engineer("snapshot"), /Example · v11/);
+  fixture.sourceFailure = "throw";
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
+  await engineer("wait", "--text", "Some source pages could not be checked");
+  const panel = await engineer("snapshot");
+  assert.match(panel, /Keep validation on schedule\./);
+  assert.match(panel, /(?:button|link) "[^"]*\bDEMO-2\b/);
+  const unavailable = panel.split(/- article\b/).find(entry => entry.includes("Source unavailable"));
+  assert.ok(unavailable);
+  assert.doesNotMatch(unavailable, /- (?:button|link)\b/);
+  assert.doesNotMatch(panel, /Protected page rationale|Page backed|Example|v11/);
+});
+
+test("a future page outage does not distract from available sprint work", async (t) => {
+  const fixture = createForgeFixture();
+  const item = { type: "Commitment", title: "Launch window", why: "Give the client time to validate.", status: "Confirmed" };
+  assert.equal((await fixture.call({ action: "save", revision: 0, item: { ...item, keys: "DEMO-1" } })).saved, true);
+  assert.equal((await fixture.call({ action: "save", revision: 1, item: {
+    ...item, title: "Next year", why: "Private plans", workScope: "unlinked", page: "55",
+  } })).saved, true);
+  fixture.sourceFailure = "server";
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("product");
+  await product("open", origin);
+  await product("wait", "--text", "Sprint work");
+  const view = await product("snapshot");
+  assert.match(view, /Give the client time to validate/);
+  assert.doesNotMatch(view, /source pages could not be checked|Source unavailable|Next year|Private plans/i);
+  await product("find", "role", "button", "click", "--name", "Entire project", "--exact");
+  await product("wait", "--text", "Source unavailable");
+  assert.doesNotMatch(await product("snapshot"), /Next year|Private plans/i);
+});

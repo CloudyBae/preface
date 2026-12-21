@@ -1,16 +1,16 @@
-type Entry = { id: string; title: string; keys: string[]; type: string; workScope?: string; reviewed?: number; why: string; status: string; date?: string; page?: string };
+type Entry = { id: string; title: string; owner?: string; keys: string[]; type: string; workScope?: string; reviewed?: number; why: string; status: string; date?: string; page?: string };
 type State = {revision: number; items: Entry[]};
 type RequestOptions = {body: string};
 type Response = {ok: boolean; status?: number; json?: () => unknown};
 type Jira = (path: string, options: RequestOptions) => Response;
 type Override = (path: string, options: RequestOptions, fallback: Jira) => Response;
-type View = {revision: number; items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
+type View = {sourceStatus: "complete" | "partial"; revision: number; items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
 type Mutation = {saved?: boolean; error?: string};
 type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
-export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; call: Call};
+export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; call: Call};
 export type Tools = {createForgeFixture: typeof createForgeFixture};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
@@ -20,7 +20,7 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
   const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
-    set state(next: State) { stored = next; }, admin: true, browse: true, access: true, version: 11 };
+    set state(next: State) { stored = next; }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
   const ticket = {
     key: "DEMO-2",
     fields: {
@@ -59,6 +59,9 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
     requestJira: overrides.requestJira ? (path: string, options: RequestOptions) => overrides.requestJira?.(path, options, requestJira) : requestJira,
     requestConfluence(path: string) {
       if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
+      if (fixture.sourceFailure === "throw") throw new Error("temporary outage");
+      if (fixture.sourceFailure === "server") return { ok: false, status: 503 };
+      if (fixture.sourceFailure === "malformed") return { ok: true, status: 200, json: () => ({ title: "Example", version: {} }) };
       return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
     },
   }) };

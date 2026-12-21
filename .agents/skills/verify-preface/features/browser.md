@@ -10,6 +10,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Switch sprint and project scope, edit entries and inspect source updates. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata. source: ui/src/main.tsx#Source
+- Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
 
@@ -20,6 +21,8 @@ Open Preface, switch between Active sprints and Entire project, then open the is
 Preconditions: Installed browser and dependencies, with a passing doctor.
 
 Run `.agents/skills/verify-preface/verify.mts drive browser`. Read the browser log for the specific interactions and assertions executed. For confirmation across roles also run `.agents/skills/verify-preface/verify.mts drive issue-handoff`.
+
+In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link.
 
 ## Gotchas
 

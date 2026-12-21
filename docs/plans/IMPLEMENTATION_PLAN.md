@@ -2,7 +2,7 @@
 
 ## Outcome And Scope
 
-**Developer action:** None for local work. **Start with [Package 1](#package-1-one-source-fails)**, which tests whether an engineer can use a ticket’s remaining context when a source fails.
+**Developer action:** None for local work. Use [Package Order](#package-order) to find the next pending slice whose local dependencies have passed.
 
 - **Goal:** Product creates work from a commitment. Engineering and its coding agent can retrieve the same authorized rationale for that Jira issue.
 - **Impact:** A developer can explain the customer deadline and compatibility constraint and identify what still needs confirmation.
@@ -10,9 +10,9 @@
 - **Superseded shipped work:** None - retain the existing app, data and Product-led creation flow.
 - **Takes over:** None.
 - **Owner:** Preface repository. The package implementer owns its vertical slice; the maintainer owns integration and release evidence.
-- **Status:** Planned. Local evidence exists for parts of the workflow; hosted application behavior is unverified.
+- **Status:** Implementation in progress. The [acceptance checklist](../../ACCEPTANCE_CRITERIA.md#local-verification) records local results separately from hosted qualification.
 - **Blockers:** Forge registration stopped at billing consent. The personal development installation, two-account walkthrough and external Codex read remain pending.
-- **Authority:** Planning only. Use personal fictional data and the no-paid-services boundary.
+- **Authority:** The owner approved implementation and one PR per verified package. Use fictional personal data. Exclude paid services, overage consent and production deployment.
 
 ## Package Order
 
@@ -20,7 +20,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 | Package | Outcome | Depends On | Parallel With | Developer action | Status | Host qualification |
 | --- | --- | --- | --- | --- | --- | --- |
-| [1. One source fails](#package-1-one-source-fails) | With one failed page lookup, the engineer still sees the independent commitment and an explicit partial result without protected page details. | Existing ticket panel | None | None | Planned | Personal Jira + Confluence · pending |
+| [1. One source fails](#package-1-one-source-fails) | With one failed page lookup, the engineer still sees the independent commitment and an explicit partial result without protected page details. | Existing ticket panel | None | None | Verified locally | Personal Jira + Confluence · pending |
 | [2. One Jira lookup fails](#package-2-one-jira-lookup-fails) | When Jira rejects an association search, the raw response marks the lookup partial and retains the independent authorized commitment while omitting every entry and identifier whose visibility depended on that search. | 1 | None | None | Planned | Personal Jira · pending |
 | [3. Manage an entry without Confluence](#package-3-manage-an-entry-without-confluence) | Product can create, edit, reload and remove an entry using Jira alone. | Existing authoring UI; personal Jira installation for live | None | None | Planned | Personal Jira · pending |
 | [4. Find the customer deadline](#package-4-find-the-customer-deadline) | From Entire project, the engineer can identify which customer needs the earlier release, its date, rationale, source and known linked work. | Existing project view | None | None | Planned | Personal Jira · pending |
@@ -111,7 +111,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 0b4d883e3e25. Hosted qualification remains open.
 
 </details>
 

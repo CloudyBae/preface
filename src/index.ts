@@ -43,18 +43,26 @@ async function issue(id: string, project: string) {
   );
   return compact(i);
 }
-async function source(id: string) {
+type SourceResult =
+  | { status: "available"; page: { title: string; version: number } }
+  | { status: "unavailable" }
+  | { status: "partial" };
+
+async function source(id: string): Promise<SourceResult> {
   try {
     const r = await api
       .asUser()
       .requestConfluence(route`/wiki/api/v2/pages/${id}`);
-    if (!r.ok) return null;
-    const p: { title: string; version?: { number: number } } = await r.json();
-    return p.version && Number.isInteger(p.version.number)
-      ? { title: p.title, version: p.version.number }
-      : null;
+    if ([401, 403, 404].includes(r.status ?? 0)) return { status: "unavailable" };
+    if (!r.ok) return { status: "partial" };
+    const value: unknown = await r.json();
+    if (!value || typeof value !== "object") return { status: "partial" };
+    if (!("title" in value) || typeof value.title !== "string" || !value.title.trim()) return { status: "partial" };
+    if (!("version" in value) || !value.version || typeof value.version !== "object") return { status: "partial" };
+    if (!("number" in value.version) || typeof value.version.number !== "number" || !Number.isSafeInteger(value.version.number) || value.version.number < 1) return { status: "partial" };
+    return { status: "available", page: { title: value.title, version: value.version.number } };
   } catch {
-    return null;
+    return { status: "partial" };
   }
 }
 async function execute({ context, payload = {} }: WorkspaceRequest) {
@@ -78,7 +86,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     check(!id || old, "Unknown item.");
     if (old) {
       await Promise.all(old.keys.map((key) => issue(key, project)));
-      if (old.page) check(await source(old.page), "Source unavailable.");
+      if (old.page) check((await source(old.page)).status === "available", "Source unavailable.");
     }
     if (action === "linkCreated") {
       check(old && Array.isArray(payload.issueIds) && payload.issueIds.length > 0 &&
@@ -114,10 +122,10 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       if (draft.page && draft.page !== old?.page) {
         const s = await source(draft.page);
         check(
-          s,
+          s.status === "available",
           "Cannot read page. Verify the Confluence connection, permissions and numeric ID.",
         );
-        draft.reviewed = s.version;
+        draft.reviewed = s.page.version;
       } else if (draft.page) draft.reviewed = old?.reviewed;
       if (old) items.splice(items.indexOf(old), 1);
       check(items.length < 25, "Demo limit is 25 context items per project.");
@@ -125,10 +133,10 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     } else if (action === "review" && old?.page) {
       const s = await source(old.page);
       check(
-        s && s.version === payload.version,
+        s.status === "available" && s.page.version === payload.version,
         "Page changed or access lost. Refresh before reviewing.",
       );
-      old.reviewed = s.version;
+      old.reviewed = s.page.version;
     } else if (action === "remove" && old) items.splice(items.indexOf(old), 1);
     else check(false, "Invalid action.");
     await kvs.set(key, { revision: revision + 1, items });
@@ -137,14 +145,6 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
   const focus = context.extension.issue?.id;
   const current = focus ? await issue(focus, project) : null;
   const applicable = current ? items.filter((item) => relation(item, current)) : items;
-  const pages = [...new Set(applicable.map((i) => i.page).filter(Boolean))];
-  const sources = new Map<string, Awaited<ReturnType<typeof source>>>();
-  for (let i = 0; i < pages.length; i += 4)
-    await Promise.all(
-      pages
-        .slice(i, i + 4)
-        .map(async (id) => sources.set(id, await source(id))),
-    );
   let sprint: ReturnType<typeof compact>[] = [],
     notice = "";
   if (!current) {
@@ -185,12 +185,18 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     });
     for (const x of res.issues) visible.add(x.key);
   }
-  const shown = applicable
-    .filter((x) => x.keys.every((k) => visible.has(k)))
+  const authorized = applicable.filter((x) => x.keys.every((k) => visible.has(k)));
+  const pages = [...new Set(authorized.map((item) => item.page).filter(Boolean))];
+  const sources = new Map<string, SourceResult>();
+  for (let i = 0; i < pages.length; i += 4)
+    await Promise.all(
+      pages.slice(i, i + 4).map(async (id) => sources.set(id, await source(id))),
+    );
+  const shown = authorized
     .map((x) => {
       if (!x.page) return x;
-      const s = sources.get(x.page);
-      if (!s)
+      const result = sources.get(x.page);
+      if (!result || result.status !== "available")
         return {
           id: x.id,
           type: x.type,
@@ -200,8 +206,11 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
           why: "Check Confluence connection or access.",
           restricted: true,
         };
-      return { ...x, source: s, freshness: freshness(x.reviewed, s.version) };
+      return { ...x, source: result.page, freshness: freshness(x.reviewed, result.page.version) };
     });
+  const sourceStatus = [...sources.values()].some((result) => result.status === "partial")
+    ? "partial"
+    : "complete";
   return {
     project,
     revision,
@@ -213,6 +222,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     sprint,
     current,
     notice,
+    sourceStatus,
     hidden: admin && shown.length < applicable.length,
   };
 }
