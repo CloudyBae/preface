@@ -90,7 +90,7 @@ function relation(item: { keys: string[]; workScope?: WorkScope }, issue: { key:
   return "";
 }
 function freshness(reviewed: unknown, current: unknown) {
-  if (!Number.isInteger(current)) return "Unavailable";
+  if (![reviewed, current].every(value => typeof value === "number" && Number.isSafeInteger(value) && value > 0)) return "Unavailable";
   return current === reviewed ? "Reviewed" : "Review needed";
 }
 export type RuleFunctions = { check: typeof check; clean: typeof clean; relation: typeof relation; freshness: typeof freshness };

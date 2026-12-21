@@ -68,7 +68,7 @@ function Ticket({ k }: { k: string }) {
 function Source({ x }: { x: Item }) {
   return x.page && x.source ? (
     <Link url={"/wiki/pages/viewpage.action?pageId=" + x.page}>
-      {x.source.title} · v{x.source.version}
+      {x.source.title} · v{x.source.version} · {x.freshness === "Unavailable" ? "Review unverified" : x.freshness}
     </Link>
   ) : x.url ? (
     <Link url={x.url}>External reference · {new URL(x.url).hostname}</Link>
@@ -316,6 +316,7 @@ function App() {
       </main>
     );
   }
+  const inherited = review?.keys.length ? review.matches.filter(key => !review.keys.includes(key)) : [];
   if (review)
     return (
       <main className="form">
@@ -335,10 +336,17 @@ function App() {
         >
           Open Confluence ↗
         </button>
-        <h3>Linked work</h3>
+        <h3>Explicit links</h3>
         {review.keys.length
           ? review.keys.map((k) => <Ticket key={k} k={k} />)
           : workScopeOf(review) === "unlinked" ? "No work linked yet" : "Entire project"}
+        {inherited.length > 0 && (
+          <>
+            <h3>Inherited matches in this view</h3>
+            {inherited.map((k) => <Ticket key={k} k={k} />)}
+            <p>Other tickets may also inherit this context.</p>
+          </>
+        )}
         <p>
           Marking this context item reviewed applies to everyone. It leaves Jira
           tickets unchanged.
@@ -442,16 +450,16 @@ function App() {
           refreshing later.
         </p>
       )}
+      {changed.map((x) => (
+        <section key={x.id} className="notice" aria-label={x.title}>
+          <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
+          {x.source.version} <button disabled={busy} onClick={() => inspect(x)}>Review</button>
+        </section>
+      ))}
       {hero && <div className="hero">{card(hero)}</div>}
       {entireProject && list.length > 0 && !hero && (
         <p className="objective-state">No confirmed project-wide objective yet.</p>
       )}
-      {changed.map((x) => (
-        <div key={x.id} className="notice">
-          <strong>Source updated · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button disabled={busy} onClick={() => inspect(x)}>Review</button>
-        </div>
-      ))}
       {!list.length && data.associationStatus !== "partial" && (
         <p className="notice">
           {current

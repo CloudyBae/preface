@@ -15,7 +15,8 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Move a ticket to a different parent. Refresh the open panel and check that neither the previous parent nor the shared grandparent contributes a reason. source: ui/src/main.tsx#App
 - Read each active task’s direct and inherited reasons. Keep unrelated plans out of Active sprints. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
-- Inspect accessible source metadata. source: ui/src/main.tsx#Source
+- Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
+- Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -41,6 +42,8 @@ Open Active sprints as an engineer. Check a task with a direct commitment and an
 A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
 
 Edit a linked commitment. Try an unsafe URL, a malformed issue key and a missing issue. Inspect the feedback, correct only the invalid fields and reload. Check the other proposed facts, the saved link and the removal confirmation against the intended commitment.
+
+Change only the accessible Confluence version. In Entire project, Active sprints and the child issue, check that the warning identifies the saved entry and both versions. The authored explanation must stay unchanged. Inspect explicitly linked work, distinguish the inherited child and close without acknowledging. Check that unrelated work has no warning for this entry.
 
 ## Gotchas
 
