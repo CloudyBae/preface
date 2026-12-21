@@ -1,11 +1,13 @@
 Object.assign(window, { __bridge: {
   async callBridge(name: string, args: { payload?: unknown; url?: string; data?: { context?: Record<string, unknown>; onClose: (result: {payload: {issueId: string}[]}) => void } }) {
+    const query = new URLSearchParams(location.search);
+    const workspace = query.has("workspace");
+    const engineer = workspace || query.has("engineer");
     if (name === "navigate") {
-      history.pushState({}, "", args.url);
+      const destination = document.getElementById("bridge-destination") ?? document.body.appendChild(Object.assign(document.createElement("output"), { id: "bridge-destination" }));
+      destination.textContent = args.url ?? "";
       return null;
     }
-    const workspace = new URLSearchParams(location.search).has("workspace");
-    const engineer = location.search.startsWith("?engineer");
     if (name === "openIssueCreateModal" && !engineer) {
       Object.assign(window, { __createdIssueContext: args });
       const payload = sessionStorage.getItem("cancelNextIssue") ? [] : [{ issueId: "23" }];
@@ -16,7 +18,7 @@ Object.assign(window, { __bridge: {
       return null;
     }
     if (name !== "invoke") throw new Error("Unexpected Forge bridge call: " + name);
-    const response = await fetch(workspace ? "/workspace" : engineer ? "/engineer/" + encodeURIComponent(new URLSearchParams(location.search).get("issue") ?? "23") : "/product", {
+    const response = await fetch(workspace ? "/workspace" : engineer ? "/engineer/" + encodeURIComponent(query.get("issue") ?? "23") : "/product", {
       method: "POST",
       body: JSON.stringify(args.payload),
     });
