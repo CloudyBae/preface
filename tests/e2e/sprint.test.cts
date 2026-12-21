@@ -4,7 +4,7 @@ const { createForgeFixture }: import("../support/forge.cts").Tools = require("..
 const { openApp }: import("./support.cts").Tools = require("./support.cts");
 
 test("active sprint reasons stay scoped, distinct and navigable", { timeout: 90000 }, async (t) => {
-  const fixture = createForgeFixture({ project: true, sprintKeys: ["DEMO-2", "DEMO-3"] });
+  const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3"] });
   fixture.state = { revision: 1, items: [
     { id: "direct", type: "Commitment", title: "Partner test", why: "Reserve two weeks for partner validation.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
     { id: "inherited", type: "Requirement", title: "Epic gate", why: "The epic must pass customer acceptance.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "" },
@@ -38,7 +38,7 @@ for (const outcome of ["empty", "unavailable"]) {
   test(`${outcome} sprints keep the project readable on load and refresh`, async (t) => {
     const active: string[] = [];
     const fixture = createForgeFixture({
-      project: true, sprintKeys: active,
+      sprintKeys: active,
       requestJira(path, options, fallback) {
         if (!active.length && outcome === "unavailable" && path.includes("/search/jql") && JSON.parse(options.body).jql.includes("openSprints")) {
           return { ok: false, status: 503 };
@@ -79,7 +79,7 @@ for (const outcome of ["empty", "unavailable"]) {
 }
 
 test("a failed relevant source does not claim that the task has no rationale", { timeout: 90000 }, async (t) => {
-  const fixture = createForgeFixture({ project: true, sprintKeys: ["DEMO-2", "DEMO-3"] });
+  const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3"] });
   fixture.sourceFailure = "server";
   fixture.state = { revision: 1, items: [
     { id: "source", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "55" },

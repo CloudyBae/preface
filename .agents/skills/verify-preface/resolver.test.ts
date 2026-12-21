@@ -66,6 +66,20 @@ function projectFixture() {
   return { fixture, parents, hidden, sprint };
 }
 
+test("an invalid issue context cannot reveal project drafts", async () => {
+  const { fixture } = projectFixture();
+  const title = "Plan the next customer launch";
+  await save(fixture, title, { workScope: "unlinked" });
+  const workspace = await fixture.call({}, undefined, "engineer");
+  assert.equal(workspace.items[0].title, title);
+  await inSequence(["", "  ", "DEMO-1?fields=project"], async id => {
+    const denied = await fixture.call({}, { id }, "engineer");
+    assert.ok(denied.error);
+    assert.equal(denied.items, undefined);
+    assert.ok(!JSON.stringify(denied).includes(title));
+  });
+});
+
 test("issue resolution distinguishes direct, inherited, moved, grandchild, unrelated and unlinked work", async () => {
   const { fixture, parents } = projectFixture();
   await save(fixture, "Background");
