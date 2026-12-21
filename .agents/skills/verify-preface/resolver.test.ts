@@ -1,5 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
+const assertSprintFallback: import("../../../tests/support/sprint-notice.cts").NoticeCheck = require("../../../tests/support/sprint-notice.cts");
 const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
@@ -133,33 +134,31 @@ test("denied writes preserve stored values and hidden issues are absent from cal
 test("sprint resolution discloses incomplete pages and preserves only a safe capped list", async () => {
   const { fixture, sprint } = projectFixture();
   await save(fixture, "Epic", { keys: "DEMO-1" });
-  const complete = /^$/;
-  const partial = /partial|incomplete/i;
-  const unavailable = /unavailable|failed|could not|cannot|error/i;
-  async function verifyPage(count: number, markers: typeof sprint.markers, shown: number, explanation: RegExp) {
+  async function verifyPage(count: number, markers: typeof sprint.markers, shown: number, outcome: "complete" | "partial" | "empty" | "unavailable") {
     Object.assign(sprint, { count, markers });
     const view = await fixture.call();
     const expected = Array.from({ length: shown }, (_, index) => "DEMO-" + (index + 2));
     assert.deepEqual(view.sprint.map(ticket => ticket.key), expected);
     assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, expected.slice(0, 2));
-    assert.match(view.notice, explanation);
-    if (!shown) {
-      assert.match(view.notice, /\bsprints?\b/i);
-      assert.match(view.notice, /entire project/i);
-    } else if (explanation === partial) assert.match(view.notice, /\b50\b/);
+    if (outcome === "complete") assert.equal(view.notice, "");
+    else if (!shown) assertSprintFallback(view.notice, outcome);
+    else {
+      assert.match(view.notice, /partial|incomplete/i);
+      assert.match(view.notice, /\b50\b/);
+    }
   }
-  await verifyPage(1, {}, 1, complete);
-  await verifyPage(49, { isLast: true }, 49, complete);
-  await verifyPage(50, { isLast: true, nextPageToken: null }, 50, complete);
-  await verifyPage(50, { nextPageToken: "next" }, 50, partial);
-  await verifyPage(1, { isLast: false }, 1, partial);
-  await verifyPage(51, { isLast: true }, 50, partial);
-  await verifyPage(0, { isLast: true }, 0, /\b(?:no|zero|0)\s+(?:(?:visible|active|sprint|matching|open) )*(?:work|issues|tasks|results|sprints)\b|empty|none found/i);
-  await verifyPage(0, { nextPageToken: "next" }, 0, partial);
-  await verifyPage(0, { isLast: "false" }, 0, unavailable);
-  await verifyPage(1, { isLast: 0, nextPageToken: false }, 0, unavailable);
-  await verifyPage(1, { isLast: true, nextPageToken: "unexpected" }, 0, unavailable);
-  await verifyPage(1, null, 0, unavailable);
+  await verifyPage(1, {}, 1, "complete");
+  await verifyPage(49, { isLast: true }, 49, "complete");
+  await verifyPage(50, { isLast: true, nextPageToken: null }, 50, "complete");
+  await verifyPage(50, { nextPageToken: "next" }, 50, "partial");
+  await verifyPage(1, { isLast: false }, 1, "partial");
+  await verifyPage(51, { isLast: true }, 50, "partial");
+  await verifyPage(0, { isLast: true }, 0, "empty");
+  await verifyPage(0, { nextPageToken: "next" }, 0, "partial");
+  await verifyPage(0, { isLast: "false" }, 0, "unavailable");
+  await verifyPage(1, { isLast: 0, nextPageToken: false }, 0, "unavailable");
+  await verifyPage(1, { isLast: true, nextPageToken: "unexpected" }, 0, "unavailable");
+  await verifyPage(1, null, 0, "unavailable");
   const fields = { summary: "Validate", status: { name: "Open" } };
   const valid = { key: "DEMO-2", fields };
   await inSequence([
@@ -169,7 +168,7 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
     [{ key: "DEMO-2", fields: { ...fields, parent: {} } }],
     [{ key: "DEMO-2", fields: { summary: "Validate" } }],
     [valid, valid],
-  ], issues => verifyPage(issues.length, { issues, isLast: true }, 0, unavailable));
+  ], issues => verifyPage(issues.length, { issues, isLast: true }, 0, "unavailable"));
 });
 
 test("context capacity and oversized inputs reject writes without losing existing items", async () => {
