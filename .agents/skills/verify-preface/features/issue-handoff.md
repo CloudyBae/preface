@@ -7,12 +7,13 @@ entry_point: Entire project > Create Jira issue
 
 ## Sub-features
 
+- Save a commitment with No work linked yet and find it only in Entire project after reload. source: ui/src/main.tsx#App
 - Request the Jira create modal from the commitment. source: ui/src/create-jira-work.ts#createJiraWork
 - Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
 
-Open Entire project, find Audit export validation and choose Create Jira issue. Open the engineer issue panel before confirmation, then confirm the link as Product and reload the engineer panel.
+In Entire project, add Audit export validation as a commitment with No work linked yet. Reload and verify its type, scope and reason. Confirm that neither Active sprints nor the engineer’s ticket includes it. Return to Entire project and choose Create Jira issue. Open the engineer issue panel before confirmation, then confirm the link as Product and reload the engineer panel.
 
 ## Driving it with agent-browser
 
@@ -24,4 +25,4 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 
 ## Gotchas
 
-A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures supply Jira’s modal result and in-memory storage. The first case starts with unlinked work. The retry case starts with an existing link.
+A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures supply Jira’s modal result and in-memory storage. The first case starts with an empty project and saves unlinked work through the form. The retry case starts with an existing link.

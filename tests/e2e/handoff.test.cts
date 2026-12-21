@@ -7,17 +7,36 @@ test("Product confirms the new Jira link before the engineer sees its business r
   const fixture = createForgeFixture();
   const title = "Audit export validation";
   const why = "The customer needs two weeks to validate the export.";
-  assert.equal((await fixture.call({
-    action: "save", revision: 0,
-    item: { type: "Commitment", title, why, status: "Confirmed", workScope: "unlinked", keys: "" },
-  })).saved, true);
-
   const { session, origin } = await openApp(t, fixture);
   const product = session("product");
   const engineer = session("engineer");
 
   await product("open", origin);
   await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Add context");
+  await product("find", "label", "Type", "click");
+  await product("select", ":focus", "Commitment");
+  await product("find", "label", "Title", "fill", title);
+  await product("find", "label", "Why it matters", "fill", why);
+  await product("find", "role", "button", "click", "--name", "Save context");
+  await product("wait", "--text", title);
+  await product("reload");
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  await product("wait", "--text", "No work linked yet");
+  const saved = await product("snapshot");
+  assert.match(saved, /\bCommitment\b/);
+  assert.match(saved, /Audit export validation/);
+  assert.match(saved, /No work linked yet/);
+  assert.match(saved, /The customer needs two weeks to validate the export\./);
+  await product("find", "role", "button", "click", "--name", "Active sprints");
+  await product("wait", "--text", "DEMO-2");
+  const sprint = await product("snapshot");
+  assert.doesNotMatch(sprint, /Audit export validation|two weeks to validate the export|No work linked yet/);
+  const ticketData = await fixture.call({}, { id: "23" }, "engineer");
+  assert.deepEqual(ticketData.items, []);
+  assert.doesNotMatch(JSON.stringify(ticketData), /Audit export validation|two weeks/);
   await product("find", "role", "button", "click", "--name", "Entire project");
   await product("wait", "--text", title);
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
