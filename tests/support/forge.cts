@@ -51,14 +51,15 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
       } });
     }
     if (path.includes("/search/jql")) {
-      const { jql }: { jql: string } = JSON.parse(options.body);
+      const { jql, maxResults = 50 }: { jql: string; maxResults?: number } = JSON.parse(options.body);
       if (/\bopenSprints\b/i.test(jql)) {
-        const filters = jql.split(/\border\s+by\b/i)[0].trim().split(/\s+and\s+/i);
+        const filters = jql.replace(/\s+order\s+by\s+key(?:\s+(?:asc|desc))?\s*$/i, "").trim().split(/\s+and\s+/i);
         if (filters.length !== 2 || !filters.some(term => /^project\s*=\s*(?:\d+|"\d+")$/i.test(term)) ||
             !filters.some(term => /^sprint\s+in\s+openSprints\s*\(\s*\)$/i.test(term)))
           throw new Error("Expected only a project and membership in open sprints");
         const active = overrides.sprintKeys?.flat() ?? ["DEMO-2"];
-        return ok({ issues: tickets.filter((issue) => issue.fields.project.id === projectId(jql) && active.includes(issue.key)) });
+        const issues = tickets.filter(issue => issue.fields.project.id === projectId(jql) && active.includes(issue.key));
+        return ok({ issues: issues.slice(0, maxResults), isLast: issues.length <= maxResults });
       }
       return ok({ issues: fixture.access ? tickets.filter(matchesAssociation(jql)) : [] });
     }
