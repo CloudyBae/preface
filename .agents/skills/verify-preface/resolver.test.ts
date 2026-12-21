@@ -1,5 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
+const assertSprintFallback: import("../../../tests/support/sprint-notice.cts").NoticeCheck = require("../../../tests/support/sprint-notice.cts");
 const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
@@ -150,11 +151,8 @@ test("sprint resolution distinguishes empty, truncated and unavailable results",
     if (mode === "normal") assert.equal(view.notice, "");
     if (mode === "truncated") assert.match(view.notice, /first page|partial/i);
     if (!keys.length) {
-      assert.match(view.notice, /\bsprints?\b/i);
-      assert.match(view.notice, /entire project/i);
-      if (mode === "partial empty") assert.match(view.notice, /partial|first page|incomplete/i);
-      else if (mode === "empty") assert.match(view.notice, /\b(?:no|zero|0)\s+(?:(?:visible|active|sprint|matching|open) )*(?:work|issues|tasks|results|sprints)\b|empty|none found/i);
-      else assert.match(view.notice, /unavailable|failed|could not|cannot|error/i);
+      const reason = mode === "partial empty" ? "partial" : mode === "empty" ? "empty" : "unavailable";
+      assertSprintFallback(view.notice, reason);
     }
   });
 });

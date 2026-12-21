@@ -1,5 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
+const assertSprintFallback: import("../support/sprint-notice.cts").NoticeCheck = require("../support/sprint-notice.cts");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
 const { openApp, articles }: import("./support.cts").Tools = require("./support.cts");
 
@@ -77,7 +78,7 @@ test("active sprint reasons stay scoped, distinct and navigable", { timeout: 900
   await visit("DEMO-3");
 });
 
-for (const outcome of ["empty", "unavailable"]) {
+for (const outcome of ["empty", "unavailable"] as const) {
   test(`${outcome} sprints keep the project readable on load and refresh`, async (t) => {
     const active: string[] = [];
     const fixture = createForgeFixture({
@@ -95,17 +96,12 @@ for (const outcome of ["empty", "unavailable"]) {
     const { origin, session } = await openApp(t, fixture);
     const engineer = session(outcome);
     const click = (name: string) => engineer("find", "role", "button", "click", "--name", name, "--exact");
-    const empty = /\b(?:no|zero|0)\s+(?:(?:visible|active|sprint|matching|open) )*(?:work|issues|tasks|results|sprints)\b|empty|none found/i;
-    const unavailable = /unavailable|failed|could not|cannot|error/i;
     async function checkFallback() {
       await engineer("wait", "--load", "networkidle");
       const view = await engineer("snapshot");
       await checkSelection(engineer, "Entire project");
       const notices = await engineer("find", "role", "status", "text", "--name", "Sprint results", "--exact");
-      assert.match(notices, /\bsprints?\b/i);
-      assert.match(notices, /entire project/i);
-      assert.match(notices, outcome === "empty" ? empty : unavailable);
-      assert.doesNotMatch(notices, outcome === "empty" ? unavailable : empty);
+      assertSprintFallback(notices, outcome);
       assert.ok(view.includes(fixture.state.items[0].title), view);
       assert.match(view, /Plan the next integration/);
       assert.ok(view.includes(linked.title) && view.includes(linked.why), view);
