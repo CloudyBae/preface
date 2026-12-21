@@ -34,6 +34,16 @@ function hasMoreIssues({ isLast, nextPageToken }: IssueSearch) {
     check(isLast !== hasToken, "Inconsistent Jira page markers.");
   return isLast === false || hasToken;
 }
+function sprintIssue(issue: JiraIssue) {
+  const key = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
+  const fields = issue?.fields;
+  check(typeof issue?.key === "string" && key.test(issue.key) &&
+    typeof fields?.summary === "string" && fields.summary.trim() &&
+    typeof fields.status?.name === "string" && fields.status.name.trim() &&
+    (fields.parent == null || (typeof fields.parent.key === "string" && key.test(fields.parent.key))),
+    "Invalid Jira sprint issue.");
+  return compact(issue);
+}
 function compact(i: JiraIssue) {
   return {
     key: i.key,
@@ -178,7 +188,9 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         }),
       });
       const hasMore = hasMoreIssues(result);
-      sprint = result.issues.slice(0, SPRINT_LIMIT).map(compact);
+      const rows = result.issues.slice(0, SPRINT_LIMIT).map(sprintIssue);
+      check(new Set(rows.map(row => row.key)).size === rows.length, "Duplicate sprint issue.");
+      sprint = rows;
       if (!sprint.length)
         notice = hasMore
           ? "Partial sprint results. No issues on this page. Showing Entire project."

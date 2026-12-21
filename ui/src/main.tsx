@@ -416,7 +416,7 @@ function App() {
         </button>
       </header>
       {alerts}
-      {notice && <p>{notice}</p>}
+      {notice && <output aria-label="Sprint results">{notice}</output>}
       {current && onlyBackground && data.associationStatus === "complete" && (
         <output aria-label="Project background only">No ticket-specific rationale is visible for this issue.</output>
       )}

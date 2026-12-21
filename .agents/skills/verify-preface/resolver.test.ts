@@ -135,7 +135,7 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
   await save(fixture, "Epic", { keys: "DEMO-1" });
   const complete = /^$/;
   const partial = /partial|incomplete/i;
-  const unavailable = /unavailable|failed|could not|cannot/i;
+  const unavailable = /unavailable|failed|could not|cannot|error/i;
   async function verifyPage(count: number, markers: typeof sprint.markers, shown: number, explanation: RegExp) {
     Object.assign(sprint, { count, markers });
     const view = await fixture.call();
@@ -154,12 +154,22 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
   await verifyPage(50, { nextPageToken: "next" }, 50, partial);
   await verifyPage(1, { isLast: false }, 1, partial);
   await verifyPage(51, { isLast: true }, 50, partial);
-  await verifyPage(0, { isLast: true }, 0, /\b(?:no|none|empty|zero)\b/i);
+  await verifyPage(0, { isLast: true }, 0, /\b(?:no|zero|0)\s+(?:(?:visible|active|sprint|matching|open) )*(?:work|issues|tasks|results|sprints)\b|empty|none found/i);
   await verifyPage(0, { nextPageToken: "next" }, 0, partial);
   await verifyPage(0, { isLast: "false" }, 0, unavailable);
   await verifyPage(1, { isLast: 0, nextPageToken: false }, 0, unavailable);
   await verifyPage(1, { isLast: true, nextPageToken: "unexpected" }, 0, unavailable);
   await verifyPage(1, null, 0, unavailable);
+  const fields = { summary: "Validate", status: { name: "Open" } };
+  const valid = { key: "DEMO-2", fields };
+  await inSequence([
+    [{ fields: {} }],
+    [valid, { key: "DEMO-3?bad", fields }],
+    [{ key: "DEMO-2", fields: { ...fields, summary: " " } }],
+    [{ key: "DEMO-2", fields: { ...fields, parent: {} } }],
+    [{ key: "DEMO-2", fields: { summary: "Validate" } }],
+    [valid, valid],
+  ], issues => verifyPage(issues.length, { issues, isLast: true }, 0, unavailable));
 });
 
 test("context capacity and oversized inputs reject writes without losing existing items", async () => {
