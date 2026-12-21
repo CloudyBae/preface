@@ -6,10 +6,12 @@ const { openApp, backgroundOnly }: import("./support.cts").Tools = require("./su
 test("editing an epic commitment updates its children and leaves project background on unrelated work", { timeout: 90000 }, async (t) => {
   const fixture = createForgeFixture();
   const title = "Partner validation window";
+  const direct = "Retain the partner's external identifier.";
   const previous = "Allow two weeks for partner validation.";
   const updated = "Allow three weeks for partner validation.";
   const background = "The team supports the customer migration.";
   fixture.state = { revision: 0, items: [
+    { id: "direct", type: "Requirement", title: "External IDs", why: direct, status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
     { id: "objective", type: "Objective", title: "Migration objective", why: background, status: "Confirmed", keys: [], workScope: "project", page: "" },
     { id: "commitment", type: "Commitment", title, why: previous, status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "" },
   ] };
@@ -19,6 +21,7 @@ test("editing an epic commitment updates its children and leaves project backgro
       const result = await fixture.call({}, { id: key }, "engineer");
       const visible = result.items.map((item) => [item.title, item.why, item.origin]);
       const expected = key === "DEMO-5" ? [project] : [project, [title, reason, "From DEMO-1"]];
+      if (key === "DEMO-2") expected.push(["External IDs", direct, "Direct"]);
       assert.deepEqual(new Set(visible), new Set(expected), key);
     }));
   }
@@ -38,6 +41,8 @@ test("editing an epic commitment updates its children and leaves project backgro
     const panel = await engineer("snapshot");
     assert.match(panel, /Partner validation window/);
     assert.ok(!panel.includes(previous));
+    assert.equal(panel.includes(direct), key === "DEMO-2", key);
+    assert.equal(panel.includes("External IDs"), key === "DEMO-2", key);
     assert.match(panel, /From DEMO-1/);
     assert.doesNotMatch(panel, backgroundOnly);
   }));
@@ -47,8 +52,33 @@ test("editing an epic commitment updates its children and leaves project backgro
   const panel = await unrelated("snapshot");
   assert.match(panel, /Migration objective/);
   assert.match(panel, backgroundOnly);
-  assert.doesNotMatch(panel, /Partner validation window|Allow three weeks for partner validation/);
+  assert.ok((await unrelated("find", "role", "status", "text", "--name", "Project background only", "--exact")).trim());
+  assert.ok(!panel.includes(direct));
+  assert.doesNotMatch(panel, /External IDs|Partner validation window|Allow three weeks for partner validation/);
 });
+
+function ticketText(title: string) {
+  const visible: Node[] = [];
+  const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (nodes.nextNode()) {
+    const parent = nodes.currentNode.parentElement;
+    if (!parent?.checkVisibility({ visibilityProperty: true }) || parent.closest('a, button, nav, [role="link"], [role="button"]')) continue;
+    visible.push(nodes.currentNode);
+  }
+  const heading = visible.find(node => node.parentElement?.closest('h1,h2,h3,h4,h5,h6,[role="heading"]')?.textContent?.includes(title));
+  const label = heading ?? visible.find(node => node.textContent?.includes(title));
+  const entry = label?.parentElement?.closest('article, li, section, [role="article"], [role="listitem"], [role="group"], [role="region"]');
+  const text = (within: Element) => visible.filter(node => within.contains(node)).map(node => node.textContent).join(" ").replace(/\s+/g, " ");
+  return { panel: text(document.body), entry: entry ? text(entry) : "" };
+}
+
+async function ticketEntry(browser: (...args: string[]) => Promise<string>, title: string) {
+  const script = "(" + ticketText.toString() + ")(" + JSON.stringify(title) + ")";
+  const { panel, entry }: { panel: string; entry: string } = JSON.parse(await browser("eval", script));
+  assert.equal(panel.split(title).length - 1, 1);
+  assert.ok(entry.includes(title));
+  return entry;
+}
 
 test("a link to both the child and its epic appears once as Direct", async (t) => {
   const fixture = createForgeFixture();
@@ -64,10 +94,9 @@ test("a link to both the child and its epic appears once as Direct", async (t) =
   const engineer = session("engineer");
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", item.why);
-  const text = await engineer("get", "text", "body");
-  assert.equal(text.match(/Validate the partner release/g)?.length, 1);
-  assert.match(text, /\bDirect\b/);
-  assert.doesNotMatch(text, /From DEMO-1/);
+  const entry = await ticketEntry(engineer, item.title);
+  assert.ok(entry.includes(item.why));
+  assert.deepEqual(entry.match(/\b(?:Direct|Project|From DEMO-\d+)\b/g), ["Direct"]);
 });
 
 function requirement(key: string, title: string) {
@@ -93,11 +122,13 @@ test("refresh follows a new immediate parent and excludes the grandparent", asyn
   async function checkPanel(expected: string, excluded: RegExp) {
     await engineer("wait", "--text", expected);
     const panel = await engineer("get", "text", "body");
-    assert.ok(panel.includes("From " + parent));
+    const entry = await ticketEntry(engineer, expected);
+    assert.ok(entry.includes("Release condition for " + parent));
+    assert.deepEqual(entry.match(/\b(?:Direct|Project|From DEMO-\d+)\b/g), ["From " + parent]);
     assert.doesNotMatch(panel, /Grandparent policy|DEMO-1\b/);
     assert.doesNotMatch(panel, excluded);
     const result = await fixture.call({}, { id: "DEMO-4" }, "engineer");
-    assert.deepEqual(result.items.map((entry) => [entry.title, entry.origin]), [[expected, "From " + parent]]);
+    assert.deepEqual(result.items.map(item => [item.title, item.why, item.origin]), [[expected, "Release condition for " + parent, "From " + parent]]);
   }
   await engineer("open", origin + "/?engineer&issue=DEMO-4");
   await checkPanel("Original validation", /Revised rollout|DEMO-3\b/);

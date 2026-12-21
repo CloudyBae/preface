@@ -1,6 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
-const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
+const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
   await cases.reduce((previous, value) => previous.then(() => check(value)), Promise.resolve());
@@ -55,8 +55,8 @@ function projectFixture() {
         if (sprint.mode === "denied") return { ok: false, status: 403 };
         return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
       }
-      const keys = jql.match(/key\s+in\s*\(([^)]+)\)/i)[1].split(",").map((key: string) => key.trim());
-      return response({ issues: keys.filter((key: string) => parents.has(key) && !hidden.has(key)).map(ticket) });
+      const candidates = [...parents.keys()].filter(key => !hidden.has(key)).map(ticket);
+      return response({ issues: candidates.filter(matchesAssociation(jql)) });
     }
     const locator = path.match(/\/issue\/([^?]+)\?/)?.[1];
     const key = locator === "23" ? "DEMO-2" : locator;

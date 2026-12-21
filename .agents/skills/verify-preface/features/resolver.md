@@ -8,7 +8,8 @@ entry_point: Jira project page or issue panel invoking workspace
 ## Sub-features
 
 - Validate and normalize authored items. source: src/rules.ts#clean
-- Read the issue as the caller and verify its project and immediate parent before loading stored context. source: src/index.ts#resolveWorkContext
+- Read the issue as the caller, verify its project and take the immediate parent from Jira. source: src/index.ts#resolveWorkContext
+- After loading stored entries, check every applicable issue link for visibility. source: src/index.ts#execute
 - Determine direct, parent or project relevance. source: src/rules.ts#relation
 - Compare reviewed and current versions. source: src/rules.ts#freshness
 - Separate failed page reads from denied access and omit protected details in both cases. source: src/index.ts#source

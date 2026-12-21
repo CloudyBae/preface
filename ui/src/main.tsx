@@ -418,7 +418,7 @@ function App() {
       {alerts}
       {notice && <p>{notice}</p>}
       {current && onlyBackground && data.associationStatus === "complete" && (
-        <p>No ticket-specific rationale is visible for this issue.</p>
+        <output aria-label="Project background only">No ticket-specific rationale is visible for this issue.</output>
       )}
       {current && data.sourceStatus === "partial" && (
         <output>Some source pages could not be checked. Refresh to try again.</output>

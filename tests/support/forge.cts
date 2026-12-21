@@ -11,10 +11,22 @@ type Call = {
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
 export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; call: Call};
-export type Tools = {createForgeFixture: typeof createForgeFixture};
+export type Tools = {createForgeFixture: typeof createForgeFixture; matchesAssociation: typeof matchesAssociation};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
 const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
+
+function projectId(jql: string) {
+  return jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+}
+
+function matchesAssociation(jql: string) {
+  const project = projectId(jql);
+  const keys = jql.match(/\bkey\s+in\s*\(([^)]+)\)/i)?.[1].split(",").map(key => key.trim().replaceAll('"', ""));
+  if (!project || !keys) throw new Error("Expected a project and issue keys");
+  return (issue: { key: string; fields: { project: { id: string } } }) =>
+    issue.fields.project.id === project && keys.includes(issue.key);
+}
 
 function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: string[]} = {}) {
   const caller = new AsyncLocalStorage<string>();
@@ -39,11 +51,12 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
       } });
     }
     if (path.includes("/search/jql")) {
-      if (JSON.parse(options.body).jql.includes("openSprints")) {
+      const { jql }: { jql: string } = JSON.parse(options.body);
+      if (jql.includes("openSprints")) {
         const active = overrides.sprintKeys ?? ["DEMO-2"];
-        return ok({ issues: tickets.filter((issue) => active.includes(issue.key)) });
+        return ok({ issues: tickets.filter((issue) => issue.fields.project.id === projectId(jql) && active.includes(issue.key)) });
       }
-      return ok({ issues: fixture.access ? tickets : [] });
+      return ok({ issues: fixture.access ? tickets.filter(matchesAssociation(jql)) : [] });
     }
     const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];
     if (issueId) {
@@ -96,4 +109,4 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
   return fixture;
 }
 
-module.exports = { createForgeFixture };
+module.exports = { createForgeFixture, matchesAssociation };
