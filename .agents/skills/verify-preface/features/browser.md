@@ -12,6 +12,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Compare the confirmed project objective, dated commitments and unscheduled plans. source: ui/src/main.tsx#App
 - Check the updated epic reason on two children. Distinguish project background from a ticket-specific reason. source: ui/src/main.tsx#App
 - Open a child whose commitment also links to its epic. Check for one copy marked Direct. source: ui/src/main.tsx#App
+- Compare the engineer’s raw result before and after Product confirms a new issue link. source: src/index.ts#execute
 - Compare the issue panel with the read-only action for the same engineer. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata. source: ui/src/main.tsx#Source
@@ -40,6 +41,8 @@ In the engineer panel, check that an outage shows a retry message alongside the 
 A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
 
 For the same non-admin engineer, compare the child, sibling, unrelated issue and grandchild in the panel and [issue action](agent-context.md). Check both results against the seeded facts. A commitment linked to both child and parent should appear once as direct on that child. Neither channel should reveal unreadable or unlinked work.
+
+Leave Product’s new issue link unconfirmed. As the engineer, read the new key and check that only the independent project background appears. Confirm once in Product’s workspace. Read the same key again and check that the commitment now appears once as direct, alongside the same project background.
 
 ## Gotchas
 
