@@ -57,4 +57,4 @@ Each row records a locally verified outcome with fictional services. The candida
 | Candidate | Role | Observation | Evidence |
 |---|---|---|---|
 | 0b4d883e3e25 | Engineer | A page outage signaled partial context and preserved an independent commitment. A hidden association caused no warning. | [Resolver](tests/source-access.test.cts) and [panel](.agents/skills/verify-preface/browser.test.ts) |
-| 98bbb446fa96 | Engineer and Product | A failed Jira search hid unverified entries. Refresh restored the linked reason and cleared the warning. Product could retry a pending link. | [Resolver](tests/context.test.cts), [panel](.agents/skills/verify-preface/browser.test.ts) and [retry](tests/e2e/handoff.test.cts) |
+| 19ff3dcffbb3 | Engineer and Product | A failed Jira search hid unverified entries. Refresh restored the linked reason and cleared the warning. Product could retry a pending link. | [Resolver](tests/context.test.cts), [panel](.agents/skills/verify-preface/browser.test.ts) and [retry](tests/e2e/handoff.test.cts) |

@@ -177,7 +177,7 @@ function App() {
     admin &&
     !x.restricted && (
       <div className="row">
-        <button onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
+        <button disabled={busy} onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
           Edit
         </button>
         <button disabled={creating || busy || x.keys.length >= 8} onClick={() => create(x)}>Create Jira issue</button>
@@ -425,7 +425,7 @@ function App() {
       {changed.map((x) => (
         <div key={x.id} className="notice">
           <strong>Source updated · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button onClick={() => inspect(x)}>Review</button>
+          {x.source.version} <button disabled={busy} onClick={() => inspect(x)}>Review</button>
         </div>
       ))}
       {!list.length && data.associationStatus !== "partial" && (

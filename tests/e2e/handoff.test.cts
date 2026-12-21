@@ -29,8 +29,12 @@ test("Product confirms the new Jira link before the engineer sees its business r
 
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "--text", "Project context");
-  await product("wait", "--text", title);
-  assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
+  await product("wait", "--load", "networkidle");
+  const project = await product("snapshot");
+  assert.doesNotMatch(project, /Confirm new issue link/);
+  const commitment = project.split(/- article\b/).find((entry) => entry.includes(title));
+  assert.ok(commitment);
+  assert.match(commitment, /(?:button|link) "[^"]*\bDEMO-2\b/);
   await engineer("reload");
   await engineer("wait", "--text", why);
   const ticket = await engineer("snapshot");
@@ -87,6 +91,7 @@ test("Product can recover a pending issue link without exposing a stale title", 
   indexing = false;
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "--text", "Project context");
+  await product("wait", "--text", "Some issue links could not be checked");
   assert.doesNotMatch(await product("snapshot"), /Confirm new issue link|Updated audit export validation/);
   assert.deepEqual(fixture.state.items[0].keys.toSorted(), ["DEMO-1", "DEMO-2"]);
   assert.equal(fixture.state.revision, before.revision + 1);
