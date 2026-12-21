@@ -8,7 +8,7 @@ description: Verify Preface project, sprint, issue, authoring and source-review 
 From the repository root, use Node 24 and the Bun version in package.json. Install dependencies with `bun ci` and Chrome for Testing with `bun run agent-browser install`. Stage newly added verifier or application sources so the isolated build includes them.
 
 ```sh
-verify=.agents/skills/verify-preface/verify.mjs
+verify=.agents/skills/verify-preface/verify.mts
 "$verify" doctor
 "$verify" check-map
 "$verify" all

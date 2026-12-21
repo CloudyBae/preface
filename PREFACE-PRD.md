@@ -190,11 +190,11 @@ Inspect the current tree first. These details describe the archived starter only
 | Area | Starting point and constraint |
 |---|---|
 | Host | Forge manifest with jira:projectPage and jira:issueContext sharing a React Custom UI resource. Jira required, Confluence optional on the same site |
-| Frontend | ui/src/main.jsx and style.css, Vite build to ui/dist. Existing bridge calls and Jira CreateIssueModal. A static browser preview cannot establish that Forge works |
-| Backend | src/index.js resolver and src/rules.js validation, relationship and freshness rules. Reuse one authorized resolution path for consistent project, sprint and issue behavior |
+| Frontend | ui/src/main.tsx and style.css, Vite build to ui/dist. Existing bridge calls and Jira CreateIssueModal. A static browser preview cannot establish that Forge works |
+| Backend | src/index.ts resolver and src/rules.ts validation, relationship and freshness rules. Reuse one authorized resolution path for consistent project, sprint and issue behavior |
 | Storage | Forge KVS record per project under brief:<projectId> with revision and items. Keys, page and reviewed map to associations and review state. Preserve installed data and identity |
 | External systems | Read Jira issue, parent, permissions and sprint search as the caller. Read Confluence metadata as the caller. No Microsoft token, external worker, model credentials or AWS backend needed |
-| Tests | tests/context.test.cjs includes simulated services. Verify live integration separately. Confirm actual Jira modal results and permission behavior on the personal development site |
+| Tests | tests/context.test.cts includes simulated services. Verify live integration separately. Confirm actual Jira modal results and permission behavior on the personal development site |
 
 Do not rename machine identifiers for branding. Keep the existing Forge app ID, module keys, storage keys and installations. Do not globally replace “context”, which is both a domain term and an API identifier. Preserve the source stack unless a concrete limitation requires a change. Review added scopes with the owner and check current vendor documentation for integrations.
 

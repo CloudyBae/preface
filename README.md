@@ -34,6 +34,8 @@ bun run test
 
 Personal-site installation, hosted permissions and Codex retrieval have separate live checks in the [development walkthrough](docs/DEMO.md).
 
-Oxlint checks the resolver, UI and tests. Correctness, suspicious code and performance findings fail CI by default. Style, pedantic and experimental findings are advisory. The lint configuration lists legacy exceptions by file and keeps type-aware safety checks on TypeScript sources.
+The strict TypeScript check covers the resolver, React UI, tests, verifier, and prototype source. After editing the interactive mockup, run `bun run build:prototype` to regenerate the standalone HTML.
+
+Oxlint checks the resolver, UI, tests, verifier and prototype sources. Correctness, suspicious code and performance findings fail CI by default. Style, pedantic and experimental findings are advisory. The lint configuration lists legacy exceptions by file and keeps type-aware safety checks on TypeScript sources.
 
 The [original handoff](docs/history/ORIGINAL_HANDOFF.md) and [research notes](docs/history/RESEARCH.md) preserve the project background. This Mac also holds previous plan revisions and their evidence in `docs/archived-plans/`. [Codegeist notes](docs/CODEGEIST.md) cover the contest separately.

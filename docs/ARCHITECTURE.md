@@ -3,11 +3,11 @@
 ## How a request works
 
 1. manifest.yml registers jira:projectPage (horizontal project navigation) and jira:issueContext (collapsible issue panel). Both use workspace from ui/dist. Vite builds relative asset paths. Forge hosts the UI and resolver.
-2. ui/src/main.jsx calls invoke('workspace', payload). The shared resolver accepts load, save, linkCreated, review or remove. Use the backend execution context and independent Jira permission checks. Treat browser input as untrusted.
-3. src/index.js checks BROWSE_PROJECTS and ADMINISTER_PROJECTS via /rest/api/3/mypermissions. Read using api.asUser(). Writes require project administration in this demo. Product is a user role in the design, not a new Jira permission.
+2. ui/src/main.tsx calls invoke('workspace', payload). The shared resolver accepts load, save, linkCreated, review or remove. Use the backend execution context and independent Jira permission checks. Treat browser input as untrusted.
+3. src/index.ts checks BROWSE_PROJECTS and ADMINISTER_PROJECTS via /rest/api/3/mypermissions. Read using api.asUser(). Writes require project administration in this demo. Product is a user role in the design, not a new Jira permission.
 4. Jira supplies issue details and parent through /rest/api/3/issue/{id}. POST /rest/api/3/search/jql retrieves open sprint issues and verifies linked keys. For project-wide display it currently uses the first 50 issues in open sprints in this project, not a single board. Search can lag after issue creation.
 5. The optional same-site Confluence integration reads /wiki/api/v2/pages/{id} as the viewer. Only metadata is used. The application stores the reviewed version and page ID. A missing connection, denial or transient failure must never imply a fresh source.
-6. Forge KVS stores one record per project under brief:<projectId> within the installation and environment. Shape is {revision, items}. The logical ContextItem, ContextLink and ReviewState live together in each item. Keys link work and reviewed holds the shared baseline. src/rules.js handles validation, relevance and freshness.
+6. Forge KVS stores one record per project under brief:<projectId> within the installation and environment. Shape is {revision, items}. The logical ContextItem, ContextLink and ReviewState live together in each item. Keys link work and reviewed holds the shared baseline. src/rules.ts handles validation, relevance and freshness.
 7. After Jira's native CreateIssueModal returns issue IDs, Product confirms the association for linked or previously unlinked entries; project-wide scope stays unchanged. Editing Jira work stays in Jira. A cancelled confirmation does not undo issue creation.
 
 ## Behavioral invariants

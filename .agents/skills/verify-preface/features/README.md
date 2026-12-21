@@ -6,7 +6,7 @@ Use the checkout and tool versions described in the [verifier guide](../SKILL.md
 
 ## Running and reading results
 
-Run `.agents/skills/verify-preface/verify.mjs local` for automated evidence. Run `.agents/skills/verify-preface/verify.mjs all` to include the outstanding hosted checks. Inspect each drive's result and named assertions. A passing local suite covers its exercised cases with synthetic providers. Keep a failed assertion, unattempted scenario, missing capability and unavailable personal installation distinguishable in the release record.
+Run `.agents/skills/verify-preface/verify.mts local` for automated evidence. Run `.agents/skills/verify-preface/verify.mts all` to include the outstanding hosted checks. Inspect each drive's result and named assertions. A passing local suite covers its exercised cases with synthetic providers. Keep a failed assertion, unattempted scenario, missing capability and unavailable personal installation distinguishable in the release record.
 
 ## Features and evidence
 

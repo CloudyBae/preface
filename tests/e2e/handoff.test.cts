@@ -1,7 +1,7 @@
-const assert = require("node:assert/strict");
-const { test } = require("node:test");
-const { createForgeFixture } = require("../support/forge.cjs");
-const { openApp } = require("./support.cjs");
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const { test }: typeof import("node:test") = require("node:test");
+const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
+const { openApp }: import("./support.cts").Tools = require("./support.cts");
 
 test("Product confirms the new Jira link before the engineer sees its business reason", { timeout: 90000 }, async (t) => {
   const fixture = createForgeFixture();
@@ -17,6 +17,7 @@ test("Product confirms the new Jira link before the engineer sees its business r
   const engineer = session("engineer");
 
   await product("open", origin);
+  await product("wait", "--text", "Entire project");
   await product("find", "role", "button", "click", "--name", "Entire project");
   await product("wait", "--text", title);
   await product("find", "role", "button", "click", "--name", "Create Jira issue");

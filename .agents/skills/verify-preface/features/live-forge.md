@@ -19,7 +19,7 @@ Use a personal development installation and the fictional [acceptance fixture](.
 
 Preconditions: Known registered development app, verified personal site, authorized identities, and an initially Jira-only installation. A placeholder ID cannot identify a deployment. Do not register, grant permissions or deploy as a side effect of verification.
 
-Run `.agents/skills/verify-preface/verify.mjs drive live-forge` for the local gate. Complete each applicable observation in the designated site. Record expected and observed outcomes, a sanitized before/after artifact and failed or blocked subcases separately.
+Run `.agents/skills/verify-preface/verify.mts drive live-forge` for the local gate. Complete each applicable observation in the designated site. Record expected and observed outcomes, a sanitized before/after artifact and failed or blocked subcases separately.
 
 1. **AT01 Fresh project.** Before connecting Confluence, open an empty project as Product and as reader. Add an objective and HTTPS reference. Edit, reload and remove them. Confirm their absence on another read and that the external destination still exists.
 2. **AT02 Entire project.** Populate the fixture, including a future target, undated commitment and all five types. Verify the objective, dated items in chronological order with reasons, explicit statuses, decisions and source destinations. Check that future unlinked work stays discoverable here.

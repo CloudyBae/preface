@@ -6,10 +6,11 @@
     "build": "vite build ui --base=./",
     "test": "bun run test:unit && bun run test:integration && bun run test:e2e",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src ui/src tests",
-    "test:unit": "node --test tests/unit/*.test.cjs",
-    "test:integration": "node --test tests/*.test.cjs",
-    "test:e2e": "bun run build && node --test tests/e2e/*.test.cjs"
+    "lint": "oxlint src ui/src tests scripts mockups/*.ts .agents/skills/verify-preface/*.ts .agents/skills/verify-preface/*.mts",
+    "test:unit": "node --test tests/unit/*.test.cts",
+    "test:integration": "node --test tests/*.test.cts",
+    "test:e2e": "bun run build && node --test tests/e2e/*.test.cts",
+    "build:prototype": "node scripts/build-prototype.mts"
   },
   "keywords": [],
   "author": "",
@@ -26,6 +27,9 @@
   },
   "private": true,
   "devDependencies": {
+    "@types/node": "24",
+    "@types/react": "19",
+    "@types/react-dom": "19",
     "agent-browser": "0.45.1",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",

@@ -7,10 +7,10 @@ entry_point: Jira project page or issue panel invoking workspace
 
 ## Sub-features
 
-- Validate and normalize authored items. source: src/rules.js#clean
-- Determine direct, parent or project relevance. source: src/rules.js#relation
-- Compare reviewed and current versions. source: src/rules.js#freshness
-- Load, save, link, remove and review as the caller. source: src/index.js#execute
+- Validate and normalize authored items. source: src/rules.ts#clean
+- Determine direct, parent or project relevance. source: src/rules.ts#relation
+- Compare reviewed and current versions. source: src/rules.ts#freshness
+- Load, save, link, remove and review as the caller. source: src/index.ts#execute
 
 ## How to get to it (user POV)
 
@@ -20,7 +20,7 @@ Open either placement to load. From Entire project, change an entry, confirm an 
 
 Preconditions: Node 24 and installed repository dependencies.
 
-Run `.agents/skills/verify-preface/verify.mjs drive resolver`. Inspect which assertions passed and the simulated caller and data conditions. Compare accepted changes with later reads and denied mutations with the prior state.
+Run `.agents/skills/verify-preface/verify.mts drive resolver`. Inspect which assertions passed and the simulated caller and data conditions. Compare accepted changes with later reads and denied mutations with the prior state.
 
 ## Gotchas
 

@@ -1,7 +1,7 @@
-const assert = require("node:assert/strict");
-const { test } = require("node:test");
-const { createForgeFixture } = require("../../../tests/support/forge.cjs");
-const { openApp } = require("../../../tests/e2e/support.cjs");
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const { test }: typeof import("node:test") = require("node:test");
+const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
+const { openApp }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
 
 async function workspace(t: import("node:test").TestContext) {
   const fixture = createForgeFixture();
@@ -12,6 +12,7 @@ async function workspace(t: import("node:test").TestContext) {
   const fill = (label: string, value: string) => product("find", "label", label, "fill", value);
   const wait = (value: string) => product("wait", "--text", value);
   await product("open", origin);
+  await product("wait", "--text", "Entire project");
   await click("Entire project");
   return { fixture, origin, engineer, product, click, fill, wait };
 }
@@ -32,6 +33,7 @@ test("Product authors, edits and removes context while sprint filters out unlink
   await click("Save context");
   await wait("Reserve a customer validation window.");
   await product("reload");
+  await product("wait", "--text", "Entire project");
   await click("Entire project");
   await wait("Reserve a customer validation window.");
   await click("Create Jira issue");
@@ -43,6 +45,7 @@ test("Product authors, edits and removes context while sprint filters out unlink
   await click("Confirm removal");
   await wait("Add an objective");
   await product("reload");
+  await product("wait", "--text", "Entire project");
   await click("Entire project");
   assert.doesNotMatch(await product("snapshot"), /Future export milestone/);
   assert.deepEqual(fixture.state.items, []);

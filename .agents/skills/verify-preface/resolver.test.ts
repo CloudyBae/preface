@@ -1,6 +1,6 @@
-const assert = require("node:assert/strict");
-const { test } = require("node:test");
-const { createForgeFixture } = require("../../../tests/support/forge.cjs");
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const { test }: typeof import("node:test") = require("node:test");
+const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
   await cases.reduce((previous, value) => previous.then(() => check(value)), Promise.resolve());
@@ -45,7 +45,7 @@ function projectFixture() {
     const parent = parents.get(key);
     return { key, fields: { project: { id: key.startsWith("OTHER") ? "13" : "12" }, summary: key, status: { name: "Open" }, parent: parent ? { key: parent } : null } };
   }
-  const fixture = createForgeFixture({ requestJira(path: string, options: { body: string }, fallback: Function) {
+  const fixture = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/search/jql")) {
       const { jql } = JSON.parse(options.body);
       if (jql.includes("openSprints")) {
@@ -84,7 +84,7 @@ test("denied writes preserve stored values and hidden issues are absent from cal
   const before = structuredClone(fixture.state);
   const { id } = before.items[0];
   await inSequence(["save", "remove", "review", "linkCreated"], async (action) => {
-    assert.match((await fixture.call({ action, id, revision: 1 }, undefined, "engineer")).error, /admin/i);
+    assert.match((await fixture.call({ action, id, revision: 1 }, undefined, "engineer")).error ?? "", /admin/i);
     assert.deepEqual(fixture.state, before);
   });
   await inSequence(["OTHER-1", "DEMO-999"], async (key) => {
@@ -121,7 +121,7 @@ test("context capacity and oversized inputs reject writes without losing existin
     [draft("Long", { why: "x".repeat(401) }), /too long/],
     [draft("Excess keys", { keys: "1,2,3,4,5,6,7,8,9" }), /8/],
   ] as const, async ([item, reason]) => {
-    assert.match((await fixture.call({ action: "save", revision: 25, item })).error, reason);
+    assert.match((await fixture.call({ action: "save", revision: 25, item })).error ?? "", reason);
     assert.deepEqual(fixture.state, before);
   });
 });

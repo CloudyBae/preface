@@ -52,10 +52,10 @@ Accept installation scopes after reviewing them. The first install enables the p
 ## 4. Files to learn in order
 
 - manifest.yml maps the two Jira modules to ui/dist and the backend function. The app ID is unique. The storage scope enables Forge KVS.
-- src/rules.js validates input and defines relevance and freshness. Test these rules first.
-- src/index.js implements a single workspace resolver with load, save, linkCreated, review and remove actions. It checks project permissions as the viewer, requests Jira issues and authorized page metadata, then builds a view. Each installation has separate app storage. Each project has one bounded record.
-- ui/src/main.jsx calls invoke, renders the project or narrow ticket view, and opens the native Jira creation modal. The review and edit states are inline to work in an iframe. The CSS lives in ui/src/style.css.
-- tests/context.test.cjs runs without a site. The handler tests replace Atlassian APIs with simulation.
+- src/rules.ts validates input and defines relevance and freshness. Test these rules first.
+- src/index.ts implements a single workspace resolver with load, save, linkCreated, review and remove actions. It checks project permissions as the viewer, requests Jira issues and authorized page metadata, then builds a view. Each installation has separate app storage. Each project has one bounded record.
+- ui/src/main.tsx calls invoke, renders the project or narrow ticket view, and opens the native Jira creation modal. The review and edit states are inline to work in an iframe. The CSS lives in ui/src/style.css.
+- tests/context.test.cts runs without a site. The handler tests replace Atlassian APIs with simulation.
 
 ## 5. Iterate and troubleshoot
 

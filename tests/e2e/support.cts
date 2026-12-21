@@ -1,0 +1,69 @@
+const { execFile }: typeof import("node:child_process") = require("node:child_process");
+const { once }: typeof import("node:events") = require("node:events");
+const { readFile, readdir }: typeof import("node:fs/promises") = require("node:fs/promises");
+const { createServer }: typeof import("node:http") = require("node:http");
+const path: typeof import("node:path") = require("node:path");
+const { promisify }: typeof import("node:util") = require("node:util");
+
+const execute = promisify(execFile);
+const distribution = path.resolve(__dirname, "../../ui/dist");
+
+async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
+  const moduleTools: typeof import("node:module") = require("node:module");
+  const bridge = moduleTools.stripTypeScriptTypes(await readFile(path.join(__dirname, "bridge.ts"), "utf8"));
+  const index = (await readFile(path.join(distribution, "index.html"), "utf8"))
+    .replace('<script type="module"', '<script src="/bridge.js"></script><script type="module"');
+  const files = new Map<string, [string, string]>([
+    ["/", ["text/html", index]],
+    ["/bridge.js", ["text/javascript", bridge]],
+  ]);
+  const assetNames = await readdir(path.join(distribution, "assets"));
+  await Promise.all(assetNames.map(async (name) => {
+    files.set("/assets/" + name, [
+      name.endsWith(".css") ? "text/css" : "text/javascript",
+      await readFile(path.join(distribution, "assets", name), "utf8"),
+    ]);
+  }));
+  const server = createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url ?? "/", "http://localhost");
+      if (request.method === "POST" && ["/product", "/engineer"].includes(url.pathname)) {
+        const body = [];
+        for await (const chunk of request) body.push(chunk);
+        const engineer = url.pathname === "/engineer";
+        const result = await fixture.call(JSON.parse(Buffer.concat(body).toString("utf8")), engineer ? { id: "23" } : undefined, engineer ? "engineer" : "product");
+        response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(result));
+        return;
+      }
+      const file = files.get(url.pathname);
+      if (request.method === "GET" && file) response.writeHead(200, { "Content-Type": file[0] }).end(file[1]);
+      else response.writeHead(404).end();
+    } catch (error) {
+      response.writeHead(500).end(String(error));
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return server;
+}
+
+export type Tools = {openApp: typeof openApp};
+async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
+  const server = await serveApp(fixture);
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Expected a loopback port");
+  const origin = "http://127.0.0.1:" + address.port;
+  t.after(() => new Promise<void>((resolve) => {
+    server.close(() => resolve());
+    server.closeAllConnections();
+  }));
+  function session(role: string) {
+    const name = `preface-${role}-${process.pid}`;
+    const run = async (...args: string[]) => (await execute("agent-browser", ["--session", name, ...args], { timeout: 20000 })).stdout;
+    t.after(async () => { await run("close"); });
+    return run;
+  }
+  return { session, origin };
+}
+
+module.exports = { openApp };

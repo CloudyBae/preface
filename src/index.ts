@@ -1,16 +1,31 @@
-const Resolver = require("@forge/resolver").default;
-const { default: api, route } = require("@forge/api");
-const { kvs } = require("@forge/kvs");
-const { randomUUID } = require("node:crypto");
-const { check, clean, freshness, relation } = require("./rules");
-const { workScopeOf } = require("./work-scope.mts");
+import type { ContextDraft, RuleFunctions } from "./rules.ts";
+
+interface JiraIssue {
+  key: string;
+  fields: { project: { id: string | number }; summary: string; parent?: { key: string }; status?: { name: string } };
+}
+interface IssueSearch { issues: JiraIssue[]; nextPageToken?: string; isLast?: boolean }
+interface Permissions { permissions: Record<string, { havePermission: boolean } | undefined> }
+interface WorkspaceRequest {
+  context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
+  payload?: { action?: string; id?: string; issueIds?: unknown; item?: Record<string, unknown>; revision?: number; version?: number };
+}
+interface ProjectState { revision: number; items: (ContextDraft & { id: string })[] }
+const { default: Resolver }: typeof import("@forge/resolver") = require("@forge/resolver");
+const { default: api, route }: typeof import("@forge/api") = require("@forge/api");
+const { kvs }: typeof import("@forge/kvs") = require("@forge/kvs");
+const { randomUUID }: typeof import("node:crypto") = require("node:crypto");
+const rules: RuleFunctions = require("./rules.ts");
+const check: RuleFunctions["check"] = rules.check;
+const { clean, freshness, relation } = rules;
+const { workScopeOf }: typeof import("./shared/work-scope.ts") = require("./shared/work-scope.ts");
 const resolver = new Resolver();
-async function jira(path, options) {
+async function jira<T>(path: ReturnType<typeof route>, options?: Parameters<ReturnType<typeof api.asUser>["requestJira"]>[1]): Promise<T> {
   const r = await api.asUser().requestJira(path, options);
   check(r.ok, "Jira returned " + r.status + ". Check access and issue keys.");
   return r.json();
 }
-function compact(i) {
+function compact(i: JiraIssue) {
   return {
     key: i.key,
     summary: i.fields.summary,
@@ -18,8 +33,8 @@ function compact(i) {
     status: i.fields.status?.name || "",
   };
 }
-async function issue(id, project) {
-  const i = await jira(
+async function issue(id: string, project: string) {
+  const i = await jira<JiraIssue>(
     route`/rest/api/3/issue/${id}?fields=project,parent,summary,status`,
   );
   check(
@@ -28,33 +43,33 @@ async function issue(id, project) {
   );
   return compact(i);
 }
-async function source(id) {
+async function source(id: string) {
   try {
     const r = await api
       .asUser()
       .requestConfluence(route`/wiki/api/v2/pages/${id}`);
     if (!r.ok) return null;
-    const p = await r.json();
-    return Number.isInteger(p.version?.number)
+    const p: { title: string; version?: { number: number } } = await r.json();
+    return p.version && Number.isInteger(p.version.number)
       ? { title: p.title, version: p.version.number }
       : null;
   } catch {
     return null;
   }
 }
-async function execute({ context, payload = {} }) {
+async function execute({ context, payload = {} }: WorkspaceRequest) {
   const project = String(context.extension.project?.id);
   check(
     context.accountId && /^\d+$/.test(project),
     "Open this app in a Jira project.",
   );
-  const { permissions: p } = await jira(
+  const { permissions: p } = await jira<Permissions>(
     route`/rest/api/3/mypermissions?projectId=${project}&permissions=BROWSE_PROJECTS,ADMINISTER_PROJECTS`,
   );
   check(p.BROWSE_PROJECTS?.havePermission, "Project access required.");
   const admin = !!p.ADMINISTER_PROJECTS?.havePermission;
   const key = "brief:" + project;
-  const state = (await kvs.get(key)) || { revision: 0, items: [] };
+  const state = (await kvs.get<ProjectState>(key)) || { revision: 0, items: [] };
   const { items, revision } = state;
   const { action = "load", id } = payload;
   if (action !== "load") {
@@ -103,7 +118,7 @@ async function execute({ context, payload = {} }) {
           "Cannot read page. Verify the Confluence connection, permissions and numeric ID.",
         );
         draft.reviewed = s.version;
-      } else if (draft.page) draft.reviewed = old.reviewed;
+      } else if (draft.page) draft.reviewed = old?.reviewed;
       if (old) items.splice(items.indexOf(old), 1);
       check(items.length < 25, "Demo limit is 25 context items per project.");
       items.unshift({ ...draft, id: id || randomUUID() });
@@ -123,18 +138,18 @@ async function execute({ context, payload = {} }) {
   const current = focus ? await issue(focus, project) : null;
   const applicable = current ? items.filter((item) => relation(item, current)) : items;
   const pages = [...new Set(applicable.map((i) => i.page).filter(Boolean))];
-  const sources = new Map();
+  const sources = new Map<string, Awaited<ReturnType<typeof source>>>();
   for (let i = 0; i < pages.length; i += 4)
     await Promise.all(
       pages
         .slice(i, i + 4)
         .map(async (id) => sources.set(id, await source(id))),
     );
-  let sprint = [],
+  let sprint: ReturnType<typeof compact>[] = [],
     notice = "";
   if (!current) {
     try {
-      const result = await jira(route`/rest/api/3/search/jql`, {
+      const result = await jira<IssueSearch>(route`/rest/api/3/search/jql`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -163,7 +178,7 @@ async function execute({ context, payload = {} }) {
       " AND key in (" +
       keys.slice(i, i + 40).join(",") +
       ")";
-    const res = await jira(route`/rest/api/3/search/jql`, {
+    const res = await jira<IssueSearch>(route`/rest/api/3/search/jql`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jql, fields: ["summary"], maxResults: 40 }),
@@ -187,28 +202,28 @@ async function execute({ context, payload = {} }) {
         };
       return { ...x, source: s, freshness: freshness(x.reviewed, s.version) };
     });
-  for (const x of shown) {
-    x.matches = (current ? [current] : sprint)
-      .filter((i) => relation(x, i))
-      .map((i) => i.key);
-    x.origin = current ? relation(x, current) : "";
-  }
   return {
     project,
     revision,
     admin,
-    items: shown,
+    items: shown.map(item => ({ ...item,
+      matches: (current ? [current] : sprint).filter(ticket => relation(item, ticket)).map(ticket => ticket.key),
+      origin: current ? relation(item, current) : "",
+    })),
     sprint,
     current,
     notice,
     hidden: admin && shown.length < applicable.length,
   };
 }
-resolver.define("workspace", async (req) => {
+export type Workspace = Extract<Awaited<ReturnType<typeof execute>>, { items: unknown }>;
+export type WorkspaceItem = Workspace["items"][number];
+
+resolver.define<WorkspaceRequest["payload"]>("workspace", async (req) => {
   try {
-    return await execute(req);
+    return await execute({ context: { accountId: req.context.accountId, extension: req.context.extension }, payload: req.payload });
   } catch (e) {
-    if (e.publicMessage) return { error: e.publicMessage };
+    if (e instanceof Error && "publicMessage" in e && typeof e.publicMessage === "string") return { error: e.publicMessage };
     throw e;
   }
 });

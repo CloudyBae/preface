@@ -8,7 +8,7 @@ entry_point: Entire project > Create Jira issue
 ## Sub-features
 
 - Request the Jira create modal from the commitment. source: ui/src/create-jira-work.ts#createJiraWork
-- Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.jsx#App
+- Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
 
@@ -18,7 +18,7 @@ Open Entire project, find Audit export validation and choose Create Jira issue. 
 
 Preconditions: The verifier doctor succeeds and the test browser is installed.
 
-- Run `.agents/skills/verify-preface/verify.mjs drive` to perform the complete sequence. Before confirmation the engineer sees “No context linked yet”. Product sees DEMO-2 after confirmation.
+- Run `.agents/skills/verify-preface/verify.mts drive` to perform the complete sequence. Before confirmation the engineer sees “No context linked yet”. Product sees DEMO-2 after confirmation.
 - The same drive reloads the engineer panel and checks the rationale, the Direct label and the absence of issue creation or confirmation controls.
 
 ## Gotchas

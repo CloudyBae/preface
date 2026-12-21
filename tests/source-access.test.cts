@@ -1,6 +1,6 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { createForgeFixture } = require("./support/forge.cjs");
+const { test }: typeof import("node:test") = require("node:test");
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const { createForgeFixture }: import("./support/forge.cts").Tools = require("./support/forge.cts");
 
 const sample = {
   type: "Commitment",
@@ -17,7 +17,7 @@ test("revoking a reader's page access removes source-derived details on their ne
   assert.equal(saved.saved, true);
   const read = () => fixture.call({}, { id: "23" }, "engineer");
   const allowed = await read();
-  assert.equal(allowed.items[0].source.title, "Example");
+  assert.equal(allowed.items[0].source?.title, "Example");
   assert.equal(allowed.items[0].why, sample.why);
   const stored = structuredClone(fixture.state);
   fixture.version = null;

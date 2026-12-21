@@ -28,6 +28,7 @@ jobs:
       - run: bun ci
       - run: bun run lint --format unix
       - run: bun run typecheck
+      - run: bun run build:prototype --check
       - name: Unit tests
         run: bun run test:unit
       - name: Resolver integration tests
