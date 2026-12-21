@@ -16,8 +16,12 @@ const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:a
 
 const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
 
+function projectId(jql: string) {
+  return jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+}
+
 function matchesAssociation(jql: string) {
-  const project = jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+  const project = projectId(jql);
   const keys = jql.match(/\bkey\s+in\s*\(([^)]+)\)/i)?.[1].split(",").map(key => key.trim().replaceAll('"', ""));
   if (!project || !keys) throw new Error("Expected a project and issue keys");
   return (issue: { key: string; fields: { project: { id: string } } }) =>
@@ -50,7 +54,7 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
       const { jql }: { jql: string } = JSON.parse(options.body);
       if (jql.includes("openSprints")) {
         const active = overrides.sprintKeys ?? ["DEMO-2"];
-        return ok({ issues: tickets.filter((issue) => active.includes(issue.key)) });
+        return ok({ issues: tickets.filter((issue) => issue.fields.project.id === projectId(jql) && active.includes(issue.key)) });
       }
       return ok({ issues: fixture.access ? tickets.filter(matchesAssociation(jql)) : [] });
     }
