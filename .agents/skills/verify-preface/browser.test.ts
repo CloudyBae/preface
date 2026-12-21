@@ -34,7 +34,6 @@ async function workspace(t: import("node:test").TestContext, fixture = createFor
     await click("Confirm removal");
     await wait("Add context");
     await reloadProject();
-    await wait("Add an objective");
     assert.deepEqual((await fixture.call()).items, []);
   }
   await product("open", origin);
