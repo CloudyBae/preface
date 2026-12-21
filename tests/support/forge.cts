@@ -11,10 +11,18 @@ type Call = {
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
 export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; call: Call};
-export type Tools = {createForgeFixture: typeof createForgeFixture};
+export type Tools = {createForgeFixture: typeof createForgeFixture; matchesAssociation: typeof matchesAssociation};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
 const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
+
+function matchesAssociation(jql: string) {
+  const project = jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+  const keys = jql.match(/\bkey\s+in\s*\(([^)]+)\)/i)?.[1].split(",").map(key => key.trim().replaceAll('"', ""));
+  if (!project || !keys) throw new Error("Expected a project and issue keys");
+  return (issue: { key: string; fields: { project: { id: string } } }) =>
+    issue.fields.project.id === project && keys.includes(issue.key);
+}
 
 function createForgeFixture(overrides: {requestJira?: Override} = {}) {
   const caller = new AsyncLocalStorage<string>();
@@ -41,9 +49,7 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
     if (path.includes("/search/jql")) {
       const { jql }: { jql: string } = JSON.parse(options.body);
       if (jql.includes("openSprints")) return ok({ issues: [tickets[1]] });
-      const requested = jql.match(/\bkey\s+in\s*\(([^)]+)\)/i)?.[1].split(",").map(key => key.trim());
-      if (!requested) throw new Error("Expected a Jira issue key search");
-      return ok({ issues: fixture.access ? tickets.filter(ticket => requested.includes(ticket.key)) : [] });
+      return ok({ issues: fixture.access ? tickets.filter(matchesAssociation(jql)) : [] });
     }
     const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];
     if (issueId) {
@@ -96,4 +102,4 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
   return fixture;
 }
 
-module.exports = { createForgeFixture };
+module.exports = { createForgeFixture, matchesAssociation };
