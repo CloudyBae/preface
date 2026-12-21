@@ -56,11 +56,12 @@ function articles(snapshot: string) {
     const indent = line.search(/\S/);
     const children = lines.slice(index + 1);
     const end = children.findIndex(child => child.search(/\S/) <= indent);
-    const actions = (end < 0 ? children : children.slice(0, end)).flatMap(child => {
+    const body = end < 0 ? children : children.slice(0, end);
+    const actions = body.flatMap(child => {
       const match = child.match(/- (?:link|button) "([^"]+)".*?\bref=(e\d+)/);
       return match ? [{ name: match[1], ref: "@" + match[2] }] : [];
     });
-    return [{ name: card[1], ref: "@" + card[2], actions }];
+    return [{ name: card[1], ref: "@" + card[2], content: body.join("\n"), actions }];
   });
 }
 

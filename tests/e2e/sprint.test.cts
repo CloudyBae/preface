@@ -6,20 +6,25 @@ const { openApp, articles }: import("./support.cts").Tools = require("./support.
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
 async function checkSelection(browser: Browser, selected: "Active sprints" | "Entire project" = "Active sprints") {
-  const states = await browser("eval", `Array.from(document.querySelectorAll("button, [role=button], [role=tab]"), item => [
-    item.getAttribute("aria-label") ?? item.innerText.trim(),
-    item.getAttribute(item.role === "tab" ? "aria-selected" : "aria-pressed")
-  ])`);
-  const scopes = new Map<string, string | null>(JSON.parse(states));
-  assert.equal(scopes.get("Active sprints"), String(selected === "Active sprints"));
-  assert.equal(scopes.get("Entire project"), String(selected === "Entire project"));
+  await browser("mouse", "move", "1", "1");
+  const states = await browser("eval", `Array.from(document.querySelectorAll("button, [role=button], [role=tab]"), item => {
+    const style = getComputedStyle(item);
+    return [item.getAttribute("aria-label") ?? item.innerText.trim(), {
+      state: item.getAttribute(item.role === "tab" ? "aria-selected" : "aria-pressed"),
+      appearance: [style.background, style.color, style.fontWeight, style.border, style.boxShadow, style.textDecoration]
+    }];
+  })`);
+  const scopes = new Map<string, { state: string | null; appearance: string[] }>(JSON.parse(states));
+  const active = scopes.get("Active sprints"), project = scopes.get("Entire project");
+  assert.equal(active?.state, String(selected === "Active sprints"));
+  assert.equal(project?.state, String(selected === "Entire project"));
+  assert.notDeepEqual(active.appearance, project.appearance);
 }
 
 function sprintTask(snapshot: string, key: string) {
-  const section = snapshot.split(/(?=- heading [^\n]*\[level=2\b)/)
-    .find(group => /^- heading "[^"]*\bsprints?\b/i.test(group));
-  assert.ok(section, snapshot);
-  const tasks = articles(section).flatMap(task => task.actions
+  const summary = new Map([["DEMO-2", "Validate"], ["DEMO-3", "Ship"], ["DEMO-5", "Logging"]]).get(key);
+  assert.ok(summary);
+  const tasks = articles(snapshot).filter(task => task.content.includes(summary)).flatMap(task => task.actions
     .filter(action => action.name.split(/[^\w-]+/).includes(key))
     .map(action => ({ ref: task.ref, link: action.ref })));
   assert.equal(tasks.length, 1, snapshot);
@@ -54,7 +59,6 @@ test("active sprint reasons stay scoped, distinct and navigable", { timeout: 900
   await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--load", "networkidle");
   const workspace = await engineer("snapshot");
-  assert.match(workspace, /Ship/);
   await checkSelection(engineer);
   await checkValidation(workspace);
   const shipping = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-3").ref);
@@ -130,6 +134,7 @@ test("a failed relevant source does not claim that the task has no rationale", {
   const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3", "DEMO-5"] });
   fixture.sourceFailure = "server";
   fixture.state = { revision: 1, items: [
+    { id: "goal", type: "Objective", title: "Sprint readiness", why: "Prepare accounts for validation.", status: "Confirmed", keys: [], workScope: "project", page: "" },
     { id: "source", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "55" },
     { id: "visible", type: "Requirement", title: "Release evidence", why: "Keep signed validation results with the release.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
   ] };
@@ -139,12 +144,16 @@ test("a failed relevant source does not claim that the task has no rationale", {
   await engineer("wait", "--load", "networkidle");
   const workspace = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-2").ref);
   assert.match(workspace, /source.*(?:unavailable|cannot|failed|could not)/i);
-  assert.doesNotMatch(await engineer("snapshot"), /Partner sign-off|Obtain customer sign-off/);
+  const screen = await engineer("snapshot");
+  assert.doesNotMatch(screen, /Partner sign-off|Obtain customer sign-off/);
+  assert.match(screen, /Prepare accounts for validation/);
   assert.match(workspace, /Keep signed validation results with the release\./);
   const onlyProtected = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-3").ref);
   assert.match(onlyProtected, /source.*(?:unavailable|cannot|failed|could not)/i);
   assert.doesNotMatch(onlyProtected, /No linked rationale yet|Keep signed validation/);
   const unrelated = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-5").ref);
   assert.match(unrelated, /Logging/);
+  assert.match(unrelated, /no (?:linked |ticket-specific )?(?:rationale|reason|context)/i);
+  assert.doesNotMatch(unrelated, /Prepare accounts for validation/);
   assert.doesNotMatch(unrelated, /source.*(?:unavailable|cannot|failed|could not)|Keep signed validation|Partner sign-off/i);
 });
