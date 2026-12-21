@@ -135,3 +135,54 @@ test("an account identifier supplied in the payload cannot grant a lookup", asyn
   assert.deepEqual(result, { lookup: "unavailable", entries: [] });
   assert.deepEqual(fixture.operations, []);
 });
+
+test("source version changes stay pending across engineer reads until Product acknowledges the current version", async () => {
+  const fixture = populatedFixture();
+  fixture.version = 10;
+  const baseline = structuredClone(fixture.state);
+  const expected = {
+    issue_key: "DEMO-2",
+    lookup: "ok",
+    entries: [{
+      type: "Commitment",
+      title: "Validate the release",
+      why: "The customer needs time to verify the release before onboarding.",
+      status: "Confirmed",
+      origin: "direct",
+      owner: "Riley Chen",
+      date: "2027-01-08",
+      source: { kind: "confluence", page_id: "55", title: "Example", reviewed_version: 10, current_version: 12, review_state: "review_needed" },
+    }],
+  };
+  async function read(state = baseline) {
+    const start = fixture.operations.length;
+    const result = await fixture.action({ issue_key: "DEMO-2" }, trusted);
+    assertReadOnly(fixture.operations.slice(start));
+    assert.deepEqual(fixture.state, state);
+    return result;
+  }
+  const visible = expected.entries[0];
+  const reviewed = { ...visible.source, current_version: 10, review_state: "reviewed" };
+  assert.deepEqual(await read(), { ...expected, entries: [{ ...visible, source: reviewed }] });
+  fixture.version = 12;
+  assert.deepEqual(await read(), expected);
+  assert.deepEqual(await read(), expected);
+
+  fixture.admin = true;
+  const stale = await fixture.call({ action: "review", id: "commitment-1", revision: baseline.revision, version: 11 });
+  assert.ok(stale.error);
+  assert.deepEqual(fixture.state, baseline);
+
+  const acknowledged = await fixture.call({ action: "review", id: "commitment-1", revision: baseline.revision, version: 12 });
+  assert.equal(acknowledged.saved, true);
+  const saved = {
+    revision: baseline.revision + 1,
+    items: [{ ...record, reviewed: 12 }, baseline.items[1]],
+  };
+  assert.deepEqual(fixture.state, saved);
+  const current = await read(saved);
+  assert.deepEqual(current, {
+    ...expected,
+    entries: [{ ...visible, source: { ...visible.source, reviewed_version: 12, review_state: "reviewed" } }],
+  });
+});

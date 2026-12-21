@@ -28,6 +28,8 @@ Submit a valid key, then try a numeric issue ID, multiple keys, an identity or s
 
 Run `.agents/skills/verify-preface/verify.mts drive browser` for the [same-caller comparison](browser.md). The panel and action share a test installation. Check each against the expected origins and reasons, including the one-parent limit. Matching each other alone cannot rule out a shared mistake.
 
+Change only the page version. Compare two engineer reads with the saved state. Both should report the same pending version pair and leave the stored baseline untouched. Try a stale acknowledgment as Product, then acknowledge the current version. On the next read, check the reviewed versions and the unchanged business reason.
+
 ## Gotchas
 
 The local fixtures supply synthetic Forge identities. They cannot establish remote consent, discovery, the actual caller binding or successful external retrieval. Keep those checks open until verified on the personal site.
