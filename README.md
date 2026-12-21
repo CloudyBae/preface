@@ -13,7 +13,7 @@ Preface brings customer commitments, deadlines and their rationale into Jira. Pr
 | Compare the UI with the drafts | [Design guide](docs/DESIGN.md), [five original mockups](mockups/index.html) and [interactive prototype](mockups/preface-prototype.html) |
 | Walk through the product as Product and Engineering | [Development demo](docs/DEMO.md) |
 
-The Forge backend lives in `src/`, the Jira UI in `ui/src/`, and resolver tests in `tests/`. Use Bun 1.5.0 to install dependencies and run scripts. The resolver tests and the hosted Forge functions use Node 24. GitHub Actions runs these checks on pull requests and pushes to `main`.
+The Forge backend lives in `src/`, the Jira UI in `ui/src/`, and resolver tests in `tests/`. Use Bun 1.5.0 to install dependencies and run scripts. The resolver tests and the hosted Forge functions use Node 24. GitHub Actions runs these checks when a pull request is opened, reopened or updated.
 
 ```sh
 bun ci
