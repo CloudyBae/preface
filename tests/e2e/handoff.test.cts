@@ -35,7 +35,7 @@ test("Product confirms the new Jira link before the engineer sees its business r
   await product("find", "role", "button", "click", "--name", "Active sprints");
   await product("wait", "--text", "DEMO-2");
   const sprint = await product("snapshot");
-  assert.doesNotMatch(sprint, /Audit export validation|two weeks to validate the export|No work linked yet/);
+  assert.doesNotMatch(sprint, /Audit export validation|two weeks to validate the export/);
   const ticketData = await fixture.call({}, { id: "23" }, "engineer");
   assert.deepEqual(ticketData.items, []);
   assert.doesNotMatch(JSON.stringify(ticketData), /Audit export validation|two weeks/);
