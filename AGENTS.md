@@ -11,4 +11,4 @@ Start with the [repository guide](README.md). Follow the [implementation plan](d
 - Work locally while waiting for personal login. Keep production deploy, external sharing, video upload and submission for explicit user direction. Do not assume access to anything outside this folder.
 - Report commands run, actual results, live checks still open and the next most useful step. Avoid speculative features or repeated review loops. Stop expanding scope once the agreed P0 flow works.
 
-Use the [local handoff verifier](.agents/skills/verify-preface/SKILL.md) to verify Product confirmation and engineer readback.
+Use the [Preface verifier](.agents/skills/verify-preface/SKILL.md) for the local browser and resolver checks and the hosted Forge and Codex evidence procedures.

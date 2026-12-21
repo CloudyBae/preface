@@ -1,22 +1,29 @@
 ---
 name: verify-preface
-description: Verify the Preface Product-to-engineer issue handoff locally through two agent-browser sessions.
+description: Verify Preface project, sprint, issue, authoring and source-review experiences, resolver rules and access controls. Track hosted Forge and external Codex evidence separately.
 ---
 
-# Verify the Preface issue handoff
+# Verify Preface
 
-From the repository root, use Node 24 and the Bun version pinned in package.json. Install the checkout dependencies with `bun ci` and the test browser with `bun run agent-browser install` if needed.
+From the repository root, use Node 24 and the Bun version in package.json. Install dependencies with `bun ci` and Chrome for Testing with `bun run agent-browser install`. Stage newly added verifier or application sources so the isolated build includes them.
 
 ```sh
 verify=.agents/skills/verify-preface/verify.mjs
 "$verify" doctor
-"$verify" drive
-"$verify" cleanup
 "$verify" check-map
+"$verify" all
 ```
 
-Doctor checks the tool versions. Drive takes a fresh copy of the tracked application and harness sources, builds the UI and runs the [issue handoff](features/issue-handoff.md) against a loopback server. Each drive owns its temporary checkout, fixture and browser sessions. The harness closes its sessions and server. The verifier removes the checkout on return.
+| Command | Evidence |
+| --- | --- |
+| `local` | Runs every local group using a fresh copy of the working sources and the installed dependency tree per group. |
+| `drive issue-handoff` | Runs the two-session Product-to-engineer browser handoff. Plain `drive` keeps this default. |
+| `drive browser` | Exercises the built UI and local resolver with Chrome and a synthetic Forge bridge. |
+| `drive resolver` | Exercises validation and caller-scoped resolver results using simulated services. |
+| `drive live-forge`, `drive live-agent` | Records the need for manual evidence and identifies the corresponding procedure. |
+| `all` | Executes every group and reports local results alongside outstanding hosted and external-client proof. |
+| `cleanup` | Reports cleanup policy. Each completed drive has already removed its temporary checkout. |
 
-Drive prints the path to result.json in the system temporary directory. Read it and the adjacent build and browser logs before accepting a run. The verdict and logs survive cleanup. Copy evidence elsewhere for long-term retention. A failed or blocked result leaves the handoff unverified. Check-map checks source names only.
+Each run prints its result file path on stdout. The adjacent feature directories contain individual records and command logs, including test names and failures. Copy evidence you want to keep out of the system temporary directory. Exit 0 means all selected drives passed, 1 means a failure and 3 means a prerequisite or manual check is outstanding. Read individual records when outcomes differ.
 
-See the [feature map](features/README.md) for scope and outstanding live checks.
+Use the [acceptance map](features/README.md) to identify what each drive covers and which observations still require the hosted app. Complete the hosted procedures on a personal development site and capture redacted evidence separately. The local command cannot attest to an external session.

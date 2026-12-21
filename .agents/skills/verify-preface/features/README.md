@@ -1,11 +1,53 @@
-# Local Product-to-engineer handoff
+# Preface verification map
 
-Start with an installed Preface checkout and the test browser. Drive the built UI through the synthetic Forge bridge with separate Product and engineer sessions.
+## Baseline
 
-The [issue handoff](issue-handoff.md) covers project selection, the simulated Jira create callback, explicit link confirmation and engineer readback after reload. The Jira modal and issue ID, permissions, storage and product data are supplied by the fixture. A pass proves the UI and local resolver interaction for that fixture. Actual Jira creation, permission enforcement on Atlassian, Confluence and Codex retrieval need independent verification.
+Use the checkout and tool versions described in the [verifier guide](../SKILL.md). The manifest registers a Jira project page and an issue context panel backed by the workspace resolver. Preface's five human experiences share these two placements. The AI amendment also requires an externally callable read tool. The checked-in manifest contains a placeholder app ID and no MCP registration.
+
+## Running and reading results
+
+Run `.agents/skills/verify-preface/verify.mjs local` for automated evidence. Run `.agents/skills/verify-preface/verify.mjs all` to include the outstanding hosted checks. Inspect each drive's result and named assertions. A passing local suite covers its exercised cases with synthetic providers. Keep a failed assertion, unattempted scenario, missing capability and unavailable personal installation distinguishable in the release record.
+
+## Features and evidence
+
+| Surface | Public operations | Verification |
+|---|---|---|
+| Jira project page and issue context | Active sprints, Entire project, Add/edit/remove, ticket scope and source review | [Browser](browser.md), [hosted Jira](live-forge.md) |
+| Workspace resolver | Load, save, remove, review and confirm association. Validate inputs, check caller access and resolve applicability | [Resolver](resolver.md), [hosted permissions and persistence](live-forge.md) |
+| Native issue creation callback | Product initiates creation and confirms association. Engineer reads the resulting reason | [Local handoff](issue-handoff.md), [native modal and actual issue](live-forge.md) |
+| External agent tool required by the amendment | Discover and retrieve authorized context by key from Codex in VS Code | [Client procedure and missing prerequisites](live-agent.md) |
+
+## Acceptance crosswalk
+
+Each row names the evidence route. The hosted procedures specify the remaining release observations, including cases without local assertions. P0-01 through P0-10 refer to the [product specification](../../../../PREFACE-PRD.md). P0-11 follows its [AI amendment](../../../../PREFACE-AI-CONTEXT.md).
+
+| Acceptance case | P0 requirements | Local starting point | Hosted gate |
+|---|---|---|---|
+| AT01 Fresh project and Jira-only CRUD | 01, 03, 07, 09 | browser, resolver | live-forge |
+| AT02 Portfolio, dates, status, decisions and sources | 01, 03, 07 | browser | live-forge |
+| AT03 Sibling scopes and shared edits | 01, 02, 04, 05 | resolver | live-forge |
+| AT04 Direct precedence, moved issue and one-hop limit | 02, 05 | resolver | live-forge |
+| AT05 Sprint data completeness and fallback | 04, 10 | browser, resolver | live-forge |
+| AT06 Changed source and explicitly linked work | 04, 05, 06 | browser, resolver | live-forge |
+| AT07 Cancellation, stale acknowledgment and persistence | 06 | browser, resolver | live-forge |
+| AT08 Typo-only update and revoked source | 06, 09 | resolver | live-forge |
+| AT09 Native creation, confirmation, engineer readback | 02, 08, 09, 11 | issue-handoff, resolver | live-forge, live-agent |
+| AT10 Project-wide entry after creation | 02, 08 | resolver | live-forge |
+| AT11 Authorization at mutation and response boundaries | 07, 09 | resolver | live-forge |
+| AT12 Validation, outages and prototype limits | 01, 07, 10 | resolver | live-forge |
+| AT13 Keyboard, compact panel and repeated input | 03–08, 10 | browser | live-forge |
+| AT14 Clean install and judge path | 03–10 | requires installation | live-forge |
+| AT15 Real client retrieval and edited reason | 11 | requires client | live-agent |
+| AT16 Same-caller panel and tool parity | 02, 05, 11 | resolver covers panel side | live-agent |
+| AT17 Machine-readable source freshness | 06, 11 | resolver covers human review | live-agent |
+| AT18 Caller, consent and installation isolation | 09, 11 | resolver covers UI resolver | live-agent |
+| AT19 Read-only input, output and hostile prose | 11 | needs tool | live-agent |
+| AT20 Empty, partial and unavailable | 10, 11 | needs tool and client | live-agent |
+| AT21 Agent uses the retrieved evidence | 11 | requires client | live-agent |
 
 ## Toolkit paths
 
 - `.agents/skills/verify-preface/`
-- `tests/e2e/`
-- `tests/support/forge.cjs`
+- `tests/`
+
+Teamwork Graph suggestions and other deferred features have no MVP release gate.

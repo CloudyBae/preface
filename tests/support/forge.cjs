@@ -2,7 +2,7 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 
 const ok = (value) => ({ ok: true, status: 200, json: () => structuredClone(value) });
 
-function createForgeFixture() {
+function createForgeFixture(overrides = {}) {
   const caller = new AsyncLocalStorage();
   const fixture = { state: undefined, browse: true, access: true, version: 11 };
   const ticket = {
@@ -40,7 +40,7 @@ function createForgeFixture() {
     },
   };
   const api = { asUser: () => ({
-    requestJira,
+    requestJira: overrides.requestJira ? (path, options) => overrides.requestJira(path, options, requestJira) : requestJira,
     requestConfluence(path) {
       if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
       return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };

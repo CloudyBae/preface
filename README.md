@@ -7,6 +7,7 @@ Preface brings customer commitments, deadlines and their rationale into Jira. Pr
 | If you need to… | Open |
 | --- | --- |
 | Understand the MVP and its business rules | [Product requirements](PREFACE-PRD.md) and [coding-agent amendment](PREFACE-AI-CONTEXT.md) |
+| Verify the whole app and inspect remaining live checks | [Verifier commands](.agents/skills/verify-preface/SKILL.md) and [acceptance coverage](.agents/skills/verify-preface/features/README.md) |
 | Decide whether a feature is done | [Acceptance criteria](ACCEPTANCE_CRITERIA.md) |
 | Set up your Mac and run Preface | [Development setup](docs/SETUP.md) |
 | Understand the Forge resolver, storage and permissions | [Architecture](docs/ARCHITECTURE.md) |
