@@ -53,7 +53,7 @@ function projectFixture() {
         if (sprint.mode === "denied") return { ok: false, status: 403 };
         return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
       }
-      const keys = jql.match(/key in \(([^)]+)\)/)[1].split(",");
+      const keys = jql.match(/key\s+in\s*\(([^)]+)\)/i)[1].split(",").map((key: string) => key.trim());
       return response({ issues: keys.filter((key: string) => parents.has(key) && !hidden.has(key)).map(ticket) });
     }
     const locator = path.match(/\/issue\/([^?]+)\?/)?.[1];
