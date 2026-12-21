@@ -31,7 +31,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 | [9. Recover from unavailable sprint data](#package-9-recover-from-unavailable-sprint-data) | When the sprint query fails or returns no work, the workspace opens Entire project with the correct explanation. | 8 | None | None | Planned | Personal Jira · pending |
 | [10. Disclose truncated sprint results](#package-10-disclose-truncated-sprint-results) | A capped sprint result identifies its list as partial before the reader relies on it. | 8 | None | None | Planned | Personal Jira · pending |
 | [11. Record work before a ticket exists](#package-11-record-work-before-a-ticket-exists) | Product saves a commitment as No work linked yet and finds it only in Entire project. | Existing scope support | None | None | Verified locally | Personal Jira · pending |
-| [12. Create and confirm the first issue](#package-12-create-and-confirm-the-first-issue) | Product opens Jira creation in the originating project with the expected safe summary and no seeded restricted value, then confirms the returned same-project issue as a direct association. | 11 | None | None | Planned | Personal Jira · pending |
+| [12. Create and confirm the first issue](#package-12-create-and-confirm-the-first-issue) | Product opens Jira creation in the originating project with the expected safe summary and no seeded restricted value, then confirms the returned same-project issue as a direct association. | 11 | None | None | Verified locally | Personal Jira · pending |
 | [13. Cancel safely](#package-13-cancel-safely) | Canceling leaves Jira and Preface in the state appropriate to the point of cancellation. | 12 | None | None | Planned | Personal Jira · pending |
 | [14. Retry only the association](#package-14-retry-only-the-association) | Following delayed indexing or an ambiguous save response, retry links the existing issue exactly once. | 12 | None | None | Planned | Personal Jira · pending |
 | [15. Preserve project background](#package-15-preserve-project-background) | Creating from a project-wide objective preserves its applicability to both the new issue and the unrelated logging ticket. | 12 | None | None | Planned | Personal Jira · pending |
@@ -630,7 +630,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate e71eba517acf. Hosted qualification remains open.
 
 </details>
 

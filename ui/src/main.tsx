@@ -166,7 +166,8 @@ function App() {
     if (creating || busy || x.keys.length >= 8) return;
     setCreating(true);
     fail("");
-    createJiraWork(project, (issueIds) => {
+    const summary = x.page || x.keys.length ? "Follow up on a Preface " + x.type.toLowerCase() : x.title;
+    createJiraWork(project, summary, (issueIds) => {
       setCreating(false);
       if (issueIds.length) confirmLink({ id: x.id, issueIds, verified: true });
     }).catch((error: unknown) => {
