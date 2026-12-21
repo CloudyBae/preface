@@ -66,7 +66,7 @@ function ticketText() {
     if (!parent?.checkVisibility({ visibilityProperty: true }) || parent.closest('a, button, nav, [role="link"], [role="button"]')) continue;
     const text = nodes.currentNode.textContent ?? "";
     words.push(text);
-    const item = parent.closest('article, li, [role="article"], [role="listitem"], [role="group"], [role="region"]');
+    const item = parent.closest('article, li, section[aria-label], section[aria-labelledby], section[title], [role="article"], [role="listitem"], [role="group"], [role="region"]');
     if (item) {
       const parts = entries.get(item) ?? [];
       parts.push(text);
