@@ -1,8 +1,13 @@
 Object.assign(window, { __bridge: {
-  async callBridge(name: string, args: { payload: unknown; data: { onClose: (result: {payload: {issueId: string}[]}) => void } }) {
-    const engineer = location.search.startsWith("?engineer");
+  async callBridge(name: string, args: { payload?: unknown; url?: string; data?: { onClose: (result: {payload: {issueId: string}[]}) => void } }) {
+    const engineer = new URLSearchParams(location.search).has("engineer");
+    if (name === "navigate") {
+      const destination = document.getElementById("bridge-destination") ?? document.body.appendChild(Object.assign(document.createElement("output"), { id: "bridge-destination" }));
+      destination.textContent = args.url ?? "";
+      return null;
+    }
     if (name === "openIssueCreateModal" && !engineer) {
-      args.data.onClose({ payload: [{ issueId: "23" }] });
+      args.data?.onClose({ payload: [{ issueId: "23" }] });
       return null;
     }
     if (name !== "invoke") throw new Error("Unexpected Forge bridge call: " + name);
