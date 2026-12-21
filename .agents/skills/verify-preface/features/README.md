@@ -39,7 +39,7 @@ Each row names the evidence route. The hosted procedures specify the remaining r
 | AT13 Keyboard, compact panel and repeated input | 03–08, 10 | browser | live-forge |
 | AT14 Clean install and judge path | 03–10 | requires installation | live-forge |
 | AT15 Real client retrieval and edited reason | 11 | agent-context checks the handler only | live-agent |
-| AT16 Same-caller panel and tool parity | 02, 05, 11 | resolver, agent-context | live-agent |
+| AT16 Same-caller panel and tool parity | 02, 05, 11 | browser, resolver, agent-context | live-agent |
 | AT17 Machine-readable source freshness | 06, 11 | resolver, agent-context | live-agent |
 | AT18 Caller, consent and installation isolation | 09, 11 | resolver, agent-context | live-agent |
 | AT19 Read-only input, output and hostile prose | 11 | agent-context checks read-only behavior | live-agent |

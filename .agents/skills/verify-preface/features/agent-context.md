@@ -26,6 +26,8 @@ Use one caller across two project keys and two synthetic installations. The inst
 
 Submit a valid key, then try a numeric issue ID, multiple keys, an identity or site override, a URL, JQL and a mutation. Each invalid request should return no facts and cause no Jira, Confluence or storage operation.
 
+Run `.agents/skills/verify-preface/verify.mts drive browser` for the [same-caller comparison](browser.md). The panel and action share a test installation. Check each against the expected origins and reasons, including the one-parent limit. Matching each other alone cannot rule out a shared mistake.
+
 ## Gotchas
 
 The local fixtures supply synthetic Forge identities. They cannot establish remote consent, discovery, the actual caller binding or successful external retrieval. Keep those checks open until verified on the personal site.
