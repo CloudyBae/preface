@@ -97,17 +97,21 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
 test("engineer sees partial source status and independent rationale without protected page details", async (t) => {
   const { fixture, origin, engineer } = await workspace(t);
   await fixture.call({ action: "save", revision: 0, item: {
-    type: "Commitment", title: "Release API", why: "Keep validation on schedule.", keys: "", page: "", status: "Confirmed",
+    type: "Commitment", title: "Release API", why: "Keep validation on schedule.", keys: "DEMO-2", page: "", status: "Confirmed",
   }});
   await fixture.call({ action: "save", revision: 1, item: {
     type: "Requirement", title: "Page backed", why: "Protected page rationale.", keys: "", page: "55", status: "Confirmed",
   }});
-  fixture.sourceFailure = "throw";
   await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", "Protected page rationale.");
+  assert.match(await engineer("snapshot"), /Example · v11/);
+  fixture.sourceFailure = "throw";
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--text", "Some source pages could not be checked");
   const panel = await engineer("snapshot");
   assert.match(panel, /Keep validation on schedule\./);
-  assert.doesNotMatch(panel, /Protected page rationale|Page backed|Example|v11|↗/);
+  assert.match(panel, /button "DEMO-2/);
+  assert.doesNotMatch(panel, /Protected page rationale|Page backed|Example|v11/);
 });
 
 test("a future page outage does not distract from available sprint work", async (t) => {

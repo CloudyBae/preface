@@ -74,6 +74,6 @@ test("a hidden Jira association cannot affect source status or expose its ID", a
   fixture.sourceFailure = "server";
   const result = await fixture.call({}, { id: "23" }, "engineer");
   assert.equal(result.sourceStatus, "complete");
-  assert.ok(!JSON.stringify(result).includes("DEMO-404"));
-  assert.ok(!JSON.stringify(result).includes("Hidden source"));
+  assert.deepEqual(result.items, []);
+  assert.doesNotMatch(JSON.stringify(result), /DEMO-404|hidden-item|Hidden source|Hidden rationale/);
 });

@@ -56,4 +56,4 @@ Each row records a locally verified outcome with fictional services. The candida
 
 | Candidate | Role | Observation | Evidence |
 |---|---|---|---|
-| 26e80956bfe4 | Engineer | A page outage signaled partial context and preserved an independent commitment. A hidden association caused no warning. | [Resolver](tests/source-access.test.cts) and [panel](.agents/skills/verify-preface/browser.test.ts) |
+| faccc37ff2f8 | Engineer | A page outage signaled partial context and preserved an independent commitment. A hidden association caused no warning. | [Resolver](tests/source-access.test.cts) and [panel](.agents/skills/verify-preface/browser.test.ts) |
