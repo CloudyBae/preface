@@ -25,6 +25,8 @@ Preconditions: Node 24 and installed repository dependencies.
 
 Run `.agents/skills/verify-preface/verify.mts drive resolver`. Inspect which assertions passed and the simulated caller and data conditions. Compare accepted changes with later reads and denied mutations with the prior state.
 
+Attempt to edit, confirm a link, review and remove as an engineer. As Product, lose access to a linked issue or page, then attempt to detach it. Try to associate work from another project. Check each refusal for protected details and compare all entries and the revision with the state before that request.
+
 ## Gotchas
 
 Synthetic provider responses establish behavior for those inputs. Verify actual Jira Browse/Create/Administer permissions, visibility changes, Confluence consent and installation isolation in personal environments.
