@@ -1,3 +1,4 @@
+const { isCalendarDate } = require("./calendar-date.mts");
 const { workScopeOf } = require("./work-scope.mts");
 function check(ok, message) {
   if (!ok) throw Object.assign(new Error(message), { publicMessage: message });
@@ -32,7 +33,7 @@ function clean(input) {
     ["Confirmed", "Target", "Proposed"].includes(out.status),
     "Invalid status.",
   );
-  check(!out.date || /^\d{4}-\d\d-\d\d$/.test(out.date), "Check the date.");
+  check(!out.date || isCalendarDate(out.date), "Check the date.");
   if (out.url) {
     const url = URL.canParse(out.url) && new URL(out.url);
     check(
