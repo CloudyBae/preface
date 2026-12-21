@@ -47,6 +47,7 @@ test("editing an epic commitment updates its children and leaves project backgro
   const panel = await unrelated("snapshot");
   assert.match(panel, /Migration objective/);
   assert.match(panel, backgroundOnly);
+  assert.ok((await unrelated("get", "text", '[aria-label="Project background only"]')).trim());
   assert.doesNotMatch(panel, /Partner validation window|Allow three weeks for partner validation/);
 });
 
