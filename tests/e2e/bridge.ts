@@ -4,7 +4,6 @@ Object.assign(window, { __bridge: {
     if (name === "navigate") {
       const destination = document.getElementById("bridge-destination") ?? document.body.appendChild(Object.assign(document.createElement("output"), { id: "bridge-destination" }));
       destination.textContent = args.url ?? "";
-      if (args.url?.startsWith("/")) history.pushState({}, "", args.url);
       return null;
     }
     if (name === "openIssueCreateModal" && !engineer) {

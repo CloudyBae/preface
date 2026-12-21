@@ -4,13 +4,15 @@ const { createForgeFixture }: import("../support/forge.cts").Tools = require("..
 const { openApp }: import("./support.cts").Tools = require("./support.cts");
 
 function checkObjectiveState(snapshot: string) {
-  const state = snapshot.split("\n").find(line => /\bconfirmed project(-wide)? objective\b/i.test(line));
+  const state = snapshot.split("\n").find(line => /objective/i.test(line) && /confirmed/i.test(line) && /project/i.test(line));
   assert.ok(state, snapshot);
-  assert.match(state, /visible|unavailable|available|display|cannot show/i);
+  assert.match(state, /\b(no|not|cannot|unavailable|unable)\b|(?:can|isn)['’]t/i);
+  assert.match(state, /visible|available|display|show|access|load|read/i);
   assert.doesNotMatch(state, /yet|not been confirmed/i);
 }
 
 test("Entire project leads with its confirmed objective and keeps customer commitments discoverable", async (t) => {
+  const year = new Date().getFullYear();
   const future = { key: "DEMO-5", fields: { project: { id: "12" }, summary: "Juniper onboarding", status: { name: "Open" } } };
   const fixture = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/issue/DEMO-5?")) return { ok: true, json: () => future };
@@ -26,10 +28,10 @@ test("Entire project leads with its confirmed objective and keeps customer commi
     type: "Objective", title: "Linked objective", why: "Applies to the validation issue.", keys: "DEMO-1", workScope: "linked", status: "Confirmed",
   }})).saved, true);
   assert.equal((await fixture.call({ action: "save", revision: 2, item: {
-    type: "Commitment", title: "Northstar validation", why: "The customer needs a week to validate imports.", keys: "DEMO-1", workScope: "linked", status: "Confirmed", date: "2020-01-08", url: "https://northstar.example/launch",
+    type: "Commitment", title: "Northstar validation", why: "The customer needs a week to validate imports.", keys: "DEMO-1", workScope: "linked", status: "Confirmed", date: (year - 1) + "-01-08", url: "https://northstar.example/launch",
   }})).saved, true);
   assert.equal((await fixture.call({ action: "save", revision: 3, item: {
-    type: "Commitment", title: "Juniper onboarding", why: "The later launch begins automated imports.", keys: "DEMO-5", workScope: "linked", status: "Target", date: "2027-01-15", url: "https://juniper.example/plan",
+    type: "Commitment", title: "Juniper onboarding", why: "The later launch begins automated imports.", keys: "DEMO-5", workScope: "linked", status: "Target", date: (year + 1) + "-01-15", url: "https://juniper.example/plan",
   }})).saved, true);
   assert.equal((await fixture.call({ action: "save", revision: 4, item: {
     type: "Decision", title: "Preserve manual review", why: "Keep exceptions reviewable during rollout.", keys: "", workScope: "project", status: "Confirmed", url: "https://northstar.example/decision",
@@ -70,23 +72,31 @@ test("Entire project leads with its confirmed objective and keeps customer commi
   const juniper = await articleText("Juniper onboarding");
   const unscheduled = await articleText("Unscheduled follow-up");
   const decision = await articleText("Preserve manual review");
-  assert.match(northstar, /Jan 8, 2020/);
+  assert.ok(northstar.includes("Jan 8, " + (year - 1)), northstar);
   assert.match(northstar, /past date/i);
   assert.match(northstar, /Confirmed/);
   assert.doesNotMatch(northstar, /completed|delivered/i);
   assert.match(northstar, /The customer needs a week to validate imports\./);
   assert.match(northstar, /northstar\.example/);
   assert.match(northstar, /DEMO-1/);
-  assert.match(juniper, /Jan 15, 2027/);
+  assert.ok(juniper.includes("Jan 15, " + (year + 1)), juniper);
+  assert.doesNotMatch(juniper, /past date/i);
   assert.match(juniper, /Target/);
   assert.doesNotMatch(juniper, /Confirmed/);
   assert.match(juniper, /The later launch begins automated imports\./);
   assert.match(juniper, /juniper\.example/);
   assert.match(juniper, /DEMO-5/);
   async function follow(title: string, label: string, destination: string) {
-    const controls = await viewer("snapshot", "-i", "-s", '[aria-label="' + title + '"]');
-    const ref = controls.split("\n").find(line => line.includes(label))?.match(/ref=(e\d+)/)?.[1];
-    assert.ok(ref, controls);
+    const tree = await viewer("snapshot");
+    const lines = tree.split("\n");
+    const article = lines.findIndex(line => line.includes('article "' + title + '"'));
+    assert.ok(article >= 0, tree);
+    const indent = lines[article].search(/\S/);
+    const children = lines.slice(article + 1);
+    const end = children.findIndex(line => line.search(/\S/) <= indent);
+    const controls = end < 0 ? children : children.slice(0, end);
+    const ref = controls.find(line => line.includes(label) && line.includes("ref="))?.match(/ref=(e\d+)/)?.[1];
+    assert.ok(ref, controls.join("\n"));
     await viewer("click", "@" + ref);
     assert.equal((await viewer("get", "text", "#bridge-destination")).trim(), destination);
   }
