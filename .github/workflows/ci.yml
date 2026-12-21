@@ -35,5 +35,5 @@ jobs:
         run: bun run test:integration
       - name: Install Chrome for Testing
         run: bun run agent-browser install --with-deps
-      - name: Build and test the Product-to-engineer handoff
+      - name: Build the UI and run all browser journeys in Chrome
         run: bun run test:e2e

@@ -8,8 +8,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src ui/src tests scripts mockups/*.ts .agents/skills/verify-preface/*.ts .agents/skills/verify-preface/*.mts",
     "test:unit": "node --test tests/unit/*.test.cts",
-    "test:integration": "node --test tests/*.test.cts",
-    "test:e2e": "bun run build && node --test tests/e2e/*.test.cts",
+    "test:integration": "node --test tests/*.test.cts .agents/skills/verify-preface/resolver.test.ts",
+    "test:e2e": "bun run build && node --test tests/e2e/*.test.cts .agents/skills/verify-preface/browser.test.ts",
     "build:prototype": "node scripts/build-prototype.mts"
   },
   "keywords": [],
