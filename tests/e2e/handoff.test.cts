@@ -28,11 +28,55 @@ test("Product confirms the new Jira link before the engineer sees its business r
   assert.doesNotMatch(await engineer("snapshot"), /Audit export validation|two weeks|Create Jira issue/);
 
   await product("find", "role", "button", "click", "--name", "Confirm link");
-  await product("wait", "--text", "DEMO-2");
+  await product("wait", "--text", title);
+  assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
   await engineer("reload");
   await engineer("wait", "--text", why);
   const ticket = await engineer("snapshot");
   assert.match(ticket, /Audit export validation/);
   assert.match(ticket, /Direct/);
   assert.doesNotMatch(ticket, /Create Jira issue|Confirm link/);
+});
+
+test("Product can recover a pending issue link without exposing a stale title", { timeout: 90000 }, async (t) => {
+  let failAssociations = false;
+  const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
+    if (failAssociations && path.includes("/search/jql") && !JSON.parse(options.body).jql.includes("openSprints")) return { ok: false, status: 503 };
+    return fallback(path, options);
+  } });
+  const title = "Audit export validation";
+  assert.equal((await fixture.call({
+    action: "save", revision: 0,
+    item: { type: "Commitment", title, why: "Allow two weeks for validation.", status: "Confirmed", keys: "DEMO-1" },
+  })).saved, true);
+  const { session, origin } = await openApp(t, fixture);
+  const product = session("product");
+  await product("open", origin);
+  await product("wait", "--text", title);
+  await product("find", "role", "button", "click", "--name", "Create Jira issue");
+  await product("wait", "--text", "Confirm new issue link");
+  const saved = fixture.state.items[0];
+  assert.equal((await fixture.call({ action: "save", id: saved.id, revision: fixture.state.revision, item: {
+    type: "Commitment", title: "Updated audit export validation", why: "Allow three weeks for validation.", status: "Confirmed", keys: "DEMO-1",
+  } })).saved, true);
+  await product("find", "role", "button", "click", "--name", "Confirm link");
+  await product("wait", "--text", "Another change was saved");
+  const before = structuredClone(fixture.state);
+  failAssociations = true;
+  await product("find", "role", "button", "click", "--name", "Refresh before retry");
+  await product("wait", "--text", "Some issue links could not be checked");
+  const partial = await product("snapshot");
+  assert.match(partial, /Jira already created issue 23/);
+  assert.doesNotMatch(partial, /audit export validation|Allow two weeks|Allow three weeks|Create Jira issue/i);
+  assert.doesNotMatch(partial, /button "Confirm link"(?! [^\n]*disabled)/);
+  assert.deepEqual(fixture.state, before);
+  failAssociations = false;
+  await product("find", "role", "button", "click", "--name", "Refresh before retry");
+  await product("wait", "--text", "Link it to Updated audit export validation?");
+  await product("find", "role", "button", "click", "--name", "Confirm link");
+  await product("wait", "--text", "Project context");
+  await product("wait", "--text", "Updated audit export validation");
+  assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
+  assert.deepEqual(fixture.state.items[0].keys.toSorted(), ["DEMO-1", "DEMO-2"]);
+  assert.equal(fixture.state.revision, before.revision + 1);
 });

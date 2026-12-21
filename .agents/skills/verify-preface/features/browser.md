@@ -27,6 +27,8 @@ With Confluence unavailable, replace the HTTPS reference and reload Entire proje
 
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. If Jira cannot check issue links, refresh after recovery and confirm that the linked reason returns and the warning clears.
 
+A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
+
 ## Gotchas
 
 Personal-site navigation, native link destinations, installed permissions and the complete interaction-quality checks require the [hosted procedure](live-forge.md).

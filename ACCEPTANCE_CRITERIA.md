@@ -57,5 +57,5 @@ Each row records a locally verified outcome with fictional services. The candida
 | Candidate | Role | Observation | Evidence |
 |---|---|---|---|
 | 0b4d883e3e25 | Engineer | A page outage signaled partial context and preserved an independent commitment. A hidden association caused no warning. | [Resolver](tests/source-access.test.cts) and [panel](.agents/skills/verify-preface/browser.test.ts) |
-| bc66b1de9f48 | Engineer | Failed issue searches hid unverified links. Independent facts stayed visible and Refresh restored valid links. | [Resolver](tests/context.test.cts) and [panel](.agents/skills/verify-preface/browser.test.ts) |
-| 318958aaa660 | Product | With Confluence unavailable, Product created, edited, reloaded and removed an objective and an HTTPS reference. The revised URL persisted. | [Chrome](.agents/skills/verify-preface/browser.test.ts) and [resolver](.agents/skills/verify-preface/resolver.test.ts) |
+| defe0b1824b1 | Engineer and Product | A failed Jira search hid unverified entries. Refresh restored the linked reason and cleared the warning. Product could retry a pending link. | [Resolver](tests/context.test.cts), [panel](.agents/skills/verify-preface/browser.test.ts) and [retry](tests/e2e/handoff.test.cts) |
+| f5ae614ef755 | Product | With Confluence unavailable, Product created, edited, reloaded and removed an objective and an HTTPS reference. The revised URL persisted. | [Chrome](.agents/skills/verify-preface/browser.test.ts) and [resolver](.agents/skills/verify-preface/resolver.test.ts) |
