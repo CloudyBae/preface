@@ -1,4 +1,4 @@
-type Entry = { id: string; title: string; keys: string[]; type: string; workScope?: string; reviewed?: number; why: string; status: string; date?: string; page?: string };
+type Entry = { id: string; title: string; owner?: string; keys: string[]; type: string; workScope?: string; reviewed?: number; why: string; status: string; date?: string; page?: string };
 type State = {revision: number; items: Entry[]};
 type RequestOptions = {body: string};
 type Response = {ok: boolean; status?: number; json?: () => unknown};

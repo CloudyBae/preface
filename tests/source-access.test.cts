@@ -6,6 +6,8 @@ const sample = {
   type: "Commitment",
   title: "Release API",
   why: "Allow validation",
+  owner: "Private owner",
+  date: "2027-01-08",
   status: "Confirmed",
   keys: "DEMO-1",
   page: "55",
@@ -21,6 +23,7 @@ test("revoking a reader's page access removes source-derived details on their ne
   const allowed = initial.items.find(item => item.title === sample.title);
   assert.ok(allowed);
   assert.ok(allowed.source?.title);
+  assert.equal(allowed.reviewed, 11);
   assert.equal(allowed.why, sample.why);
   fixture.version = null;
   const denied = await read();
@@ -29,6 +32,9 @@ test("revoking a reader's page access removes source-derived details on their ne
   assert.ok(restricted?.restricted);
   assert.equal(restricted.source, undefined);
   assert.equal(restricted.page, undefined);
+  assert.equal(restricted.reviewed, undefined);
+  assert.equal(restricted.owner, undefined);
+  assert.equal(restricted.date, undefined);
   assert.ok(!JSON.stringify(denied).includes(sample.why));
   assert.ok(!JSON.stringify(denied).includes(allowed.source.title));
   fixture.version = 12;
@@ -43,6 +49,7 @@ for (const failure of ["server", "throw", "malformed"] as const) {
     await fixture.call({ action: "save", revision: 0, item: { ...sample, page: "" } });
     await fixture.call({ action: "save", revision: 1, item: { ...sample, title: "Page backed", why: "Protected page rationale" } });
     const original = structuredClone(fixture.state);
+    assert.equal(original.items.find(item => item.page === "55")?.reviewed, 11);
     fixture.sourceFailure = failure;
     const result = await fixture.call({}, { id: "23" }, "engineer");
     assert.equal(result.sourceStatus, "partial");
@@ -51,6 +58,9 @@ for (const failure of ["server", "throw", "malformed"] as const) {
     assert.ok(redacted);
     assert.equal(redacted.source, undefined);
     assert.equal(redacted.page, undefined);
+    assert.equal(redacted.reviewed, undefined);
+    assert.equal(redacted.owner, undefined);
+    assert.equal(redacted.date, undefined);
     assert.doesNotMatch(JSON.stringify(result), /Protected page rationale|Page backed|Example/);
     assert.deepEqual(fixture.state, original);
   });

@@ -124,5 +124,8 @@ test("a future page outage does not distract from available sprint work", async 
   await product("wait", "--text", "Sprint work");
   const view = await product("snapshot");
   assert.match(view, /Give the client time to validate/);
-  assert.doesNotMatch(view, /source pages could not be checked|Next year|Private plans/i);
+  assert.doesNotMatch(view, /source pages could not be checked|Source unavailable|Next year|Private plans/i);
+  await product("find", "role", "button", "click", "--name", "Entire project", "--exact");
+  await product("wait", "--text", "Source unavailable");
+  assert.doesNotMatch(await product("snapshot"), /Next year|Private plans/i);
 });
