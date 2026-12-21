@@ -48,7 +48,21 @@ async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
   return server;
 }
 
-export type Tools = {openApp: typeof openApp};
+function articleActions(snapshot: string, title: string) {
+  const lines = snapshot.split("\n");
+  const article = lines.findIndex(line => line.includes('article "' + title + '"'));
+  if (article < 0) throw new Error("Missing article for " + title);
+  const indent = lines[article].search(/\S/);
+  const children = lines.slice(article + 1);
+  const end = children.findIndex(line => line.search(/\S/) <= indent);
+  return (end < 0 ? children : children.slice(0, end)).flatMap(line => {
+    const match = line.match(/- (?:link|button) "([^"]+)".*?\bref=(e\d+)/);
+    return match ? [{ name: match[1], ref: "@" + match[2] }] : [];
+  });
+}
+
+const backgroundOnly = /\bstatus "Project background only"/;
+export type Tools = {articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -67,4 +81,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp };
+module.exports = { openApp, backgroundOnly, articleActions };

@@ -76,6 +76,8 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
   const expectedProject = context.extension.project?.id;
   check(context.accountId, "Open this app in a Jira project.");
   const focus = context.extension.issue?.id;
+  check(context.extension.issue === undefined || (typeof focus === "string" && /^(?:[A-Z][A-Z0-9_]*-)?\d+$/.test(focus)),
+    "Open a valid Jira issue.");
   const current = focus ? await resolveWorkContext(focus, expectedProject) : null;
   const project = current?.project ?? String(expectedProject);
   check(/^\d+$/.test(project), "Open this app in a Jira project.");

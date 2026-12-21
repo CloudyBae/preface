@@ -1,6 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
-const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
+const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
   await cases.reduce((previous, value) => previous.then(() => check(value)), Promise.resolve());
@@ -33,6 +33,7 @@ test("Jira-only project creates, edits, reloads and removes every context type",
     const updated = (await fixture.call()).items.find(row => row.id === entry.id);
     assert.ok(updated);
     assert.equal(updated.title, item.title);
+    assert.equal(updated.type, type);
     if (type === "Reference") assert.equal(updated.url, "https://example.org/launch");
     assert.equal((await fixture.call({ action: "remove", id: entry.id, revision: (await fixture.call()).revision })).saved, true);
     assert.deepEqual((await fixture.call()).items, []);
@@ -55,8 +56,8 @@ function projectFixture() {
         const issues = Array.from({ length: sprint.count }, (_, index) => ticket("DEMO-" + (index + 2)));
         return response({ issues, ...sprint.markers });
       }
-      const keys = jql.match(/key\s+in\s*\(([^)]+)\)/i)[1].split(",").map((key: string) => key.trim());
-      return response({ issues: keys.filter((key: string) => parents.has(key) && !hidden.has(key)).map(ticket) });
+      const candidates = [...parents.keys()].filter(key => !hidden.has(key)).map(ticket);
+      return response({ issues: candidates.filter(matchesAssociation(jql)) });
     }
     const locator = path.match(/\/issue\/([^?]+)\?/)?.[1];
     const key = locator === "23" ? "DEMO-2" : locator;
@@ -65,6 +66,20 @@ function projectFixture() {
   } });
   return { fixture, parents, hidden, sprint };
 }
+
+test("an invalid issue context cannot reveal project drafts", async () => {
+  const { fixture } = projectFixture();
+  const title = "Plan the next customer launch";
+  await save(fixture, title, { workScope: "unlinked" });
+  const workspace = await fixture.call({}, undefined, "engineer");
+  assert.equal(workspace.items[0].title, title);
+  await inSequence(["", "  ", "DEMO-1?fields=project"], async id => {
+    const denied = await fixture.call({}, { id }, "engineer");
+    assert.ok(denied.error);
+    assert.equal(denied.items, undefined);
+    assert.ok(!JSON.stringify(denied).includes(title));
+  });
+});
 
 test("issue resolution distinguishes direct, inherited, moved, grandchild, unrelated and unlinked work", async () => {
   const { fixture, parents } = projectFixture();

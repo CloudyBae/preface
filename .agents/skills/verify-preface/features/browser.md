@@ -30,11 +30,13 @@ Preconditions: Installed browser and dependencies, with a passing doctor.
 
 Run `.agents/skills/verify-preface/verify.mts drive browser`. Read the browser log for the specific interactions and assertions executed. For confirmation across roles also run `.agents/skills/verify-preface/verify.mts drive issue-handoff`.
 
-Edit the epic commitment once. In both child panels, look for the updated reason and the parent key. Open an unrelated ticket and confirm that the project background remains visible alongside the message explaining that no ticket-specific reason is linked.
+Edit the epic commitment once. Both child panels should show the updated reason and parent key. Only the first should show the direct requirement. On unrelated work, check for the project background and an explanation that no ticket-specific reason is visible.
 
 With Confluence unavailable, replace the HTTPS reference and reload Entire project. Check that only the new destination appears. After removal, reload and confirm that both the entry and its link are gone.
 
-In Entire project, compare the project objective with the linked sprint objective. Check each customer’s date, reason, evidence and Jira links together. Undated commitments should follow the dated work.
+Compare the confirmed project objective with the linked sprint objective. Confirm that a customer outside the active sprint appears in Entire project. Open each customer’s source and Jira issue and check both destinations. Undated commitments should follow the dated work.
+
+Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. While Jira checks the links, Product cannot open Edit or Review on the previous results. If the lookup fails, refresh after recovery and confirm that the linked reason returns and the warning clears.
 

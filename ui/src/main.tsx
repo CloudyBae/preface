@@ -393,7 +393,7 @@ function App() {
     ) : null;
   }
   return (
-    <main className={current ? "panel" : active ? "sprint-view" : "project-view"}>
+    <main className={current ? "panel" : active ? undefined : "project-view"}>
       <header>
         <h1>{current ? "Why this matters" : "Project context"}</h1>
         {!current && (
@@ -418,7 +418,7 @@ function App() {
       {alerts}
       {notice && <p>{notice}</p>}
       {current && onlyBackground && data.associationStatus === "complete" && (
-        <p>No ticket-specific rationale is visible for this issue.</p>
+        <output aria-label="Project background only">No ticket-specific rationale is visible for this issue.</output>
       )}
       {current && data.sourceStatus === "partial" && (
         <output>Some source pages could not be checked. Refresh to try again.</output>
@@ -434,7 +434,7 @@ function App() {
       )}
       {hero && <div className="hero">{card(hero)}</div>}
       {entireProject && list.length > 0 && !hero && (
-        <p className="objective-state">No confirmed project-wide objective yet.</p>
+        <output className="objective-state">No confirmed project objective is visible.</output>
       )}
       {changed.map((x) => (
         <div key={x.id} className="notice">
