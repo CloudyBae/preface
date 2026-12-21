@@ -1,16 +1,18 @@
 type Entry = { id: string; title: string; owner?: string; keys: string[]; type: string; workScope?: string; reviewed?: number; why: string; status: string; date?: string; page?: string };
 type State = {revision: number; items: Entry[]};
-type RequestOptions = {body: string};
+type RequestOptions = {body: string; method?: string};
 type Response = {ok: boolean; status?: number; json?: () => unknown};
 type Jira = (path: string, options: RequestOptions) => Response;
 type Override = (path: string, options: RequestOptions, fallback: Jira) => Response;
 type View = {sourceStatus: "complete" | "partial"; associationStatus: "complete" | "partial"; revision: number; items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
 type Mutation = {saved?: boolean; error?: string};
+type ActionContext = {principal?: {accountId?: string}; installation?: {ari?: {installationId?: string}}};
+type Operation = {kind: string; path?: string; method?: string; accountId?: string; asUserArgumentCount?: number};
 type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
-export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; call: Call};
+export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; operations: Operation[]; call: Call; action: (payload: unknown, context?: ActionContext) => Promise<unknown>};
 export type Tools = {createForgeFixture: typeof createForgeFixture; matchesAssociation: typeof matchesAssociation};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
@@ -27,7 +29,8 @@ function matchesAssociation(jql: string) {
 function createForgeFixture(overrides: {requestJira?: Override} = {}) {
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
-  const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
+  const operations: Operation[] = [];
+  const fixture: ForgeFixture = { operations, action: async () => { throw new Error("Action fixture not initialized"); }, call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
     set state(next: State) { stored = next; }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
   const tickets = [
     { id: "21", key: "DEMO-1", parent: "", summary: "Epic" },
@@ -60,35 +63,49 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
   }
   const kvs = {
     get(key: string) {
+      operations.push({ kind: "storage-get", path: key });
       if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
       return structuredClone(stored);
     },
     set(key: string, value: State) {
+      operations.push({ kind: "storage-set", path: key });
       if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
       fixture.state = structuredClone(value);
     },
   };
-  const api = { asUser: () => ({
-    requestJira: overrides.requestJira ? (path: string, options: RequestOptions) => overrides.requestJira?.(path, options, requestJira) : requestJira,
-    requestConfluence(path: string) {
-      if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
-      if (fixture.sourceFailure === "throw") throw new Error("temporary outage");
-      if (fixture.sourceFailure === "server") return { ok: false, status: 503 };
-      if (fixture.sourceFailure === "malformed") return { ok: true, status: 200, json: () => ({ title: "Example", version: {} }) };
-      return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
+  const api = {
+    getAppContext: () => ({ installationAri: { installationId: "installation-12" } }),
+    asUser: (...requested: unknown[]) => {
+      operations.push({ kind: "as-user", accountId: caller.getStore(), asUserArgumentCount: requested.length });
+      return {
+        requestJira: (path: string, options?: RequestOptions) => {
+          const request = options ?? { body: "" };
+          operations.push({ kind: "jira", path, method: request.method ?? "GET" });
+          return overrides.requestJira ? overrides.requestJira(path, request, requestJira) : requestJira(path, request);
+        },
+        requestConfluence(path: string, options?: RequestOptions) {
+          operations.push({ kind: "confluence", path, method: options?.method ?? "GET" });
+          if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
+          if (fixture.sourceFailure === "throw") throw new Error("temporary outage");
+          if (fixture.sourceFailure === "server") return { ok: false, status: 503 };
+          if (fixture.sourceFailure === "malformed") return { ok: true, status: 200, json: () => ({ title: "Example", version: {} }) };
+          return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
+        },
+      };
     },
-  }) };
+  };
   const NodeModule: typeof import("node:module") = require("node:module");
   const injected = new Map<string, unknown>([
     [require.resolve("@forge/kvs"), { kvs }],
-    [require.resolve("@forge/api"), { route: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values), default: api }],
+    [require.resolve("@forge/api"), { route: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values), getAppContext: api.getAppContext, asUser: api.asUser, default: api }],
   ]);
   const entry = require.resolve("../../src/index.ts");
   const original = new Map([entry, ...injected.keys()].map((id) => [id, require.cache[id]]));
   try {
     for (const [id, exports] of injected) require.cache[id] = Object.assign(new NodeModule(id), { filename: id, loaded: true, exports });
     delete require.cache[entry];
-    const { handler } = require(entry);
+    const { handler, getWorkContext } = require(entry);
+    fixture.action = (payload, context = { principal: { accountId: "viewer" }, installation: { ari: { installationId: "installation-12" } } }) => caller.run(context.principal?.accountId ?? "", () => getWorkContext(payload, context));
     fixture.call = (payload = {}, issue?: {id: string}, role = "product") => caller.run(role, () => handler({
       context: { extension: { project: { id: "12" }, issue } },
       call: { functionKey: "workspace", payload },

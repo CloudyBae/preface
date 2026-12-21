@@ -1,6 +1,6 @@
 ---
 name: verify-preface
-description: Verify Preface project, sprint, issue, authoring and source-review experiences, resolver rules and access controls. Track hosted Forge and external Codex evidence separately.
+description: Verify Preface project, sprint, issue, authoring and source-review experiences, resolver rules, the read-only issue context action and access controls. Track hosted Forge and external Codex evidence separately.
 ---
 
 # Verify Preface
@@ -20,6 +20,7 @@ verify=.agents/skills/verify-preface/verify.mts
 | `drive issue-handoff` | Runs the two-session Product-to-engineer browser handoff. Plain `drive` keeps this default. |
 | `drive browser` | Exercises the built UI and local resolver with Chrome and a synthetic Forge bridge. |
 | `drive resolver` | Exercises validation and caller-scoped resolver results using simulated services. |
+| `drive agent-context` | Invokes the local Forge action with synthetic identities. Checks what it discloses and whether it attempts writes. |
 | `drive live-forge`, `drive live-agent` | Records the need for manual evidence and identifies the corresponding procedure. |
 | `all` | Executes every group and reports local results alongside outstanding hosted and external-client proof. |
 | `cleanup` | Reports cleanup policy. Each completed drive has already removed its temporary checkout. |

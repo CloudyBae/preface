@@ -1,0 +1,27 @@
+# Read-only issue context action
+
+A permitted caller can retrieve the reasons for one Jira issue, including where each reason came from. The action shares the issue panel’s access and applicability checks.
+
+proof: observable
+entry_point: getWorkContext with one issue_key and a simulated Forge invocation
+
+## Sub-features
+
+- Require one issue key and reject caller-supplied identity. source: src/read-issue-context.ts#validPayload
+- Validate the caller and installation before loading the workspace. source: src/read-issue-context.ts#readIssueContext
+- Read Jira, storage and Confluence through the same workspace path as the panel. source: src/index.ts#execute
+- Return permitted facts, their origin and available source evidence. source: src/read-issue-context.ts#projectEntry
+
+## How to get to it (user POV)
+
+The action is available to the local test harness. The [client procedure](live-agent.md) covers asking Codex in VS Code for the business context of a ticket once the tool is enabled.
+
+## Driving it with Preface verification
+
+Run `.agents/skills/verify-preface/verify.mts drive agent-context` from a prepared checkout. Inspect the named results in the evidence directory. Compare the response to the authorized facts and the complete stored state before and after repeated reads. Check the recorded provider operations for writes. Jira’s issue search uses a read-only POST.
+
+Try a denied issue, an unreadable project, a mismatched installation and a page outage. Denial must return no business facts. An incomplete source check must distinguish partial evidence from a successful empty lookup.
+
+## Gotchas
+
+The local fixtures supply synthetic Forge identities. They cannot establish remote consent, discovery, the actual caller binding or successful external retrieval. Keep those checks open until verified on the personal site.
