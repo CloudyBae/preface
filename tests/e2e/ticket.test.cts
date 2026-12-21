@@ -57,31 +57,27 @@ test("editing an epic commitment updates its children and leaves project backgro
   assert.doesNotMatch(panel, /External IDs|Partner validation window|Allow three weeks for partner validation/);
 });
 
-function ticketText() {
-  const words: string[] = [];
-  const entries = new Map<Element, string[]>();
+function ticketText(title: string) {
+  const visible: Node[] = [];
   const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (nodes.nextNode()) {
     const parent = nodes.currentNode.parentElement;
     if (!parent?.checkVisibility({ visibilityProperty: true }) || parent.closest('a, button, nav, [role="link"], [role="button"]')) continue;
-    const text = nodes.currentNode.textContent ?? "";
-    words.push(text);
-    const item = parent.closest('article, li, section[aria-label], section[aria-labelledby], section[title], [role="article"], [role="listitem"], [role="group"], [role="region"]');
-    if (item) {
-      const parts = entries.get(item) ?? [];
-      parts.push(text);
-      entries.set(item, parts);
-    }
+    visible.push(nodes.currentNode);
   }
-  return { panel: words.join(" "), entries: Array.from(entries.values(), parts => parts.join(" ")) };
+  const heading = visible.find(node => node.parentElement?.closest('h1,h2,h3,h4,h5,h6,[role="heading"]')?.textContent?.includes(title));
+  const label = heading ?? visible.find(node => node.textContent?.includes(title));
+  const entry = label?.parentElement?.closest('article, li, section, [role="article"], [role="listitem"], [role="group"], [role="region"]');
+  const text = (within: Element) => visible.filter(node => within.contains(node)).map(node => node.textContent).join(" ").replace(/\s+/g, " ");
+  return { panel: text(document.body), entry: entry ? text(entry) : "" };
 }
 
 async function ticketEntry(browser: (...args: string[]) => Promise<string>, title: string) {
-  const { panel, entries }: { panel: string; entries: string[] } = JSON.parse(await browser("eval", "(" + ticketText.toString() + ")()"));
+  const script = "(" + ticketText.toString() + ")(" + JSON.stringify(title) + ")";
+  const { panel, entry }: { panel: string; entry: string } = JSON.parse(await browser("eval", script));
   assert.equal(panel.split(title).length - 1, 1);
-  const matches = entries.filter(entry => entry.includes(title));
-  assert.equal(matches.length, 1);
-  return matches[0];
+  assert.ok(entry.includes(title));
+  return entry;
 }
 
 test("a link to both the child and its epic appears once as Direct", async (t) => {
