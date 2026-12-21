@@ -28,6 +28,7 @@ test("Product confirms the new Jira link before the engineer sees its business r
   assert.doesNotMatch(await engineer("snapshot"), /Audit export validation|two weeks|Create Jira issue/);
 
   await product("find", "role", "button", "click", "--name", "Confirm link");
+  await product("wait", "--text", "Project context");
   await product("wait", "--text", title);
   assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
   await engineer("reload");
@@ -40,7 +41,9 @@ test("Product confirms the new Jira link before the engineer sees its business r
 
 test("Product can recover a pending issue link without exposing a stale title", { timeout: 90000 }, async (t) => {
   let failAssociations = false;
+  let indexing = false;
   const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
+    if (indexing && path.includes("/issue/23?")) return { ok: false, status: 404 };
     if (failAssociations && path.includes("/search/jql") && !JSON.parse(options.body).jql.includes("openSprints")) return { ok: false, status: 503 };
     return fallback(path, options);
   } });
@@ -73,10 +76,18 @@ test("Product can recover a pending issue link without exposing a stale title", 
   failAssociations = false;
   await product("find", "role", "button", "click", "--name", "Refresh before retry");
   await product("wait", "--text", "Link it to Updated audit export validation?");
+  indexing = true;
+  failAssociations = true;
+  await product("find", "role", "button", "click", "--name", "Confirm link");
+  await product("wait", "--text", "Refresh before retry");
+  const delayed = await product("snapshot");
+  assert.match(delayed, /Jira already created issue 23/);
+  assert.match(delayed, /button "Confirm link"(?! [^\n]*disabled)/);
+  assert.deepEqual(fixture.state, before);
+  indexing = false;
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "--text", "Project context");
-  await product("wait", "--text", "Updated audit export validation");
-  assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
+  assert.doesNotMatch(await product("snapshot"), /Confirm new issue link|Updated audit export validation/);
   assert.deepEqual(fixture.state.items[0].keys.toSorted(), ["DEMO-1", "DEMO-2"]);
   assert.equal(fixture.state.revision, before.revision + 1);
 });
