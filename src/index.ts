@@ -25,6 +25,14 @@ async function jira<T>(path: ReturnType<typeof route>, options?: Parameters<Retu
   check(r.ok, "Jira returned " + r.status + ". Check access and issue keys.");
   return r.json();
 }
+function hasMoreIssues({ isLast, nextPageToken }: IssueSearch) {
+  const hasToken = typeof nextPageToken === "string" && nextPageToken.trim().length > 0;
+  check(isLast === undefined || typeof isLast === "boolean", "Invalid Jira page marker.");
+  check(nextPageToken === undefined || nextPageToken === null || hasToken, "Invalid Jira page token.");
+  if (isLast !== undefined && nextPageToken !== undefined)
+    check(isLast !== hasToken, "Inconsistent Jira page markers.");
+  return isLast === false || hasToken;
+}
 function compact(i: JiraIssue) {
   return {
     key: i.key,
@@ -194,11 +202,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         body: JSON.stringify({ jql, fields: ["summary"], maxResults: 40 }),
       });
       check(Array.isArray(res.issues), "Invalid Jira search response.");
-      check(
-        (res.nextPageToken === undefined || res.nextPageToken === null) &&
-          (res.isLast === undefined || res.isLast === true),
-        "Jira search response is incomplete.",
-      );
+      if (hasMoreIssues(res)) associationPartial = true;
       const batchKeys = new Set(batch);
       check(res.issues.every((x) => x && typeof x.key === "string" && x.key.length > 0), "Invalid Jira search issue.");
       for (const x of res.issues) if (batchKeys.has(x.key)) visible.add(x.key);

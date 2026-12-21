@@ -82,14 +82,12 @@ test("confirming a new issue preserves a legacy project-wide entry", async () =>
   assert.equal((await entryFor(sample.title, { id: "DEMO-1" })).origin, "Project");
 });
 
-for (const failure of ["rejected", "truncated", "malformed"] as const) {
+for (const failure of ["rejected", "malformed"] as const) {
   test(`a ${failure} Jira lookup preserves independent facts and suppresses unverified links`, async () => {
     const reader = createForgeFixture({ requestJira(path, options, fallback) {
       if (!path.includes("/search/jql")) return fallback(path, options);
       if (failure === "rejected") return { ok: false, status: 503 };
-      const issues: unknown[] = [{ key: "DEMO-1" }, { key: "DEMO-9" }];
-      if (failure === "malformed") issues.push({});
-      return { ok: true, json: () => ({ issues, isLast: failure !== "truncated" }) };
+      return { ok: true, json: () => ({ issues: [{ key: "DEMO-1" }, { key: "DEMO-9" }, {}], isLast: true }) };
     } });
     reader.state = { revision: 2, items: [
       { ...sample, title: "Release window", why: "Keep validation on schedule.", keys: [], page: "", id: "independent" },
@@ -104,20 +102,26 @@ for (const failure of ["rejected", "truncated", "malformed"] as const) {
   });
 }
 
-for (const [name, pagination, status] of [
-  ["invalid last-page flag", { isLast: "false" }, "partial"],
-  ["invalid continuation token", { nextPageToken: false }, "partial"],
-  ["another page", { nextPageToken: "continue" }, "partial"],
-  ["complete page", { isLast: true, nextPageToken: null }, "complete"],
+for (const [name, pagination, status, visible] of [
+  ["invalid last-page flag", { isLast: "false" }, "partial", []],
+  ["invalid continuation token", { nextPageToken: false }, "partial", []],
+  ["contradictory page markers", { isLast: true, nextPageToken: "more" }, "partial", []],
+  ["a continuation token", { nextPageToken: "continue" }, "partial", ["linked"]],
+  ["a first page", { isLast: false, nextPageToken: "more" }, "partial", ["linked"]],
+  ["a complete page", { isLast: true, nextPageToken: null }, "complete", ["linked"]],
 ] as const) {
   test(`Jira association visibility with ${name}`, async () => {
     const reader = createForgeFixture({ requestJira(path, options, fallback) {
       if (!path.includes("/search/jql")) return fallback(path, options);
       return { ok: true, json: () => ({ issues: [{ key: "DEMO-1" }], ...pagination }) };
     } });
-    reader.state = { revision: 1, items: [{ ...sample, keys: ["DEMO-1"], page: "", id: "linked" }] };
+    reader.state = { revision: 1, items: [
+      { ...sample, keys: ["DEMO-1"], page: "", id: "linked" },
+      { ...sample, title: "Other customer", keys: ["DEMO-1", "DEMO-9"], page: "", id: "mixed" },
+    ] };
     const result = await reader.call({}, { id: "23" }, "engineer");
     assert.equal(result.associationStatus, status);
-    assert.deepEqual(result.items.map(item => item.id), status === "complete" ? ["linked"] : []);
+    assert.deepEqual(result.items.map(item => item.id), visible);
+    assert.doesNotMatch(JSON.stringify(result), /Other customer|DEMO-9|mixed/);
   });
 }
