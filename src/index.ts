@@ -177,8 +177,10 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       sprint = result.issues.map(compact);
       if (result.nextPageToken || result.isLast === false)
         notice = "Showing the first page of active sprint work.";
+      else if (!sprint.length)
+        notice = "No visible active sprint work. Showing Entire project.";
     } catch {
-      notice = "Sprint data unavailable. Showing project context.";
+      notice = "Sprint data unavailable. Showing Entire project.";
     }
   }
   const keys = [...new Set(applicable.flatMap((i) => i.keys))];

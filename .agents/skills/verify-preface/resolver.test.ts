@@ -123,7 +123,10 @@ test("sprint resolution distinguishes empty, truncated and unavailable results",
     const keys = ["normal", "truncated"].includes(mode) ? ["DEMO-2"] : [];
     assert.deepEqual(view.sprint.map((ticket: { key: string }) => ticket.key), keys);
     assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, keys);
-    assert.equal(Boolean(view.notice), mode === "truncated" || mode === "denied");
+    if (mode === "normal") assert.equal(view.notice, "");
+    if (mode === "truncated") assert.match(view.notice, /first page|partial/i);
+    if (mode === "denied") assert.match(view.notice, /unavailable.*Entire project/i);
+    if (mode === "empty") assert.match(view.notice, /no visible active sprint work.*Entire project/i);
   });
 });
 
