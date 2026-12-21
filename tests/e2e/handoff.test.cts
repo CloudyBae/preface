@@ -17,6 +17,8 @@ test("Product confirms the new Jira link before the engineer sees its business r
   await product("find", "role", "button", "click", "--name", "Add context");
   await product("find", "label", "Type", "click");
   await product("select", ":focus", "Commitment");
+  await product("find", "label", "Applies to", "click");
+  await product("select", ":focus", "--by", "label", "No work linked yet");
   await product("find", "label", "Title", "fill", title);
   await product("find", "label", "Why it matters", "fill", why);
   await product("find", "role", "button", "click", "--name", "Save context");
