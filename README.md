@@ -18,10 +18,20 @@ The Forge backend lives in `src/`, the Jira UI in `ui/src/`, and resolver tests 
 ```sh
 bun ci
 bun run lint
-bun run test
 bun run typecheck
-bun run build
+bun run agent-browser install
+bun run test
 ```
+
+`bun run test` runs all three suites. Install Chrome once per machine using the command above. The E2E suite builds the UI before opening it.
+
+| Command | What it checks |
+| --- | --- |
+| `bun run test:unit` | Context validation, direct and inherited relevance, and freshness rules. |
+| `bun run test:integration` | The Forge resolver’s public handler against in-memory Jira, Confluence and storage fixtures, including permission changes and confirmation retries. |
+| `bun run test:e2e` | A Product-to-engineer handoff in Chrome through the built React UI and the real resolver. The local fixture supplies the Forge bridge, Jira dialog and Atlassian services. |
+
+Personal-site installation, hosted permissions and Codex retrieval have separate live checks in the [development walkthrough](docs/DEMO.md).
 
 Oxlint checks the resolver, UI and tests. Correctness, suspicious code and performance findings fail CI by default. Style, pedantic and experimental findings are advisory. The lint configuration lists legacy exceptions by file and keeps type-aware safety checks on TypeScript sources.
 

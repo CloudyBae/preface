@@ -4,9 +4,12 @@
   "description": "",
   "scripts": {
     "build": "vite build ui --base=./",
-    "test": "node --test tests/*.test.cjs",
+    "test": "bun run test:unit && bun run test:integration && bun run test:e2e",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src ui/src tests"
+    "lint": "oxlint src ui/src tests",
+    "test:unit": "node --test tests/unit/*.test.cjs",
+    "test:integration": "node --test tests/*.test.cjs",
+    "test:e2e": "bun run build && node --test tests/e2e/*.test.cjs"
   },
   "keywords": [],
   "author": "",
@@ -23,6 +26,7 @@
   },
   "private": true,
   "devDependencies": {
+    "agent-browser": "0.45.1",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
     "typescript": "5.9.3"

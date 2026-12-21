@@ -1,0 +1,16 @@
+window.__bridge = {
+  async callBridge(name, args) {
+    const engineer = location.search === "?engineer";
+    if (name === "openIssueCreateModal" && !engineer) {
+      args.data.onClose({ payload: [{ issueId: "23" }] });
+      return null;
+    }
+    if (name !== "invoke") throw new Error("Unexpected Forge bridge call: " + name);
+    const response = await fetch(engineer ? "/engineer" : "/product", {
+      method: "POST",
+      body: JSON.stringify(args.payload),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    return response.json();
+  },
+};

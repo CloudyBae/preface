@@ -30,5 +30,11 @@ jobs:
       - run: bun ci
       - run: bun run lint --format unix
       - run: bun run typecheck
-      - run: bun run test
-      - run: bun run build
+      - name: Unit tests
+        run: bun run test:unit
+      - name: Resolver integration tests
+        run: bun run test:integration
+      - name: Install Chrome for Testing
+        run: bun run agent-browser install --with-deps
+      - name: Build and test the Product-to-engineer handoff
+        run: bun run test:e2e

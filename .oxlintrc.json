@@ -114,6 +114,25 @@
       "rules": {
         "typescript/no-unnecessary-type-conversion": "warn"
       }
+    },
+    {
+      "files": [
+        "tests/e2e/bridge.js"
+      ],
+      "env": {
+        "browser": true,
+        "node": false
+      },
+      "rules": {
+        "no-underscore-dangle": [
+          "error",
+          {
+            "allow": [
+              "__bridge"
+            ]
+          }
+        ]
+      }
     }
   ]
 }
