@@ -22,6 +22,8 @@ Run `.agents/skills/verify-preface/verify.mts drive agent-context` from a prepar
 
 Try a denied issue, an unreadable project, a mismatched installation and a page outage. Denial must return no business facts. An incomplete source check must distinguish partial evidence from a successful empty lookup.
 
+Use one caller across two project keys and two synthetic installations. The installations deliberately share a Jira issue key and project ID. Compare each result with the independently seeded fact for that project and site. Check that a reader authorized only for the second project cannot read the first.
+
 ## Gotchas
 
 The local fixtures supply synthetic Forge identities. They cannot establish remote consent, discovery, the actual caller binding or successful external retrieval. Keep those checks open until verified on the personal site.

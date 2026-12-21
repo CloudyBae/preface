@@ -26,12 +26,21 @@ function matchesAssociation(jql: string) {
     issue.fields.project.id === project && keys.includes(issue.key);
 }
 
-function createForgeFixture(overrides: {requestJira?: Override} = {}) {
+interface FixtureOptions {
+  requestJira?: Override;
+  installationId?: string;
+  sharedStorage?: Map<string, State>;
+  extraIssues?: { id: string; key: string; projectId: string }[];
+  permissions?: Record<string, { browse: boolean; admin?: boolean }>;
+}
+
+function createForgeFixture(overrides: FixtureOptions = {}) {
   const caller = new AsyncLocalStorage<string>();
-  let stored: State | undefined;
+  const installationId = overrides.installationId ?? "installation-12";
+  const stored = overrides.sharedStorage ?? new Map<string, State>();
   const operations: Operation[] = [];
-  const fixture: ForgeFixture = { operations, action: async () => { throw new Error("Action fixture not initialized"); }, call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
-    set state(next: State) { stored = next; }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
+  const fixture: ForgeFixture = { operations, action: async () => { throw new Error("Action fixture not initialized"); }, call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored.get(`${installationId}:brief:12`) ?? {revision: 0, items: []}; },
+    set state(next: State) { stored.set(`${installationId}:brief:12`, next); }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
   const tickets = [
     { id: "21", key: "DEMO-1", parent: "", summary: "Epic" },
     { id: "23", key: "DEMO-2", parent: "DEMO-1", summary: "Validate" },
@@ -41,12 +50,17 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
     project: { id: "12" }, parent: parent ? { key: parent } : undefined,
     summary, status: { name: "Open" },
   } }));
+  for (const { id, key, projectId } of overrides.extraIssues ?? []) {
+    tickets.push({ id, key, fields: { project: { id: projectId }, summary: key, parent: undefined, status: { name: "Open" } } });
+  }
   const byId = (id: string) => tickets.find((ticket) => ticket.id === id || ticket.key === id);
   function requestJira(path: string, options: RequestOptions) {
     if (path.includes("/mypermissions")) {
+      const project = new URLSearchParams(path.split("?")[1]).get("projectId") ?? "";
+      const permission = overrides.permissions?.[`${installationId}:${caller.getStore()}:${project}`];
       return ok({ permissions: {
-        BROWSE_PROJECTS: { havePermission: fixture.browse },
-        ADMINISTER_PROJECTS: { havePermission: fixture.admin && caller.getStore() === "product" },
+        BROWSE_PROJECTS: { havePermission: permission?.browse ?? (overrides.permissions ? false : fixture.browse) },
+        ADMINISTER_PROJECTS: { havePermission: permission?.admin ?? (!overrides.permissions && fixture.admin && caller.getStore() === "product") },
       } });
     }
     if (path.includes("/search/jql")) {
@@ -64,17 +78,18 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
   const kvs = {
     get(key: string) {
       operations.push({ kind: "storage-get", path: key });
-      if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
-      return structuredClone(stored);
+      const value = stored.get(`${installationId}:${key}`);
+      if (!value && key !== "brief:12") throw new Error("Unexpected storage key: " + key);
+      return structuredClone(value);
     },
     set(key: string, value: State) {
       operations.push({ kind: "storage-set", path: key });
-      if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
-      fixture.state = structuredClone(value);
+      if (key !== "brief:12" && !stored.has(`${installationId}:${key}`)) throw new Error("Unexpected storage key: " + key);
+      stored.set(`${installationId}:${key}`, structuredClone(value));
     },
   };
   const api = {
-    getAppContext: () => ({ installationAri: { installationId: "installation-12" } }),
+    getAppContext: () => ({ installationAri: { installationId } }),
     asUser: (...requested: unknown[]) => {
       operations.push({ kind: "as-user", accountId: caller.getStore(), asUserArgumentCount: requested.length });
       return {
@@ -105,7 +120,7 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
     for (const [id, exports] of injected) require.cache[id] = Object.assign(new NodeModule(id), { filename: id, loaded: true, exports });
     delete require.cache[entry];
     const { handler, getWorkContext } = require(entry);
-    fixture.action = (payload, context = { principal: { accountId: "viewer" }, installation: { ari: { installationId: "installation-12" } } }) => caller.run(context.principal?.accountId ?? "", () => getWorkContext(payload, context));
+    fixture.action = (payload, context = { principal: { accountId: "viewer" }, installation: { ari: { installationId } } }) => caller.run(context.principal?.accountId ?? "", () => getWorkContext(payload, context));
     fixture.call = (payload = {}, issue?: {id: string}, role = "product") => caller.run(role, () => handler({
       context: { extension: { project: { id: "12" }, issue } },
       call: { functionKey: "workspace", payload },
