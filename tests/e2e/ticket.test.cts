@@ -6,10 +6,12 @@ const { openApp, backgroundOnly }: import("./support.cts").Tools = require("./su
 test("editing an epic commitment updates its children and leaves project background on unrelated work", { timeout: 90000 }, async (t) => {
   const fixture = createForgeFixture();
   const title = "Partner validation window";
+  const direct = "Retain the partner's external identifier.";
   const previous = "Allow two weeks for partner validation.";
   const updated = "Allow three weeks for partner validation.";
   const background = "The team supports the customer migration.";
   fixture.state = { revision: 0, items: [
+    { id: "direct", type: "Requirement", title: "External IDs", why: direct, status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
     { id: "objective", type: "Objective", title: "Migration objective", why: background, status: "Confirmed", keys: [], workScope: "project", page: "" },
     { id: "commitment", type: "Commitment", title, why: previous, status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "" },
   ] };
@@ -19,6 +21,7 @@ test("editing an epic commitment updates its children and leaves project backgro
       const result = await fixture.call({}, { id: key }, "engineer");
       const visible = result.items.map((item) => [item.title, item.why, item.origin]);
       const expected = key === "DEMO-5" ? [project] : [project, [title, reason, "From DEMO-1"]];
+      if (key === "DEMO-2") expected.push(["External IDs", direct, "Direct"]);
       assert.deepEqual(new Set(visible), new Set(expected), key);
     }));
   }
@@ -38,6 +41,8 @@ test("editing an epic commitment updates its children and leaves project backgro
     const panel = await engineer("snapshot");
     assert.match(panel, /Partner validation window/);
     assert.ok(!panel.includes(previous));
+    assert.equal(panel.includes(direct), key === "DEMO-2", key);
+    assert.equal(panel.includes("External IDs"), key === "DEMO-2", key);
     assert.match(panel, /From DEMO-1/);
     assert.doesNotMatch(panel, backgroundOnly);
   }));
@@ -47,6 +52,7 @@ test("editing an epic commitment updates its children and leaves project backgro
   const panel = await unrelated("snapshot");
   assert.match(panel, /Migration objective/);
   assert.match(panel, backgroundOnly);
-  assert.ok((await unrelated("get", "text", '[aria-label="Project background only"]')).trim());
-  assert.doesNotMatch(panel, /Partner validation window|Allow three weeks for partner validation/);
+  assert.ok((await unrelated("find", "role", "status", "text", "--name", "Project background only", "--exact")).trim());
+  assert.ok(!panel.includes(direct));
+  assert.doesNotMatch(panel, /External IDs|Partner validation window|Allow three weeks for partner validation/);
 });
