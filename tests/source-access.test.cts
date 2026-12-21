@@ -32,6 +32,7 @@ test("revoking a reader's page access removes source-derived details on their ne
   assert.ok(restricted?.restricted);
   assert.equal(restricted.source, undefined);
   assert.equal(restricted.page, undefined);
+  assert.equal(restricted.url, undefined);
   assert.equal(restricted.reviewed, undefined);
   assert.equal(restricted.owner, undefined);
   assert.equal(restricted.date, undefined);
@@ -58,6 +59,7 @@ for (const failure of ["server", "throw", "malformed"] as const) {
     assert.ok(redacted);
     assert.equal(redacted.source, undefined);
     assert.equal(redacted.page, undefined);
+    assert.equal(redacted.url, undefined);
     assert.equal(redacted.reviewed, undefined);
     assert.equal(redacted.owner, undefined);
     assert.equal(redacted.date, undefined);

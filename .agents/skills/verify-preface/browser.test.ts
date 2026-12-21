@@ -110,7 +110,10 @@ test("engineer sees partial source status and independent rationale without prot
   await engineer("wait", "--text", "Some source pages could not be checked");
   const panel = await engineer("snapshot");
   assert.match(panel, /Keep validation on schedule\./);
-  assert.match(panel, /button "DEMO-2/);
+  assert.match(panel, /(?:button|link) "[^"]*\bDEMO-2\b/);
+  const unavailable = panel.split(/- article\b/).find(entry => entry.includes("Source unavailable"));
+  assert.ok(unavailable);
+  assert.doesNotMatch(unavailable, /- (?:button|link)\b/);
   assert.doesNotMatch(panel, /Protected page rationale|Page backed|Example|v11/);
 });
 
