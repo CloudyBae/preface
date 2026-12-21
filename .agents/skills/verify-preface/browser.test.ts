@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
-const { openApp }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
+const { openApp, backgroundOnly }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
 
 async function workspace(t: import("node:test").TestContext, fixture = createForgeFixture()) {
   const { origin, session } = await openApp(t, fixture);
@@ -242,7 +242,8 @@ test("issue panel retries a failed Jira association lookup while keeping indepen
   await engineer("wait", "--text", "Some issue links could not be checked");
   let panel = await engineer("snapshot");
   assert.match(panel, /Keep the launch plan intact\./);
-  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale|DEMO-1|No ticket-specific rationale/);
+  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale|DEMO-1/);
+  assert.doesNotMatch(panel, backgroundOnly);
   failAssociations = false;
   await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--text", "Ticket only rationale.");
