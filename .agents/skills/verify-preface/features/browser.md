@@ -22,7 +22,7 @@ Preconditions: Installed browser and dependencies, with a passing doctor.
 
 Run `.agents/skills/verify-preface/verify.mts drive browser`. Read the browser log for the specific interactions and assertions executed. For confirmation across roles also run `.agents/skills/verify-preface/verify.mts drive issue-handoff`.
 
-In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link.
+In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. If Jira cannot check issue links, refresh after recovery and confirm that the linked reason returns and the warning clears.
 
 ## Gotchas
 

@@ -4,7 +4,7 @@ type RequestOptions = {body: string};
 type Response = {ok: boolean; status?: number; json?: () => unknown};
 type Jira = (path: string, options: RequestOptions) => Response;
 type Override = (path: string, options: RequestOptions, fallback: Jira) => Response;
-type View = {sourceStatus: "complete" | "partial"; revision: number; items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
+type View = {sourceStatus: "complete" | "partial"; associationStatus: "complete" | "partial"; revision: number; items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
 type Mutation = {saved?: boolean; error?: string};
 type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;

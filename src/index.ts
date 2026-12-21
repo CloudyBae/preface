@@ -168,22 +168,31 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       notice = "Sprint data unavailable. Showing project context.";
     }
   }
-  // Never expose unreadable issue keys. Only administrators can edit fully visible associations.
   const keys = [...new Set(applicable.flatMap((i) => i.keys))];
-  const visible = new Set();
+  const visible = new Set<string>();
+  let associationPartial = false;
   for (let i = 0; i < keys.length; i += 40) {
+    const batch = keys.slice(i, i + 40);
     const jql =
       "project = " +
       project +
       " AND key in (" +
-      keys.slice(i, i + 40).join(",") +
+      batch.join(",") +
       ")";
-    const res = await jira<IssueSearch>(route`/rest/api/3/search/jql`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jql, fields: ["summary"], maxResults: 40 }),
-    });
-    for (const x of res.issues) visible.add(x.key);
+    try {
+      const res = await jira<IssueSearch>(route`/rest/api/3/search/jql`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jql, fields: ["summary"], maxResults: 40 }),
+      });
+      check(Array.isArray(res.issues), "Invalid Jira search response.");
+      check(!res.nextPageToken && res.isLast !== false, "Jira search response is incomplete.");
+      const batchKeys = new Set(batch);
+      check(res.issues.every((x) => x && typeof x.key === "string" && x.key.length > 0), "Invalid Jira search issue.");
+      for (const x of res.issues) if (batchKeys.has(x.key)) visible.add(x.key);
+    } catch {
+      associationPartial = true;
+    }
   }
   const authorized = applicable.filter((x) => x.keys.every((k) => visible.has(k)));
   const pages = [...new Set(authorized.map((item) => item.page).filter(Boolean))];
@@ -223,6 +232,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     current,
     notice,
     sourceStatus,
+    associationStatus: associationPartial ? "partial" : "complete",
     hidden: admin && shown.length < applicable.length,
   };
 }

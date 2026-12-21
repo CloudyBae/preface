@@ -34,7 +34,7 @@ Each row names the evidence route. The hosted procedures specify the remaining r
 | AT09 Native creation, confirmation, engineer readback | 02, 08, 09, 11 | issue-handoff, resolver | live-forge, live-agent |
 | AT10 Project-wide entry after creation | 02, 08 | resolver | live-forge |
 | AT11 Authorization at mutation and response boundaries | 07, 09 | resolver | live-forge |
-| AT12 Validation, outages and prototype limits | 01, 07, 10 | resolver | live-forge |
+| AT12 Validation, outages and prototype limits | 01, 07, 10 | browser, resolver | live-forge |
 | AT13 Keyboard, compact panel and repeated input | 03–08, 10 | browser | live-forge |
 | AT14 Clean install and judge path | 03–10 | requires installation | live-forge |
 | AT15 Real client retrieval and edited reason | 11 | requires client | live-agent |
@@ -42,7 +42,7 @@ Each row names the evidence route. The hosted procedures specify the remaining r
 | AT17 Machine-readable source freshness | 06, 11 | resolver covers human review | live-agent |
 | AT18 Caller, consent and installation isolation | 09, 11 | resolver covers UI resolver | live-agent |
 | AT19 Read-only input, output and hostile prose | 11 | needs tool | live-agent |
-| AT20 Empty, partial and unavailable | 10, 11 | browser and resolver cover page outages on tickets | live-agent |
+| AT20 Empty, partial and unavailable | 10, 11 | browser and resolver cover page and issue lookup failures on tickets | live-agent |
 | AT21 Agent uses the retrieved evidence | 11 | requires client | live-agent |
 
 ## Toolkit paths

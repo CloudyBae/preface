@@ -388,7 +388,10 @@ function App() {
       {current && data.sourceStatus === "partial" && (
         <output>Some source pages could not be checked. Refresh to try again.</output>
       )}
-      {data.hidden && (
+      {data.associationStatus === "partial" && (
+        <output>Some issue links could not be checked. Refresh to try again.</output>
+      )}
+      {data.hidden && data.associationStatus !== "partial" && (
         <p>
           Some records have inaccessible or unindexed issue links. Try
           refreshing later.
@@ -401,7 +404,7 @@ function App() {
           {x.source.version} <button onClick={() => inspect(x)}>Review</button>
         </div>
       ))}
-      {!list.length && (
+      {!list.length && data.associationStatus !== "partial" && (
         <p className="notice">
           {current
             ? "No context linked yet. Ask Product to link this ticket or its parent."

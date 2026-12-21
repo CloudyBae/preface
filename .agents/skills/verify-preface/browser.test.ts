@@ -129,3 +129,27 @@ test("a future page outage does not distract from available sprint work", async 
   await product("wait", "--text", "Source unavailable");
   assert.doesNotMatch(await product("snapshot"), /Next year|Private plans/i);
 });
+
+test("issue panel retries a failed Jira association lookup while keeping independent rationale", async (t) => {
+  let failAssociations = true;
+  const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
+    if (failAssociations && path.includes("/search/jql")) return { ok: false, status: 503 };
+    return fallback(path, options);
+  } });
+  fixture.state = { revision: 2, items: [
+    { type: "Commitment", title: "Independent rationale", why: "Keep the launch plan intact.", keys: [], page: "", status: "Confirmed", id: "independent" },
+    { type: "Commitment", title: "Linked rationale", why: "Ticket only rationale.", keys: ["DEMO-1"], page: "", status: "Confirmed", id: "linked" },
+  ] };
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("engineer");
+  await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", "Some issue links could not be checked");
+  let panel = await engineer("snapshot");
+  assert.match(panel, /Keep the launch plan intact\./);
+  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale/);
+  failAssociations = false;
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
+  await engineer("wait", "--text", "Ticket only rationale.");
+  panel = await engineer("snapshot");
+  assert.doesNotMatch(panel, /Some issue links could not be checked/);
+});
