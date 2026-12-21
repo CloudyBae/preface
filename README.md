@@ -29,8 +29,8 @@ bun run test
 | Command | What it checks |
 | --- | --- |
 | `bun run test:unit` | Context validation, direct and inherited relevance, and freshness rules. |
-| `bun run test:integration` | The Forge resolver’s public handler against in-memory Jira, Confluence and storage fixtures, including permission changes and confirmation retries. |
-| `bun run test:e2e` | A Product-to-engineer handoff in Chrome through the built React UI and the real resolver. The local fixture supplies the Forge bridge, Jira dialog and Atlassian services. |
+| `bun run test:integration` | The Forge resolver’s public handler against in-memory Jira, Confluence and storage fixtures, including permission changes, confirmation retries, ticket relevance, sprint failures, and input limits. |
+| `bun run test:e2e` | Authoring, sprint filtering, issue handoff and source review in Chrome through the built React UI and the real resolver. The local fixture supplies the Forge bridge, Jira dialog and Atlassian services. |
 
 Personal-site installation, hosted permissions and Codex retrieval have separate live checks in the [development walkthrough](docs/DEMO.md).
 
