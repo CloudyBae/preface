@@ -392,7 +392,7 @@ function App() {
     ) : null;
   }
   return (
-    <main className={current ? "panel" : active ? "sprint-view" : "project-view"}>
+    <main className={current ? "panel" : active ? undefined : "project-view"}>
       <header>
         <h1>{current ? "Why this matters" : "Project context"}</h1>
         {!current && (
@@ -430,7 +430,7 @@ function App() {
       )}
       {hero && <div className="hero">{card(hero)}</div>}
       {entireProject && list.length > 0 && !hero && (
-        <p className="objective-state">No confirmed project-wide objective yet.</p>
+        <output className="objective-state">No confirmed project objective is visible.</output>
       )}
       {changed.map((x) => (
         <div key={x.id} className="notice">
