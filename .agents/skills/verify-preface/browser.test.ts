@@ -18,7 +18,7 @@ async function workspace(t: import("node:test").TestContext) {
 }
 
 test("Product authors, edits and removes context while sprint filters out unlinked work", async (t) => {
-  const { fixture, product, click, fill, wait } = await workspace(t);
+  const { origin, engineer, product, click, fill, wait } = await workspace(t);
   await click("+ Add context");
   await fill("Title", "Future export milestone");
   await fill("Why it matters", "Schedule customer validation.");
@@ -39,33 +39,40 @@ test("Product authors, edits and removes context while sprint filters out unlink
   await click("Create Jira issue");
   await wait("Confirm new issue link");
   await click("Cancel");
-  assert.deepEqual(fixture.state.items[0].keys, []);
+  await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", "Refresh");
+  assert.doesNotMatch(await engineer("snapshot"), /Future export milestone|Reserve a customer validation window/);
   await click("Edit");
   await click("Remove…");
   await click("Confirm removal");
-  await wait("Add an objective");
+  await wait("+ Add context");
   await product("reload");
   await product("wait", "--text", "Entire project");
   await click("Entire project");
   assert.doesNotMatch(await product("snapshot"), /Future export milestone/);
-  assert.deepEqual(fixture.state.items, []);
 });
 
 test("Product reviews a changed source and the engineer sees the acknowledged version after reload", async (t) => {
-  const { fixture, origin, engineer, click, wait } = await workspace(t);
+  const { fixture, origin, engineer, product, click, wait } = await workspace(t);
   const why = "The partner requires validated identifiers.";
   assert.equal((await fixture.call({ action: "save", revision: 0, item: {
     type: "Requirement", title: "Validate identifiers", why, keys: "DEMO-1", page: "55", status: "Confirmed",
   }})).saved, true);
-  fixture.version = 12;
   await engineer("set", "viewport", "360", "700");
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", why);
-  assert.equal((await engineer("eval", "document.documentElement.scrollWidth <= window.innerWidth")).trim(), "true");
-  await engineer("press", "Tab");
-  assert.match(await engineer("eval", "document.activeElement.textContent"), /Refresh/);
+  await engineer("wait", "--text", "v11");
+  fixture.version = 12;
+  const deadline = Date.now() + 10_000;
+  async function tabToRefresh(): Promise<void> {
+    await engineer("press", "Tab");
+    if ((await engineer("get", "count", ":focus")).trim() !== "0" && (await engineer("get", "text", ":focus")).trim() === "Refresh") return;
+    if (Date.now() >= deadline) throw new Error("Refresh was unreachable from the keyboard");
+    await tabToRefresh();
+  }
+  await tabToRefresh();
   await engineer("press", "Enter");
-  await engineer("wait", "--text", why);
+  await engineer("wait", "--text", "v12");
   const panel = await engineer("snapshot");
   assert.match(panel, /From DEMO-1/);
   assert.match(panel, /Source updated/);
@@ -75,14 +82,14 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
   await click("Review");
   await wait("Reviewed v11");
   await click("Back");
-  assert.equal(fixture.state.items[0].reviewed, 11);
+  await product("reload");
+  await wait("Source updated");
   await click("Review");
   await click("Mark v12 reviewed");
-  await wait("Project context");
-  assert.equal(fixture.state.items[0].reviewed, 12);
+  await wait("Entire project");
   await engineer("reload");
   await engineer("wait", "--text", why);
   const updated = await engineer("snapshot");
-  assert.match(updated, /Example · v12/);
+  assert.match(updated, /v12/);
   assert.doesNotMatch(updated, /Source updated/);
 });

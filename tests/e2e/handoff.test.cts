@@ -24,7 +24,7 @@ test("Product confirms the new Jira link before the engineer sees its business r
   await product("wait", "--text", "Confirm new issue link");
 
   await engineer("open", origin + "/?engineer");
-  await engineer("wait", "--text", "No context linked yet");
+  await engineer("wait", "--text", "Refresh");
   assert.doesNotMatch(await engineer("snapshot"), /Audit export validation|two weeks|Create Jira issue/);
 
   await product("find", "role", "button", "click", "--name", "Confirm link");
