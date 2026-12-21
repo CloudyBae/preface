@@ -24,6 +24,8 @@ Try a denied issue, an unreadable project, a mismatched installation and a page 
 
 Use one caller across two project keys and two synthetic installations. The installations deliberately share a Jira issue key and project ID. Compare each result with the independently seeded fact for that project and site. Check that a reader authorized only for the second project cannot read the first.
 
+Submit a valid key, then try a numeric issue ID, multiple keys, an identity or site override, a URL, JQL and a mutation. Each invalid request should return no facts and cause no Jira, Confluence or storage operation.
+
 ## Gotchas
 
 The local fixtures supply synthetic Forge identities. They cannot establish remote consent, discovery, the actual caller binding or successful external retrieval. Keep those checks open until verified on the personal site.
