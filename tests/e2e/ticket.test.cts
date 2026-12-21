@@ -59,16 +59,29 @@ test("editing an epic commitment updates its children and leaves project backgro
 
 function ticketText() {
   const words: string[] = [];
-  const entry: string[] = [];
+  const entries = new Map<Element, string[]>();
   const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (nodes.nextNode()) {
     const parent = nodes.currentNode.parentElement;
     if (!parent?.checkVisibility({ visibilityProperty: true }) || parent.closest('a, button, nav, [role="link"], [role="button"]')) continue;
     const text = nodes.currentNode.textContent ?? "";
     words.push(text);
-    if (parent.closest('article, [role="article"]')) entry.push(text);
+    const item = parent.closest('article, li, [role="article"], [role="listitem"], [role="group"], [role="region"]');
+    if (item) {
+      const parts = entries.get(item) ?? [];
+      parts.push(text);
+      entries.set(item, parts);
+    }
   }
-  return { panel: words.join(" "), entry: entry.join(" ") };
+  return { panel: words.join(" "), entries: Array.from(entries.values(), parts => parts.join(" ")) };
+}
+
+async function ticketEntry(browser: (...args: string[]) => Promise<string>, title: string) {
+  const { panel, entries }: { panel: string; entries: string[] } = JSON.parse(await browser("eval", "(" + ticketText.toString() + ")()"));
+  assert.equal(panel.split(title).length - 1, 1);
+  const matches = entries.filter(entry => entry.includes(title));
+  assert.equal(matches.length, 1);
+  return matches[0];
 }
 
 test("a link to both the child and its epic appears once as Direct", async (t) => {
@@ -85,9 +98,7 @@ test("a link to both the child and its epic appears once as Direct", async (t) =
   const engineer = session("engineer");
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", item.why);
-  const { panel, entry }: { panel: string; entry: string } = JSON.parse(await engineer("eval", "(" + ticketText.toString() + ")()"));
-  assert.equal(panel.split(item.title).length - 1, 1);
-  assert.ok(entry.includes(item.title));
+  const entry = await ticketEntry(engineer, item.title);
   assert.ok(entry.includes(item.why));
   assert.deepEqual(entry.match(/\b(?:Direct|Project|From DEMO-\d+)\b/g), ["Direct"]);
 });
@@ -115,8 +126,7 @@ test("refresh follows a new immediate parent and excludes the grandparent", asyn
   async function checkPanel(expected: string, excluded: RegExp) {
     await engineer("wait", "--text", expected);
     const panel = await engineer("get", "text", "body");
-    const { entry }: { entry: string } = JSON.parse(await engineer("eval", "(" + ticketText.toString() + ")()"));
-    assert.ok(entry.includes(expected));
+    const entry = await ticketEntry(engineer, expected);
     assert.ok(entry.includes("Release condition for " + parent));
     assert.deepEqual(entry.match(/\b(?:Direct|Project|From DEMO-\d+)\b/g), ["From " + parent]);
     assert.doesNotMatch(panel, /Grandparent policy|DEMO-1\b/);
