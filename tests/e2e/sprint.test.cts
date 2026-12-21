@@ -1,0 +1,106 @@
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const { test }: typeof import("node:test") = require("node:test");
+const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
+const { openApp, articles }: import("./support.cts").Tools = require("./support.cts");
+
+type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
+
+async function checkSelection(browser: Browser) {
+  await browser("mouse", "move", "1", "1");
+  const states = await browser("eval", `Array.from(document.querySelectorAll("button, [role=button], [role=tab]"), item => {
+    const style = getComputedStyle(item);
+    return [item.getAttribute("aria-label") ?? item.innerText.trim(), {
+      state: item.getAttribute(item.role === "tab" ? "aria-selected" : "aria-pressed"),
+      appearance: [style.background, style.color, style.fontWeight, style.border, style.boxShadow, style.textDecoration]
+    }];
+  })`);
+  const scopes = new Map<string, { state: string | null; appearance: string[] }>(JSON.parse(states));
+  const active = scopes.get("Active sprints"), project = scopes.get("Entire project");
+  assert.equal(active?.state, "true");
+  assert.equal(project?.state, "false");
+  assert.notDeepEqual(active.appearance, project.appearance);
+}
+
+function sprintTask(snapshot: string, key: string) {
+  const summary = new Map([["DEMO-2", "Validate"], ["DEMO-3", "Ship"], ["DEMO-5", "Logging"]]).get(key);
+  assert.ok(summary);
+  const tasks = articles(snapshot).filter(task => task.content.includes(summary)).flatMap(task => task.actions
+    .filter(action => action.name.split(/[^\w-]+/).includes(key))
+    .map(action => ({ ref: task.ref, link: action.ref })));
+  assert.equal(tasks.length, 1, snapshot);
+  return tasks[0];
+}
+
+test("active sprint reasons stay scoped, distinct and navigable", { timeout: 90000 }, async (t) => {
+  const firstSprint = ["DEMO-2"], secondSprint = ["DEMO-3"];
+  const active = [firstSprint];
+  const fixture = createForgeFixture({ sprintKeys: active });
+  fixture.state = { revision: 1, items: [
+    { id: "direct", type: "Commitment", title: "Partner test", why: "Reserve two weeks for partner validation.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
+    { id: "inherited", type: "Requirement", title: "Epic gate", why: "The epic must pass customer acceptance.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "" },
+    { id: "future", type: "Commitment", title: "Future client rollout", why: "Prepare the next client's rollout.", status: "Confirmed", keys: ["DEMO-5"], workScope: "linked", page: "" },
+  ] };
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("sprint");
+  await engineer("open", origin + "/?workspace");
+  await engineer("wait", "--load", "networkidle");
+  const initial = await engineer("snapshot");
+  async function checkValidation(snapshot: string) {
+    const validation = await engineer("get", "text", sprintTask(snapshot, "DEMO-2").ref);
+    assert.match(validation, /Validate/);
+    assert.match(validation, /\bOpen\b/);
+    assert.match(validation, /Reserve two weeks for partner validation\./);
+    assert.match(validation, /The epic must pass customer acceptance\./);
+  }
+  await checkValidation(initial);
+  assert.doesNotMatch(initial, /Ship|Future client rollout/);
+  await checkSelection(engineer);
+  active.push(secondSprint);
+  await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
+  await engineer("wait", "--load", "networkidle");
+  const workspace = await engineer("snapshot");
+  await checkSelection(engineer);
+  await checkValidation(workspace);
+  const shipping = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-3").ref);
+  assert.match(shipping, /Ship/);
+  assert.match(shipping, /\bOpen\b/);
+  assert.match(shipping, /The epic must pass customer acceptance\./);
+  assert.doesNotMatch(shipping, /Reserve two weeks for partner validation/);
+  assert.doesNotMatch(workspace, /Future client rollout|Prepare the next client's rollout/);
+  assert.doesNotMatch(workspace, /Add context|Create Jira issue/);
+  async function visit(key: string) {
+    const tree = await engineer("snapshot");
+    await engineer("click", sprintTask(tree, key).link);
+    assert.equal((await engineer("get", "text", "#bridge-destination")).trim(), "/browse/" + key);
+  }
+  await visit("DEMO-2");
+  await visit("DEMO-3");
+});
+
+test("a failed relevant source does not claim that the task has no rationale", { timeout: 90000 }, async (t) => {
+  const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3", "DEMO-5"] });
+  fixture.sourceFailure = "server";
+  fixture.state = { revision: 1, items: [
+    { id: "goal", type: "Objective", title: "Sprint readiness", why: "Prepare accounts for validation.", status: "Confirmed", keys: [], workScope: "project", page: "" },
+    { id: "source", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", page: "55" },
+    { id: "visible", type: "Requirement", title: "Release evidence", why: "Keep signed validation results with the release.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", page: "" },
+  ] };
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("source-outage");
+  await engineer("open", origin + "/?workspace");
+  await engineer("wait", "--load", "networkidle");
+  const workspace = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-2").ref);
+  assert.match(workspace, /source.*(?:unavailable|cannot|failed|could not)/i);
+  const screen = await engineer("snapshot");
+  assert.doesNotMatch(screen, /Partner sign-off|Obtain customer sign-off/);
+  assert.match(screen, /Prepare accounts for validation/);
+  assert.match(workspace, /Keep signed validation results with the release\./);
+  const onlyProtected = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-3").ref);
+  assert.match(onlyProtected, /source.*(?:unavailable|cannot|failed|could not)/i);
+  assert.doesNotMatch(onlyProtected, /No linked rationale yet|Keep signed validation/);
+  const unrelated = await engineer("get", "text", sprintTask(await engineer("snapshot"), "DEMO-5").ref);
+  assert.match(unrelated, /Logging/);
+  assert.match(unrelated, /no (?:linked |ticket-specific )?(?:rationale|reason|context)/i);
+  assert.doesNotMatch(unrelated, /Prepare accounts for validation/);
+  assert.doesNotMatch(unrelated, /source.*(?:unavailable|cannot|failed|could not)|Keep signed validation|Partner sign-off/i);
+});

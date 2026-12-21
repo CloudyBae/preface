@@ -27,11 +27,12 @@ async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://localhost");
-      if (request.method === "POST" && (url.pathname === "/product" || url.pathname.startsWith("/engineer/"))) {
+      if (request.method === "POST" && (url.pathname === "/product" || url.pathname === "/workspace" || url.pathname.startsWith("/engineer/"))) {
         const body = [];
         for await (const chunk of request) body.push(chunk);
-        const engineer = url.pathname.startsWith("/engineer/");
-        const result = await fixture.call(JSON.parse(Buffer.concat(body).toString("utf8")), engineer ? { id: decodeURIComponent(url.pathname.slice("/engineer/".length)) } : undefined, engineer ? "engineer" : "product");
+        const engineer = url.pathname.startsWith("/engineer/") || url.pathname === "/workspace";
+        const issue = url.pathname.startsWith("/engineer/") ? { id: decodeURIComponent(url.pathname.slice("/engineer/".length)) } : undefined;
+        const result = await fixture.call(JSON.parse(Buffer.concat(body).toString("utf8")), issue, engineer ? "engineer" : "product");
         response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(result));
         return;
       }
@@ -47,8 +48,31 @@ async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
   return server;
 }
 
+function articles(snapshot: string) {
+  const lines = snapshot.split("\n");
+  return lines.flatMap((line, index) => {
+    const card = line.match(/- article(?: "([^"]*)")?.*?\bref=(e\d+)/);
+    if (!card) return [];
+    const indent = line.search(/\S/);
+    const children = lines.slice(index + 1);
+    const end = children.findIndex(child => child.search(/\S/) <= indent);
+    const body = end < 0 ? children : children.slice(0, end);
+    const actions = body.flatMap(child => {
+      const match = child.match(/- (?:link|button) "([^"]+)".*?\bref=(e\d+)/);
+      return match ? [{ name: match[1], ref: "@" + match[2] }] : [];
+    });
+    return [{ name: card[1], ref: "@" + card[2], content: body.join("\n"), actions }];
+  });
+}
+
+function articleActions(snapshot: string, title: string) {
+  const article = articles(snapshot).find(card => card.name === title);
+  if (!article) throw new Error("Missing article for " + title);
+  return article.actions;
+}
+
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -67,4 +91,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, backgroundOnly };
+module.exports = { openApp, backgroundOnly, articles, articleActions };

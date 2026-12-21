@@ -16,15 +16,19 @@ const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:a
 
 const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
 
+function projectId(jql: string) {
+  return jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+}
+
 function matchesAssociation(jql: string) {
-  const project = jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+  const project = projectId(jql);
   const keys = jql.match(/\bkey\s+in\s*\(([^)]+)\)/i)?.[1].split(",").map(key => key.trim().replaceAll('"', ""));
   if (!project || !keys) throw new Error("Expected a project and issue keys");
   return (issue: { key: string; fields: { project: { id: string } } }) =>
     issue.fields.project.id === project && keys.includes(issue.key);
 }
 
-function createForgeFixture(overrides: {requestJira?: Override} = {}) {
+function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: string[] | string[][]} = {}) {
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
   const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
@@ -47,8 +51,16 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
       } });
     }
     if (path.includes("/search/jql")) {
-      const { jql }: { jql: string } = JSON.parse(options.body);
-      if (jql.includes("openSprints")) return ok({ issues: [tickets[1]] });
+      const { jql, maxResults = 50 }: { jql: string; maxResults?: number } = JSON.parse(options.body);
+      if (/\bopenSprints\b/i.test(jql)) {
+        const filters = jql.replace(/\s+order\s+by\s+key(?:\s+(?:asc|desc))?\s*$/i, "").trim().split(/\s+and\s+/i);
+        if (filters.length !== 2 || !filters.some(term => /^project\s*=\s*(?:\d+|"\d+")$/i.test(term)) ||
+            !filters.some(term => /^sprint\s+in\s+openSprints\s*\(\s*\)$/i.test(term)))
+          throw new Error("Expected only a project and membership in open sprints");
+        const active = overrides.sprintKeys?.flat() ?? ["DEMO-2"];
+        const issues = tickets.filter(issue => issue.fields.project.id === projectId(jql) && active.includes(issue.key));
+        return ok({ issues: issues.slice(0, maxResults), isLast: issues.length <= maxResults });
+      }
       return ok({ issues: fixture.access ? tickets.filter(matchesAssociation(jql)) : [] });
     }
     const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];

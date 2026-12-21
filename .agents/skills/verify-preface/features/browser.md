@@ -13,6 +13,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Check the updated epic reason on two children. Distinguish project background from a ticket-specific reason. source: ui/src/main.tsx#App
 - Open a child whose commitment also links to its epic. Check for one copy marked Direct. source: ui/src/main.tsx#App
 - Move a ticket to a different parent. Refresh the open panel and check that neither the previous parent nor the shared grandparent contributes a reason. source: ui/src/main.tsx#App
+- Read each active task’s direct and inherited reasons. Keep unrelated plans out of Active sprints. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata. source: ui/src/main.tsx#Source
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
@@ -36,6 +37,8 @@ Compare the confirmed project objective with the linked sprint objective. Confir
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. While Jira checks the links, Product cannot open Edit or Review on the previous results. If the lookup fails, refresh after recovery and confirm that the linked reason returns and the warning clears.
+
+As an engineer, check the selected scope with one open sprint. Refresh after the fixture adds a second sprint. Active sprints should stay selected. Compare a task with a direct commitment and an epic requirement to a sibling that shares only the requirement. Follow each task to its Jira destination. With a source unavailable, check that only affected tasks flag the problem and other reasons stay readable.
 
 A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
 
