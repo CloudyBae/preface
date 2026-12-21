@@ -56,3 +56,38 @@ test("editing an epic commitment updates its children and leaves project backgro
   assert.ok(!panel.includes(direct));
   assert.doesNotMatch(panel, /External IDs|Partner validation window|Allow three weeks for partner validation/);
 });
+
+function ticketText() {
+  const words: string[] = [];
+  const entry: string[] = [];
+  const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (nodes.nextNode()) {
+    const parent = nodes.currentNode.parentElement;
+    if (!parent?.checkVisibility({ visibilityProperty: true }) || parent.closest('a, button, nav, [role="link"], [role="button"]')) continue;
+    const text = nodes.currentNode.textContent ?? "";
+    words.push(text);
+    if (parent.closest('article, [role="article"]')) entry.push(text);
+  }
+  return { panel: words.join(" "), entry: entry.join(" ") };
+}
+
+test("a link to both the child and its epic appears once as Direct", async (t) => {
+  const fixture = createForgeFixture();
+  const item = {
+    type: "Commitment", title: "Validate the partner release", why: "Keep the two-week partner test.",
+    status: "Confirmed", workScope: "linked", keys: "DEMO-1, DEMO-2",
+  };
+  assert.equal((await fixture.call({ action: "save", revision: 0, item })).saved, true);
+  const response = await fixture.call({}, { id: "23" }, "engineer");
+  assert.deepEqual(response.items.map((entry) => [entry.title, entry.origin]), [[item.title, "Direct"]]);
+
+  const { origin, session } = await openApp(t, fixture);
+  const engineer = session("engineer");
+  await engineer("open", origin + "/?engineer");
+  await engineer("wait", "--text", item.why);
+  const { panel, entry }: { panel: string; entry: string } = JSON.parse(await engineer("eval", "(" + ticketText.toString() + ")()"));
+  assert.equal(panel.split(item.title).length - 1, 1);
+  assert.ok(entry.includes(item.title));
+  assert.ok(entry.includes(item.why));
+  assert.deepEqual(entry.match(/\b(?:Direct|Project|From DEMO-\d+)\b/g), ["Direct"]);
+});

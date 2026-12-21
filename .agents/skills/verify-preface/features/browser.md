@@ -11,6 +11,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Create, edit, reload and remove objectives and HTTPS references with Confluence unavailable. source: ui/src/main.tsx#App
 - Compare the confirmed project objective, dated commitments and unscheduled plans. source: ui/src/main.tsx#App
 - Check the updated epic reason on two children. Distinguish project background from a ticket-specific reason. source: ui/src/main.tsx#App
+- Open a child whose commitment also links to its epic. Check for one copy marked Direct. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata. source: ui/src/main.tsx#Source
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
