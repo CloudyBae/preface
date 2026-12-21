@@ -10,7 +10,7 @@ type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
-export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; call: Call};
+export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; failNextWrite?: "before" | "after"; call: Call};
 export type Tools = {createForgeFixture: typeof createForgeFixture};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
@@ -60,7 +60,15 @@ function createForgeFixture(overrides: {requestJira?: Override; project?: boolea
     },
     set(key: string, value: State) {
       if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
+      if (fixture.failNextWrite === "before") {
+        fixture.failNextWrite = undefined;
+        throw new Error("simulated storage response failure");
+      }
       fixture.state = structuredClone(value);
+      if (fixture.failNextWrite === "after") {
+        fixture.failNextWrite = undefined;
+        throw new Error("simulated storage response failure");
+      }
     },
   };
   const api = { asUser: () => ({

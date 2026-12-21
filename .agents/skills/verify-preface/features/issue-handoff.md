@@ -26,6 +26,8 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 - Cancel the first Jira dialog. Create once on the second attempt and cancel confirmation. After reload the callback record contains one created issue, the commitment stays unlinked, and its revision stays the same.
 - The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. Once Product sees the updated entry, simulate a delay reading the new issue. Retry the same issue while Jira search remains unavailable. Both links should be saved, and the project view should hide the unverified entry.
 
+- Retry after a write fails before storage, then after a successful write whose acknowledgement never arrives. Each journey should open Jira once, link its returned issue once and leave other edits intact. Check that the retry after a lost acknowledgement does not advance the revision.
+
 ## Gotchas
 
 A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures supply Jira’s modal result and in-memory storage. The first case starts with an empty project and saves unlinked work through the form. The retry case starts with an existing link.
