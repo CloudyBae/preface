@@ -4,11 +4,10 @@ const { createForgeFixture }: import("../support/forge.cts").Tools = require("..
 const { openApp }: import("./support.cts").Tools = require("./support.cts");
 
 function checkObjectiveState(snapshot: string) {
-  const state = snapshot.split("\n").find(line => /objective/i.test(line) && /confirmed/i.test(line) && /project/i.test(line));
+  const state = snapshot.split("\n").find(line => /\bobjective\b/i.test(line) && /\bproject\b/i.test(line) &&
+    /unavailable|(?:cannot|can['’]t|unable to) (?:show|display|access|load|read)|(?:not|isn['’]t) (?:visible|available|shown)|\bno [^.]*objective (?:is )?(?:visible|available|shown)/i.test(line));
   assert.ok(state, snapshot);
-  assert.match(state, /\b(no|not|cannot|unavailable|unable)\b|(?:can|isn)['’]t/i);
-  assert.match(state, /visible|available|display|show|access|load|read/i);
-  assert.doesNotMatch(state, /yet|not been confirmed/i);
+  assert.doesNotMatch(state, /not been confirmed|yet/i);
 }
 
 test("Entire project leads with its confirmed objective and keeps customer commitments discoverable", async (t) => {
@@ -22,7 +21,7 @@ test("Entire project leads with its confirmed objective and keeps customer commi
     return fallback(path, options);
   } });
   assert.equal((await fixture.call({ action: "save", revision: 0, item: {
-    type: "Objective", title: "Project objective", why: "Automate catalog matching because teams reconcile manually.", keys: "", workScope: "project", status: "Confirmed", page: "55",
+    type: "Objective", title: "Reduce manual reconciliation", why: "Automate catalog matching because teams reconcile manually.", keys: "", workScope: "project", status: "Confirmed", page: "55",
   }})).saved, true);
   assert.equal((await fixture.call({ action: "save", revision: 1, item: {
     type: "Objective", title: "Linked objective", why: "Applies to the validation issue.", keys: "DEMO-1", workScope: "linked", status: "Confirmed",
@@ -57,7 +56,7 @@ test("Entire project leads with its confirmed objective and keeps customer commi
   const unavailable = await viewer("snapshot");
   checkObjectiveState(unavailable);
   assert.match(unavailable, /Northstar validation/);
-  assert.doesNotMatch(unavailable, /Project objective|Automate catalog matching|Example · v11/);
+  assert.doesNotMatch(unavailable, /Reduce manual reconciliation|Automate catalog matching|Example · v11/);
   fixture.sourceFailure = "none";
   await viewer("find", "role", "button", "click", "--name", "Refresh");
   await viewer("wait", "--text", "Automate catalog matching because teams reconcile manually.");
@@ -65,7 +64,7 @@ test("Entire project leads with its confirmed objective and keeps customer commi
   const articleText = (title: string) =>
     viewer("find", "role", "article", "text", "--name", title, "--exact");
   const projectObjective = await viewer("find", "first", "article", "text");
-  assert.match(projectObjective, /Project objective/);
+  assert.match(projectObjective, /Reduce manual reconciliation/);
   assert.match(projectObjective, /Example · v11/);
   assert.match(view, /Linked objective/);
   const northstar = await articleText("Northstar validation");
@@ -80,13 +79,13 @@ test("Entire project leads with its confirmed objective and keeps customer commi
   assert.match(northstar, /northstar\.example/);
   assert.match(northstar, /DEMO-1/);
   assert.ok(juniper.includes("Jan 15, " + (year + 1)), juniper);
-  assert.doesNotMatch(juniper, /past date/i);
+  assert.doesNotMatch(juniper, /past date|overdue|elapsed|expired|in the past|late\b/i);
   assert.match(juniper, /Target/);
   assert.doesNotMatch(juniper, /Confirmed/);
   assert.match(juniper, /The later launch begins automated imports\./);
   assert.match(juniper, /juniper\.example/);
   assert.match(juniper, /DEMO-5/);
-  async function follow(title: string, label: string, destination: string) {
+  async function follow(title: string, key: string, source: string) {
     const tree = await viewer("snapshot");
     const lines = tree.split("\n");
     const article = lines.findIndex(line => line.includes('article "' + title + '"'));
@@ -95,15 +94,18 @@ test("Entire project leads with its confirmed objective and keeps customer commi
     const children = lines.slice(article + 1);
     const end = children.findIndex(line => line.search(/\S/) <= indent);
     const controls = end < 0 ? children : children.slice(0, end);
-    const ref = controls.find(line => line.includes(label) && line.includes("ref="))?.match(/ref=(e\d+)/)?.[1];
-    assert.ok(ref, controls.join("\n"));
-    await viewer("click", "@" + ref);
-    assert.equal((await viewer("get", "text", "#bridge-destination")).trim(), destination);
+    const actions = controls.filter(line => /- (?:link|button) ".+"/.test(line));
+    async function checkDestination(isTicket: boolean, target: string) {
+      const ref = actions.find(line => line.includes(key) === isTicket)?.match(/ref=(e\d+)/)?.[1];
+      assert.ok(ref, actions.join("\n"));
+      await viewer("click", "@" + ref);
+      assert.equal((await viewer("get", "text", "#bridge-destination")).trim(), target);
+    }
+    await checkDestination(true, "/browse/" + key);
+    await checkDestination(false, source);
   }
-  await follow("Northstar validation", "northstar.example", "https://northstar.example/launch");
-  await follow("Northstar validation", "DEMO-1", "/browse/DEMO-1");
-  await follow("Juniper onboarding", "juniper.example", "https://juniper.example/plan");
-  await follow("Juniper onboarding", "DEMO-5", "/browse/DEMO-5");
+  await follow("Northstar validation", "DEMO-1", "https://northstar.example/launch");
+  await follow("Juniper onboarding", "DEMO-5", "https://juniper.example/plan");
   assert.match(decision, /Keep exceptions reviewable during rollout\./);
   assert.match(decision, /northstar\.example/);
   assert.match(unscheduled, /Keep this work visible without a date\./);
