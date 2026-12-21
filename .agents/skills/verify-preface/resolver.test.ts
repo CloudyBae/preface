@@ -51,7 +51,7 @@ function projectFixture() {
   const fixture = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/search/jql")) {
       const { jql } = JSON.parse(options.body);
-      if (jql.includes("openSprints")) {
+      if (/\bopenSprints\b/i.test(jql)) {
         if (sprint.mode === "denied") return { ok: false, status: 403 };
         return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
       }
@@ -140,8 +140,9 @@ test("sprint resolution distinguishes empty, truncated and unavailable results",
     assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, keys);
     if (mode === "normal") assert.equal(view.notice, "");
     if (mode === "truncated") assert.match(view.notice, /first page|partial/i);
-    if (mode === "denied") assert.match(view.notice, /unavailable.*Entire project/i);
-    if (mode === "empty") assert.match(view.notice, /no visible active sprint work.*Entire project/i);
+    if (mode === "denied") assert.match(view.notice, /sprint[^\n]*(?:unavailable|failed|could not)/i);
+    if (mode === "empty") assert.match(view.notice, /no (?:visible )?active sprint (?:work|issues|tasks)/i);
+    if (mode === "denied" || mode === "empty") assert.match(view.notice, /entire project/i);
   });
 });
 

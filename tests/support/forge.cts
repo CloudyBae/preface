@@ -53,7 +53,10 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
     if (path.includes("/search/jql")) {
       const { jql }: { jql: string } = JSON.parse(options.body);
       if (/\bopenSprints\b/i.test(jql)) {
-        if (!/\bsprint\s+in\s+openSprints\s*\(\s*\)/i.test(jql) || /\b(?:not|or)\b/i.test(jql)) throw new Error("Expected membership in open sprints for this project");
+        const filters = jql.split(/\border\s+by\b/i)[0].trim().split(/\s+and\s+/i);
+        if (filters.length !== 2 || !filters.some(term => /^project\s*=\s*(?:\d+|"\d+")$/i.test(term)) ||
+            !filters.some(term => /^sprint\s+in\s+openSprints\s*\(\s*\)$/i.test(term)))
+          throw new Error("Expected only a project and membership in open sprints");
         const active = overrides.sprintKeys?.flat() ?? ["DEMO-2"];
         return ok({ issues: tickets.filter((issue) => issue.fields.project.id === projectId(jql) && active.includes(issue.key)) });
       }
