@@ -159,6 +159,16 @@ test("a failed relevant source does not claim that the task has no rationale", {
   assert.doesNotMatch(unrelated, /source.*(?:unavailable|cannot|failed|could not)|Keep signed validation|Partner sign-off/i);
 });
 
+function coverageBeforeTasks() {
+  const notice = document.querySelector('[aria-label="Sprint results"]');
+  if (!notice?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  const box = notice.getBoundingClientRect();
+  const tasks = Array.from(document.querySelectorAll('button, a, [role="link"], [role="button"]'))
+    .filter(item => /\bDEMO-\d+\b/.test(item.getAttribute("aria-label") ?? item.textContent ?? ""));
+  return box.width > 0 && box.height > 0 && tasks.length > 0 &&
+    tasks.every(item => box.bottom <= item.getBoundingClientRect().top);
+}
+
 for (const [count, kind] of [[1, "continuing"], [50, "complete"], [51, "oversized"]] as const) {
   test(`sprint coverage is disclosed before work (${kind} page)`, async (t) => {
     const issues = Array.from({ length: count }, (_, index) => ({
@@ -195,14 +205,14 @@ for (const [count, kind] of [[1, "continuing"], [50, "complete"], [51, "oversize
       assert.match(snapshot.slice(0, first), status);
       const notice = await engineer("find", "role", "status", "text", "--name", "Sprint results", "--exact");
       assertSprintCoverage(notice, expected.length);
-      return notice.trim();
+      assert.equal(JSON.parse(await engineer("eval", "(" + coverageBeforeTasks.toString() + ")()")), true, notice);
     }
-    const visibleNotice = await checkCoverage(view);
+    await checkCoverage(view);
     await engineer("find", "role", "button", "click", "--name", "Entire project", "--exact");
     await checkSelection(engineer, "Entire project");
     const project = await engineer("snapshot");
     assert.doesNotMatch(project, status);
-    assert.ok(!(await engineer("get", "text", "body")).includes(visibleNotice), project);
+    assert.doesNotMatch(await engineer("get", "text", "body"), /\b(?:partial|incomplete|truncated)\b|\b\d+ (?:sprint )?issues?\b/i);
     assert.doesNotMatch(project, /\bDEMO-\d+\b/);
     await engineer("find", "role", "button", "click", "--name", "Active sprints", "--exact");
     await checkSelection(engineer);
