@@ -27,11 +27,11 @@ async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://localhost");
-      if (request.method === "POST" && ["/product", "/engineer"].includes(url.pathname)) {
+      if (request.method === "POST" && (url.pathname === "/product" || url.pathname.startsWith("/engineer/"))) {
         const body = [];
         for await (const chunk of request) body.push(chunk);
-        const engineer = url.pathname === "/engineer";
-        const result = await fixture.call(JSON.parse(Buffer.concat(body).toString("utf8")), engineer ? { id: "23" } : undefined, engineer ? "engineer" : "product");
+        const engineer = url.pathname.startsWith("/engineer/");
+        const result = await fixture.call(JSON.parse(Buffer.concat(body).toString("utf8")), engineer ? { id: decodeURIComponent(url.pathname.slice("/engineer/".length)) } : undefined, engineer ? "engineer" : "product");
         response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(result));
         return;
       }

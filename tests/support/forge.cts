@@ -16,20 +16,22 @@ const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:a
 
 const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
 
-function createForgeFixture(overrides: {requestJira?: Override} = {}) {
+function createForgeFixture(overrides: {requestJira?: Override; project?: boolean} = {}) {
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
   const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
     set state(next: State) { stored = next; }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
-  const ticket = {
-    key: "DEMO-2",
-    fields: {
-      project: { id: "12" },
-      parent: { key: "DEMO-1" },
-      summary: "Validate",
-      status: { name: "Open" },
-    },
-  };
+  const tickets = [
+    { id: "21", key: "DEMO-1", parent: "", summary: "Epic" },
+    { id: "23", key: "DEMO-2", parent: "DEMO-1", summary: "Validate" },
+    { id: "24", key: "DEMO-3", parent: "DEMO-1", summary: "Ship" },
+    { id: "25", key: "DEMO-4", parent: "DEMO-2", summary: "Follow-up" },
+    { id: "26", key: "DEMO-5", parent: "", summary: "Logging" },
+  ].map(({ id, key, parent, summary }) => ({ id, key, fields: {
+    project: { id: "12" }, parent: parent ? { key: parent } : undefined,
+    summary, status: { name: "Open" },
+  } }));
+  const byId = (id: string) => tickets.find((ticket) => ticket.id === id || ticket.key === id);
   function requestJira(path: string, options: RequestOptions) {
     if (path.includes("/mypermissions")) {
       return ok({ permissions: {
@@ -38,11 +40,14 @@ function createForgeFixture(overrides: {requestJira?: Override} = {}) {
       } });
     }
     if (path.includes("/search/jql")) {
-      if (JSON.parse(options.body).jql.includes("openSprints")) return ok({ issues: [ticket] });
-      return ok({ issues: fixture.access ? [ticket, { key: "DEMO-1" }] : [] });
+      if (JSON.parse(options.body).jql.includes("openSprints")) return ok({ issues: overrides.project ? tickets : tickets.slice(1, 2) });
+      return ok({ issues: fixture.access ? (overrides.project ? tickets : [tickets[1], { key: "DEMO-1" }]) : [] });
     }
-    if (/\/issue\/(?:23|DEMO-2)\?/.test(path)) return ok(ticket);
-    if (path.includes("/issue/DEMO-1?")) return ok({ ...ticket, key: "DEMO-1", fields: { ...ticket.fields, parent: null } });
+    const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];
+    if (issueId) {
+      const ticket = byId(issueId);
+      return ticket ? ok({ key: ticket.key, fields: ticket.fields }) : { ok: false, status: 404 };
+    }
     throw new Error("Unexpected test Jira request: " + path);
   }
   const kvs = {

@@ -140,6 +140,7 @@ function App() {
   const list = items.filter((x) =>
     current ? x.origin : !active || workScopeOf(x) === "project" || x.matches.length,
   );
+  const onlyBackground = list.length > 0 && list.every((item) => workScopeOf(item) === "project");
   const changed = list.filter((x): x is Review => x.source !== undefined && x.freshness === "Review needed");
   const entireProject = !current && !active;
   const objectives = list.filter(
@@ -410,6 +411,9 @@ function App() {
       </header>
       {alerts}
       {notice && <p>{notice}</p>}
+      {current && onlyBackground && data.associationStatus === "complete" && (
+        <p>No ticket-specific rationale is visible for this issue.</p>
+      )}
       {current && data.sourceStatus === "partial" && (
         <output>Some source pages could not be checked. Refresh to try again.</output>
       )}

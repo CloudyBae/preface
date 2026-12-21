@@ -194,7 +194,7 @@ test("issue panel retries a failed Jira association lookup while keeping indepen
   await engineer("wait", "--text", "Some issue links could not be checked");
   let panel = await engineer("snapshot");
   assert.match(panel, /Keep the launch plan intact\./);
-  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale|DEMO-1/);
+  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale|DEMO-1|No ticket-specific rationale/);
   failAssociations = false;
   await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--text", "Ticket only rationale.");

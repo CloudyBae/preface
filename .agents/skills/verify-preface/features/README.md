@@ -25,7 +25,7 @@ Each row names the evidence route. The hosted procedures specify the remaining r
 |---|---|---|---|
 | AT01 Fresh project and Jira-only CRUD | 01, 03, 07, 09 | browser, resolver | live-forge |
 | AT02 Portfolio, dates, status, decisions and sources | 01, 03, 07 | browser | live-forge |
-| AT03 Sibling scopes and shared edits | 01, 02, 04, 05 | resolver | live-forge |
+| AT03 Sibling scopes and shared edits | 01, 02, 04, 05 | browser, resolver | live-forge |
 | AT04 Direct precedence, moved issue and one-hop limit | 02, 05 | resolver | live-forge |
 | AT05 Sprint data completeness and fallback | 04, 10 | browser, resolver | live-forge |
 | AT06 Changed source and explicitly linked work | 04, 05, 06 | browser, resolver | live-forge |

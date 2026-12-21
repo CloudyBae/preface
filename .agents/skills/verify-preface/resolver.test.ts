@@ -100,6 +100,9 @@ test("denied writes preserve stored values and hidden issues are absent from cal
     assert.deepEqual((await fixture.call()).items, before.items);
   });
   await inSequence(["OTHER-1", "DEMO-999"], async (key) => {
+    const denied = await fixture.call({}, { id: key }, "engineer");
+    assert.ok(denied.error);
+    assert.equal(denied.items, undefined);
     assert.ok((await fixture.call({ action: "save", revision, item: draft("Foreign", { keys: key }) })).error);
     assert.deepEqual((await fixture.call()).items, before.items);
   });
