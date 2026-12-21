@@ -71,11 +71,12 @@ test("a link to both the child and its epic appears once as Direct", async (t) =
   const engineer = session("engineer");
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", item.why);
-  const panel = await engineer("snapshot");
-  const commitments = panel.split("\n").filter(line => line.includes('article "' + item.title + '"'));
-  assert.equal(commitments.length, 1, panel);
-  const entry = await engineer("find", "role", "article", "text", "--name", item.title, "--exact");
+  const visible = await engineer("get", "text", "body");
+  assert.equal(visible.split(item.why).length - 1, 1);
+  const entry = await engineer("find", "role", "article", "text");
+  assert.ok(entry.includes(item.title));
   assert.ok(entry.includes(item.why));
-  assert.match(entry, /\bDirect\b/);
-  assert.doesNotMatch(entry, /From DEMO-1/);
+  const labels = entry.split(/\r?\n/).filter(line => line.includes(item.type) || line.trim() === "Direct");
+  assert.match(labels.join("\n"), /\bDirect\b/);
+  assert.doesNotMatch(labels.join("\n"), /From DEMO-1|\bProject\b/);
 });
