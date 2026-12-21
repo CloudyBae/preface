@@ -40,6 +40,8 @@ Open Active sprints as an engineer. Check a task with a direct commitment and an
 
 A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
 
+Edit a linked commitment. Try an unsafe URL, a malformed issue key and a missing issue. Inspect the feedback, correct only the invalid fields and reload. Check the other proposed facts, the saved link and the removal confirmation against the intended commitment.
+
 ## Gotchas
 
 Personal-site navigation, native link destinations, installed permissions and the complete interaction-quality checks require the [hosted procedure](live-forge.md).
