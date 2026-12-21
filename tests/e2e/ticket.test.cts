@@ -1,10 +1,10 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, backgroundOnly }: import("./support.cts").Tools = require("./support.cts");
 
 test("editing an epic commitment updates its children and leaves project background on unrelated work", { timeout: 90000 }, async (t) => {
-  const fixture = createForgeFixture({ project: true });
+  const fixture = createForgeFixture();
   const title = "Partner validation window";
   const previous = "Allow two weeks for partner validation.";
   const updated = "Allow three weeks for partner validation.";
@@ -39,14 +39,14 @@ test("editing an epic commitment updates its children and leaves project backgro
     assert.match(panel, /Partner validation window/);
     assert.ok(!panel.includes(previous));
     assert.match(panel, /From DEMO-1/);
-    assert.doesNotMatch(panel, /No ticket-specific rationale/);
+    assert.doesNotMatch(panel, backgroundOnly);
   }));
   const unrelated = session("engineer-DEMO-5");
   await unrelated("open", origin + "/?engineer&issue=DEMO-5");
   await unrelated("wait", "--text", background);
   const panel = await unrelated("snapshot");
   assert.match(panel, /Migration objective/);
-  assert.match(panel, /No ticket-specific rationale/);
+  assert.match(panel, backgroundOnly);
   assert.doesNotMatch(panel, /Partner validation window|Allow three weeks for partner validation/);
 });
 
@@ -77,7 +77,7 @@ function requirement(key: string, title: string) {
 
 test("refresh follows a new immediate parent and excludes the grandparent", async (t) => {
   let parent = "DEMO-2";
-  const fixture = createForgeFixture({ project: true, requestJira(path, options, fallback) {
+  const fixture = createForgeFixture({ requestJira(path, options, fallback) {
     if (!path.includes("/issue/DEMO-4?")) return fallback(path, options);
     return { ok: true, json: () => ({
       key: "DEMO-4", fields: { project: { id: "12" }, summary: "Follow-up", parent: { key: parent } },
