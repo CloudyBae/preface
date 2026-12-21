@@ -71,7 +71,7 @@ function Source({ x }: { x: Item }) {
       {x.source.title} · v{x.source.version}
     </Link>
   ) : x.url ? (
-    <Link url={x.url}>{new URL(x.url).hostname}</Link>
+    <Link url={x.url}>External reference · {new URL(x.url).hostname}</Link>
   ) : null;
 }
 
@@ -147,18 +147,20 @@ function App() {
     current ? x.origin : !active || workScopeOf(x) === "project" || x.matches.length,
   );
   const changed = list.filter((x): x is Review => x.source !== undefined && x.freshness === "Review needed");
-  const hero =
-    list.find(
-      (x) =>
-        !x.restricted &&
-        x.type === "Objective" &&
-        x.status === "Confirmed" &&
-        x.keys.length,
-    ) ||
-    list.find(
-      (x) =>
-        x.type === "Objective" && !x.restricted && x.status === "Confirmed",
-    );
+  const entireProject = !current && !active;
+  const objectives = list.filter(
+    (x) => x.type === "Objective" && !x.restricted && x.status === "Confirmed",
+  );
+  const hero = entireProject
+    ? objectives.find((x) => workScopeOf(x) === "project")
+    : objectives.find((x) => x.keys.length > 0) || objectives[0];
+  const commitments = list
+    .filter((x) => x.type === "Commitment")
+    .sort((a, b) => (a.date || "z").localeCompare(b.date || "z"));
+  const priorities = list.filter(
+    (x) => x !== hero && !["Commitment", "Reference"].includes(x.type),
+  );
+  const sources = list.filter((x) => (x.url || x.page) && x.type !== "Reference");
   function create(x: Item) {
     if (creating || busy || x.keys.length >= 8) return;
     setCreating(true);
@@ -358,19 +360,24 @@ function App() {
     );
   function card(x: Item) {
     return (
-      <article key={x.id}>
-        <small>
-          {[showDate(x.date), x.type, x.status, x.origin, workScopeOf(x) === "unlinked" && "No work linked yet", x.owner]
+      <article key={x.id} aria-label={x.title}>
+        {entireProject && x.date && (
+          <time className="date" dateTime={x.date}>
+            {showDate(x.date)}
+            {x.type === "Commitment" && new Date(x.date + "T23:59:59.999") < new Date() && " · Past date"}
+          </time>
+        )}
+        <small className="card-meta">
+          {[!entireProject && showDate(x.date), x.type, x.status, x.origin, workScopeOf(x) === "unlinked" && "No work linked yet", x.owner]
             .filter(Boolean)
             .join(" · ")}
         </small>
         <h3>{x.title}</h3>
         <p>{x.why}</p>
-        <Source x={x} />
-        <div className="row">
-          {x.keys.map((k) => (
-            <Ticket key={k} k={k} />
-          ))}
+        {!entireProject && <Source x={x} />}
+        <div className="row references">
+          {entireProject && <Source x={x} />}
+          {x.keys.map((k) => <Ticket key={k} k={k} />)}
         </div>
         {tools(x)}
       </article>
@@ -385,7 +392,7 @@ function App() {
     ) : null;
   }
   return (
-    <main className={current ? "panel" : ""}>
+    <main className={current ? "panel" : active ? undefined : "project-view"}>
       <header>
         <h1>{current ? "Why this matters" : "Project context"}</h1>
         {!current && (
@@ -422,6 +429,9 @@ function App() {
         </p>
       )}
       {hero && <div className="hero">{card(hero)}</div>}
+      {entireProject && list.length > 0 && !hero && (
+        <output className="objective-state">No confirmed project objective is visible.</output>
+      )}
       {changed.map((x) => (
         <div key={x.id} className="notice">
           <strong>Source updated · {x.title}</strong> · v{x.reviewed} → v
@@ -461,40 +471,24 @@ function App() {
               ))}
             </section>
           )}
-          {section(
-            current ? "Applies to this ticket" : "Priorities & decisions",
-            list.filter(
-              (x) =>
-                x !== hero && !["Commitment", "Reference"].includes(x.type),
-            ),
-          )}
+          {entireProject
+            ? section("Commitments", commitments)
+            : section(current ? "Applies to this ticket" : "Priorities & decisions", priorities)}
         </div>
         <div>
-          {section(
-            "Commitments",
-            list
-              .filter((x) => x.type === "Commitment")
-              .sort((a, b) => (a.date || "z").localeCompare(b.date || "z")),
-          )}
-          {section(
-            "References",
-            list.filter((x) => x.type === "Reference"),
-          )}
-          {!current && (
+          {entireProject
+            ? section("Priorities & decisions", priorities)
+            : section("Commitments", commitments)}
+          {section("References", list.filter((x) => x.type === "Reference"))}
+          {!current && sources.length > 0 && (
             <section>
-              <h2>Knowledge</h2>
-              {!list.some((x) => x.url || x.page) && (
-                <p>Attach a Confluence ID or external link to any item.</p>
-              )}
-              {list
-                .filter((x) => x.url || x.page)
-                .map((x) => (
-                  <article key={x.id}>
-                    <b>{x.title}</b>
-                    <br />
-                    <Source x={x} />
-                  </article>
-                ))}
+              <h2>Supporting sources</h2>
+              {sources.map((x) => (
+                <article key={x.id}>
+                  <b>{x.title}</b>
+                  <div className="row references"><Source x={x} /></div>
+                </article>
+              ))}
             </section>
           )}
         </div>

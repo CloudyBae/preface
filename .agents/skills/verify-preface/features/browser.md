@@ -9,6 +9,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 
 - Switch sprint and project scope, edit entries and inspect source updates. source: ui/src/main.tsx#App
 - Create, edit, reload and remove objectives and HTTPS references with Confluence unavailable. source: ui/src/main.tsx#App
+- Compare the confirmed project objective, dated commitments and unscheduled plans. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata. source: ui/src/main.tsx#Source
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
@@ -24,6 +25,10 @@ Preconditions: Installed browser and dependencies, with a passing doctor.
 Run `.agents/skills/verify-preface/verify.mts drive browser`. Read the browser log for the specific interactions and assertions executed. For confirmation across roles also run `.agents/skills/verify-preface/verify.mts drive issue-handoff`.
 
 With Confluence unavailable, replace the HTTPS reference and reload Entire project. Check that only the new destination appears. After removal, reload and confirm that both the entry and its link are gone.
+
+Compare the confirmed project objective with the linked sprint objective. Confirm that a customer outside the active sprint appears in Entire project. Open each customer’s source and Jira issue and check both destinations. Undated commitments should follow the dated work.
+
+Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. While Jira checks the links, Product cannot open Edit or Review on the previous results. If the lookup fails, refresh after recovery and confirm that the linked reason returns and the warning clears.
 

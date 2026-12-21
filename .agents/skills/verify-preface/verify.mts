@@ -65,10 +65,12 @@ function snapshot(dir: string) {
   return identity.digest('hex');
 }
 function suites(feature: Feature, dir: string) {
-  if (feature === 'browser') return [skill + '/browser.test.ts'];
-  if (feature === 'issue-handoff') return ['tests/e2e/handoff.test.cts'];
-  return ['tests/unit', 'tests'].flatMap(folder => readdirSync(join(dir, folder))
-    .filter(file => file.endsWith('.test.cts')).toSorted().map(file => folder + '/' + file)).concat(skill + '/resolver.test.ts');
+  const testsIn = (folder: string) => readdirSync(join(dir, folder))
+    .filter(file => file.endsWith('.test.cts')).toSorted().map(file => folder + '/' + file);
+  const handoff = 'tests/e2e/handoff.test.cts';
+  if (feature === 'issue-handoff') return [handoff];
+  if (feature === 'browser') return [skill + '/browser.test.ts', ...testsIn('tests/e2e').filter(file => file !== handoff)];
+  return [...testsIn('tests/unit'), ...testsIn('tests'), skill + '/resolver.test.ts'];
 }
 function execute(dir: string, destination: string, args: string[], isTest: boolean) {
   const proc = run(args[0], args.slice(1), dir);
