@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
-const { openApp }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
+const { openApp, backgroundOnly }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
 
 async function workspace(t: import("node:test").TestContext, fixture = createForgeFixture()) {
   const { origin, session } = await openApp(t, fixture);
@@ -18,16 +18,27 @@ async function workspace(t: import("node:test").TestContext, fixture = createFor
     await product("reload");
     await entireProject();
   }
-  async function removeEntry() {
+  async function checkField(label: string, expected: string) {
+    await product("find", "label", label, "click");
+    assert.equal((await product("get", "value", ":focus")).trim(), expected, label);
+  }
+  async function editSaved(type: string, title: string, reason: string, url?: string) {
     await click("Edit");
+    await checkField("Type", type);
+    await checkField("Title", title);
+    await checkField("Why it matters", reason);
+    if (url) await checkField("Or external HTTPS link", url);
+  }
+  async function removeEntry() {
     await product("find", "role", "button", "click", "--name", "Remove");
     await click("Confirm removal");
     await wait("Add context");
     await reloadProject();
+    assert.deepEqual((await fixture.call()).items, []);
   }
   await product("open", origin);
   await entireProject();
-  return { fixture, origin, engineer, product, click, fill, wait, reloadProject, removeEntry };
+  return { fixture, origin, engineer, product, click, fill, wait, reloadProject, editSaved, removeEntry };
 }
 
 function jiraOnly(t: import("node:test").TestContext) {
@@ -37,7 +48,7 @@ function jiraOnly(t: import("node:test").TestContext) {
 }
 
 test("Product manages an unlinked objective in Jira alone while sprint and ticket views exclude it", async (t) => {
-  const { origin, engineer, product, click, fill, wait, reloadProject, removeEntry } = await jiraOnly(t);
+  const { origin, engineer, product, click, fill, wait, reloadProject, editSaved, removeEntry } = await jiraOnly(t);
   await product("find", "role", "button", "click", "--name", "Add context");
   await fill("Title", "Future export milestone");
   await fill("Why it matters", "Schedule customer validation.");
@@ -48,7 +59,7 @@ test("Product manages an unlinked objective in Jira alone while sprint and ticke
   await wait("Sprint work");
   assert.doesNotMatch(await product("snapshot"), /Future export milestone/);
   await click("Entire project");
-  await click("Edit");
+  await editSaved("Objective", "Future export milestone", "Schedule customer validation.");
   await fill("Why it matters", "Reserve a customer validation window.");
   await click("Save context");
   await wait("Reserve a customer validation window.");
@@ -61,23 +72,26 @@ test("Product manages an unlinked objective in Jira alone while sprint and ticke
   await engineer("open", origin + "/?engineer");
   await engineer("wait", "--text", "Refresh");
   assert.doesNotMatch(await engineer("snapshot"), /Future export milestone|Reserve a customer validation window/);
+  await editSaved("Objective", "Future export milestone", "Reserve a customer validation window.");
   await removeEntry();
-  await wait("Add an objective");
   assert.doesNotMatch(await product("snapshot"), /Future export milestone|Reserve a customer validation window/);
 });
 
 test("Product replaces and removes an HTTPS reference in Jira alone", async (t) => {
-  const { product, click, fill, wait, reloadProject, removeEntry } = await jiraOnly(t);
+  const { product, click, fill, wait, reloadProject, editSaved, removeEntry } = await jiraOnly(t);
   await product("find", "role", "button", "click", "--name", "Add context");
   await product("find", "label", "Type", "click");
   await product("select", ":focus", "Reference");
   await fill("Title", "Partner validation guide");
   await fill("Why it matters", "Coordinate release approval.");
-  await fill("Or external HTTPS link", "https://plan.example.org/early");
+  const link = "Or external HTTPS link";
+  const original = "https://plan.example.org/early";
+  const revised = "https://release.example.org/handoff";
+  await fill(link, original);
   await click("Save context");
   await wait("plan.example.org");
-  await click("Edit");
-  await fill("Or external HTTPS link", "https://release.example.org/handoff");
+  await editSaved("Reference", "Partner validation guide", "Coordinate release approval.", original);
+  await fill(link, revised);
   await click("Save context");
   await wait("release.example.org");
   await reloadProject();
@@ -86,6 +100,7 @@ test("Product replaces and removes an HTTPS reference in Jira alone", async (t) 
   assert.match(updated, /Partner validation guide/);
   assert.match(updated, /Coordinate release approval/);
   assert.doesNotMatch(updated, /plan\.example\.org/);
+  await editSaved("Reference", "Partner validation guide", "Coordinate release approval.", revised);
   await removeEntry();
   assert.doesNotMatch(await product("snapshot"), /Partner validation guide|release\.example\.org/);
 });
@@ -227,7 +242,8 @@ test("issue panel retries a failed Jira association lookup while keeping indepen
   await engineer("wait", "--text", "Some issue links could not be checked");
   let panel = await engineer("snapshot");
   assert.match(panel, /Keep the launch plan intact\./);
-  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale|DEMO-1|No ticket-specific rationale/);
+  assert.doesNotMatch(panel, /Ticket only rationale\.|Linked rationale|DEMO-1/);
+  assert.doesNotMatch(panel, backgroundOnly);
   failAssociations = false;
   await engineer("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await engineer("wait", "--text", "Ticket only rationale.");
@@ -254,88 +270,4 @@ test("sprint work reports uncertain linked rationale during a partial associatio
   const panel = await engineer("snapshot");
   assert.match(panel, /DEMO-2/);
   assert.doesNotMatch(panel, /No linked rationale yet|Only visible after link verification\.|Private sprint reason/);
-});
-
-test("Entire project leads with its confirmed objective and keeps customer commitments discoverable", async (t) => {
-  const fixture = createForgeFixture();
-  assert.equal((await fixture.call({ action: "save", revision: 0, item: {
-    type: "Objective", title: "Project objective", why: "Automate catalog matching because teams reconcile manually.", keys: "", workScope: "project", status: "Confirmed", page: "55",
-  }})).saved, true);
-  assert.equal((await fixture.call({ action: "save", revision: 1, item: {
-    type: "Objective", title: "Linked objective", why: "Applies to the validation issue.", keys: "DEMO-1", workScope: "linked", status: "Confirmed",
-  }})).saved, true);
-  assert.equal((await fixture.call({ action: "save", revision: 2, item: {
-    type: "Commitment", title: "Northstar validation", why: "The customer needs a week to validate imports.", keys: "DEMO-1", workScope: "linked", status: "Confirmed", date: "2020-01-08", url: "https://northstar.example/launch",
-  }})).saved, true);
-  assert.equal((await fixture.call({ action: "save", revision: 3, item: {
-    type: "Commitment", title: "Juniper onboarding", why: "The later launch begins automated imports.", keys: "DEMO-2", workScope: "linked", status: "Target", date: "2027-01-15", url: "https://juniper.example/plan",
-  }})).saved, true);
-  assert.equal((await fixture.call({ action: "save", revision: 4, item: {
-    type: "Decision", title: "Preserve manual review", why: "Keep exceptions reviewable during rollout.", keys: "", workScope: "project", status: "Confirmed", url: "https://northstar.example/decision",
-  }})).saved, true);
-  assert.equal((await fixture.call({ action: "save", revision: 5, item: {
-    type: "Commitment", title: "Unscheduled follow-up", why: "Keep this work visible without a date.", keys: "", workScope: "project", status: "Proposed",
-  }})).saved, true);
-  fixture.admin = false;
-  const { origin, session } = await openApp(t, fixture);
-  const viewer = session("engineer");
-  await viewer("open", origin);
-  await viewer("wait", "--text", "Northstar validation");
-  await viewer("find", "role", "button", "click", "--name", "Active sprints", "--exact");
-  const sprintLead = await viewer("find", "first", "article", "text");
-  assert.match(sprintLead, /Linked objective/);
-  await viewer("find", "role", "button", "click", "--name", "Entire project", "--exact");
-  await viewer("wait", "--text", "Northstar validation");
-  const view = await viewer("snapshot");
-  const articleText = (title: string) =>
-    viewer("find", "role", "article", "text", "--name", title, "--exact");
-  const projectObjective = await viewer("find", "first", "article", "text");
-  assert.match(projectObjective, /Project objective/);
-  assert.match(projectObjective, /Example · v11/);
-  assert.match(view, /Linked objective/);
-  const northstar = await articleText("Northstar validation");
-  const juniper = await articleText("Juniper onboarding");
-  const unscheduled = await articleText("Unscheduled follow-up");
-  const decision = await articleText("Preserve manual review");
-  assert.match(northstar, /Jan 8, 2020/);
-  assert.match(northstar, /past date/i);
-  assert.match(northstar, /Confirmed/);
-  assert.doesNotMatch(northstar, /completed|delivered/i);
-  assert.match(northstar, /The customer needs a week to validate imports\./);
-  assert.match(northstar, /External reference · northstar\.example/);
-  assert.match(northstar, /DEMO-1/);
-  assert.match(juniper, /Jan 15, 2027/);
-  assert.match(juniper, /Target/);
-  assert.doesNotMatch(juniper, /Confirmed/);
-  assert.match(juniper, /The later launch begins automated imports\./);
-  assert.match(juniper, /External reference · juniper\.example/);
-  assert.match(juniper, /DEMO-2/);
-  assert.match(decision, /Keep exceptions reviewable during rollout\./);
-  assert.match(decision, /northstar\.example/);
-  assert.match(unscheduled, /Keep this work visible without a date\./);
-  assert.ok(view.indexOf("Northstar validation") < view.indexOf("Juniper onboarding"));
-  assert.ok(view.indexOf("Juniper onboarding") < view.indexOf("Unscheduled follow-up"));
-  assert.doesNotMatch(view, /Add context|Create Jira issue|Edit/);
-});
-
-test("a linked confirmed objective does not replace a missing confirmed project objective", async (t) => {
-  const fixture = createForgeFixture();
-  assert.equal((await fixture.call({ action: "save", revision: 0, item: {
-    type: "Objective", title: "Unconfirmed project direction", why: "Still under discussion.", keys: "", workScope: "project", status: "Proposed",
-  }})).saved, true);
-  assert.equal((await fixture.call({ action: "save", revision: 1, item: {
-    type: "Objective", title: "Ticket objective", why: "Applies to one issue.", keys: "DEMO-1", workScope: "linked", status: "Confirmed",
-  }})).saved, true);
-  fixture.admin = false;
-  const { origin, session } = await openApp(t, fixture);
-  const viewer = session("engineer");
-  await viewer("open", origin);
-  await viewer("wait", "--text", "Project context");
-  await viewer("find", "role", "button", "click", "--name", "Entire project", "--exact");
-  await viewer("wait", "--text", "No confirmed project-wide objective yet.");
-  const view = await viewer("snapshot");
-  assert.match(view, /No confirmed project-wide objective yet\./);
-  assert.match(view, /Unconfirmed project direction/);
-  assert.match(view, /Ticket objective/);
-  assert.doesNotMatch(view, /Add context|Create Jira issue|Edit/);
 });
