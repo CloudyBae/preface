@@ -1,6 +1,6 @@
-const test = require("node:test"),
-  assert = require("node:assert/strict");
-const { clean, relation, freshness } = require("../../src/rules");
+const { test }: typeof import("node:test") = require("node:test");
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
+const { clean, relation, freshness }: import("../../src/rules.ts").RuleFunctions = require("../../src/rules.ts");
 const sample = {
   type: "Commitment",
   title: "Release API",

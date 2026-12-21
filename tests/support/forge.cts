@@ -1,0 +1,89 @@
+type Entry = { id: string; title: string; keys: string[]; type: string; workScope?: string; reviewed?: number; why: string; status: string; page?: string };
+type State = {revision: number; items: Entry[]};
+type RequestOptions = {body: string};
+type Response = {ok: boolean; status?: number; json?: () => unknown};
+type Jira = (path: string, options: RequestOptions) => Response;
+type Override = (path: string, options: RequestOptions, fallback: Jira) => Response;
+type View = {items: (Entry & {matches: string[]; origin: string; source?: {title: string}; restricted?: boolean; url?: string; freshness?: string})[]; notice: string; sprint: {key: string}[]};
+type Mutation = {saved?: boolean; error?: string};
+type Call = {
+  (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;
+  (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
+};
+export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; call: Call};
+export type Tools = {createForgeFixture: typeof createForgeFixture};
+const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
+
+const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
+
+function createForgeFixture(overrides: {requestJira?: Override} = {}) {
+  const caller = new AsyncLocalStorage<string>();
+  let stored: State | undefined;
+  const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
+    set state(next: State) { stored = next; }, admin: true, browse: true, access: true, version: 11 };
+  const ticket = {
+    key: "DEMO-2",
+    fields: {
+      project: { id: "12" },
+      parent: { key: "DEMO-1" },
+      summary: "Validate",
+      status: { name: "Open" },
+    },
+  };
+  function requestJira(path: string, options: RequestOptions) {
+    if (path.includes("/mypermissions")) {
+      return ok({ permissions: {
+        BROWSE_PROJECTS: { havePermission: fixture.browse },
+        ADMINISTER_PROJECTS: { havePermission: fixture.admin && caller.getStore() === "product" },
+      } });
+    }
+    if (path.includes("/search/jql")) {
+      if (JSON.parse(options.body).jql.includes("openSprints")) return ok({ issues: [ticket] });
+      return ok({ issues: fixture.access ? [ticket, { key: "DEMO-1" }] : [] });
+    }
+    if (/\/issue\/(?:23|DEMO-2)\?/.test(path)) return ok(ticket);
+    if (path.includes("/issue/DEMO-1?")) return ok({ ...ticket, key: "DEMO-1", fields: { ...ticket.fields, parent: null } });
+    throw new Error("Unexpected test Jira request: " + path);
+  }
+  const kvs = {
+    get(key: string) {
+      if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
+      return structuredClone(stored);
+    },
+    set(key: string, value: State) {
+      if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
+      fixture.state = structuredClone(value);
+    },
+  };
+  const api = { asUser: () => ({
+    requestJira: overrides.requestJira ? (path: string, options: RequestOptions) => overrides.requestJira?.(path, options, requestJira) : requestJira,
+    requestConfluence(path: string) {
+      if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
+      return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
+    },
+  }) };
+  const NodeModule: typeof import("node:module") = require("node:module");
+  const injected = new Map<string, unknown>([
+    [require.resolve("@forge/kvs"), { kvs }],
+    [require.resolve("@forge/api"), { route: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values), default: api }],
+  ]);
+  const entry = require.resolve("../../src/index.ts");
+  const original = new Map([entry, ...injected.keys()].map((id) => [id, require.cache[id]]));
+  try {
+    for (const [id, exports] of injected) require.cache[id] = Object.assign(new NodeModule(id), { filename: id, loaded: true, exports });
+    delete require.cache[entry];
+    const { handler } = require(entry);
+    fixture.call = (payload = {}, issue?: {id: string}, role = "product") => caller.run(role, () => handler({
+      context: { extension: { project: { id: "12" }, issue } },
+      call: { functionKey: "workspace", payload },
+    }, { principal: { accountId: role } }));
+  } finally {
+    for (const [id, previous] of original) {
+      if (previous) require.cache[id] = previous;
+      else delete require.cache[id];
+    }
+  }
+  return fixture;
+}
+
+module.exports = { createForgeFixture };

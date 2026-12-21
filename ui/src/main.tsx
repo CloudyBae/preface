@@ -1,8 +1,11 @@
+import type { ChangeEvent, ReactNode } from "react";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
-import { workScopeOf } from "../../src/work-scope.mts";
+import { workScopeOf } from "../../src/shared/work-scope.ts";
+import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
+import type { WorkScope } from "../../src/shared/work-scope.ts";
 import "./style.css";
 
 const blank = {
@@ -17,14 +20,37 @@ const blank = {
   page: "",
   url: "",
 };
-const showDate = (s) =>
+type Draft = typeof blank & { id?: string; confirm?: boolean };
+interface Item extends Partial<Omit<Draft, "keys" | "workScope">> {
+  id: string;
+  title: string;
+  why: string;
+  type: string;
+  keys: string[];
+  workScope?: WorkScope;
+  origin: string;
+  matches: string[];
+  restricted?: boolean;
+  source?: { title: string; version: number };
+  freshness?: string;
+  reviewed?: number;
+}
+type Workspace = Omit<ResolverWorkspace, "items"> & { items: Item[] };
+interface Pending { id: string; title: string; issueIds: string[]; projectWide: boolean }
+type Change =
+  | { action: "save"; item: Draft; id?: string }
+  | { action: "remove"; id: string }
+  | { action: "linkCreated"; id: string; issueIds: string[] }
+  | { action: "review"; id: string; version: number };
+type Review = Item & { source: NonNullable<Item["source"]> };
+const showDate = (s?: string) =>
   s &&
   new Date(s + "T12:00:00").toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
-function Link({ url, children }) {
+function Link({ url, children }: { url: string; children: ReactNode }) {
   return (
     <button
       className="link"
@@ -36,11 +62,11 @@ function Link({ url, children }) {
     </button>
   );
 }
-function Ticket({ k }) {
+function Ticket({ k }: { k: string }) {
   return <Link url={"/browse/" + k}>{k}</Link>;
 }
-function Source({ x }) {
-  return x.page ? (
+function Source({ x }: { x: Item }) {
+  return x.page && x.source ? (
     <Link url={"/wiki/pages/viewpage.action?pageId=" + x.page}>
       {x.source.title} · v{x.source.version}
     </Link>
@@ -50,38 +76,40 @@ function Source({ x }) {
 }
 
 function App() {
-  const [data, set] = useState(),
+  const [data, set] = useState<Workspace>(),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
-    [draft, edit] = useState(),
-    [review, inspect] = useState(),
-    [pending, confirmLink] = useState(),
+    [draft, edit] = useState<Draft | null>(null),
+    [review, inspect] = useState<Review | null>(null),
+    [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
     [scope, choose] = useState("auto");
-  async function run(change) {
+  async function run(change?: Change) {
     wait(true);
     fail("");
     try {
-      if (change) {
-        const result = await invoke("workspace", {
+      if (change && data) {
+        const response = await invoke<{ saved: true } | { error: string }>("workspace", {
           ...change,
           revision: data.revision,
         });
-        if (result.error) throw Error(result.error);
+        const result = "body" in response ? response.body : response;
+        if ("error" in result) throw new Error(result.error);
         edit(null);
         inspect(null);
         confirmLink(null);
       }
-      const result = await invoke("workspace", { action: "load" });
-      if (result.error) {
+      const response = await invoke<ResolverWorkspace | { error: string }>("workspace", { action: "load" });
+      const result = "body" in response ? response.body : response;
+      if ("error" in result) {
         confirmLink(null);
         set(undefined);
-        throw Error(result.error);
+        throw new Error(result.error);
       }
-      if (pending && (!result.admin || !result.items.some((item) => item.id === pending.id && !item.restricted))) confirmLink(null);
+      if (pending && (!result.admin || !result.items.some((item) => item.id === pending.id && !("restricted" in item && item.restricted)))) confirmLink(null);
       set(result);
     } catch (e) {
-      fail(e.message || "Check Forge logs and site permissions.");
+      fail((e instanceof Error && e.message) || "Check Forge logs and site permissions.");
     } finally {
       wait(false);
     }
@@ -107,7 +135,7 @@ function App() {
   const list = items.filter((x) =>
     current ? x.origin : !active || workScopeOf(x) === "project" || x.matches.length,
   );
-  const changed = list.filter((x) => x.freshness === "Review needed");
+  const changed = list.filter((x): x is Review => x.source !== undefined && x.freshness === "Review needed");
   const hero =
     list.find(
       (x) =>
@@ -120,25 +148,25 @@ function App() {
       (x) =>
         x.type === "Objective" && !x.restricted && x.status === "Confirmed",
     );
-  function create(x) {
+  function create(x: Item) {
     if (creating || busy || x.keys.length >= 8) return;
     setCreating(true);
     fail("");
     createJiraWork(project, (issueIds) => {
       setCreating(false);
       if (issueIds.length) confirmLink({ id: x.id, title: x.title, issueIds, projectWide: workScopeOf(x) === "project" });
-    }).catch((error) => {
+    }).catch((error: unknown) => {
       setCreating(false);
-      fail(error.message);
+      fail(error instanceof Error ? error.message : "Issue creation failed.");
     });
   }
   const alerts = error && <p role="alert">{error}</p>;
-  const tools = (x) =>
+  const tools = (x: Item) =>
     !current &&
     admin &&
     !x.restricted && (
       <div className="row">
-        <button onClick={() => edit({ ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
+        <button onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
           Edit
         </button>
         <button disabled={creating || busy || x.keys.length >= 8} onClick={() => create(x)}>Create Jira issue</button>
@@ -157,10 +185,10 @@ function App() {
     </main>
   );
   if (draft) {
-    const field = (k, label, options, type = "text") => {
+    const field = (k: keyof typeof blank, label: string, options?: string[] | null, type = "text") => {
       const props = {
         value: draft[k],
-        onChange: (e) => edit({ ...draft, [k]: e.target.value }),
+        onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => edit({ ...draft, [k]: e.target.value }),
         required: ["title", "why"].includes(k),
       };
       return (
@@ -173,7 +201,7 @@ function App() {
               ))}
             </select>
           ) : k === "why" ? (
-            <textarea {...props} maxLength="400" />
+            <textarea {...props} maxLength={400} />
           ) : (
             <input {...props} type={type} />
           )}
@@ -237,11 +265,11 @@ function App() {
                 Remove…
               </button>
             )}
-            {draft.confirm && (
+            {draft.confirm && draft.id && (
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => run({ action: "remove", id: draft.id })}
+                onClick={() => draft.id && run({ action: "remove", id: draft.id })}
               >
                 Confirm removal
               </button>
@@ -304,7 +332,7 @@ function App() {
         </button>
       </main>
     );
-  function card(x) {
+  function card(x: Item) {
     return (
       <article key={x.id}>
         <small>
@@ -324,7 +352,7 @@ function App() {
       </article>
     );
   }
-  function section(name, rows) {
+  function section(name: string, rows: Item[]) {
     return rows.length > 0 ? (
       <section>
         <h2>{name}</h2>
@@ -444,4 +472,6 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing Preface root element.");
+createRoot(root).render(<App />);

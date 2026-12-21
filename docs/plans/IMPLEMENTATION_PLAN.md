@@ -76,7 +76,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 - **Behavior change:** Return an explicit partial status from the ticket reader when a page lookup fails; render the status alongside the remaining authorized context.
 - **Implementation:**
   - Exercise the current path first. Limit changes to the parts that fail the following check.
-  - Resolver response and rendered panel; unchanged storage. Start in [context.test.cjs](../../tests/context.test.cjs).
+  - Resolver response and rendered panel; unchanged storage. Start in [context.test.cts](../../tests/context.test.cts).
 - **Acceptance criteria:**
   - With one failed page lookup, the engineer still sees the independent commitment and an explicit partial result without protected page details.
 - **Depends on:** Existing ticket panel.
@@ -85,7 +85,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -132,7 +132,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -179,7 +179,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -226,7 +226,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `ui/src/main.jsx`, `ui/src/style.css`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `ui/src/main.tsx`, `ui/src/style.css`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -274,7 +274,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `src/work-scope.mts`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `src/shared/work-scope.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -321,7 +321,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `src/work-scope.mts`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `src/shared/work-scope.ts`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -368,7 +368,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `src/work-scope.mts`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `src/shared/work-scope.ts`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -415,7 +415,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -462,7 +462,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -509,7 +509,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -556,7 +556,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/work-scope.mts`, `ui/src/main.jsx`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/shared/work-scope.ts`, `ui/src/main.tsx`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -604,7 +604,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `ui/src/create-jira-work.ts`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `ui/src/create-jira-work.ts`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -651,7 +651,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `ui/src/create-jira-work.ts`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `ui/src/create-jira-work.ts`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -698,7 +698,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `ui/src/create-jira-work.ts`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `ui/src/create-jira-work.ts`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -745,7 +745,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/work-scope.mts`, `ui/src/create-jira-work.ts`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/shared/work-scope.ts`, `ui/src/create-jira-work.ts`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -792,7 +792,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `ui/src/main.jsx`, `docs/DEMO.md`, `ACCEPTANCE_CRITERIA.md`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `ui/src/main.tsx`, `docs/DEMO.md`, `ACCEPTANCE_CRITERIA.md`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -839,7 +839,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -886,7 +886,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `ui/src/main.jsx`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `ui/src/main.tsx`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -933,7 +933,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -980,7 +980,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1027,7 +1027,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1074,7 +1074,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1121,7 +1121,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `ui/src/main.jsx`, `ui/src/create-jira-work.ts`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `ui/src/main.tsx`, `ui/src/create-jira-work.ts`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1168,7 +1168,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `ui/src/main.jsx`, `ui/src/style.css`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `ui/src/main.tsx`, `ui/src/style.css`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1216,7 +1216,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `tests/context.test.cjs`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `tests/context.test.cts`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1265,7 +1265,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `manifest.yml`, `docs/SETUP.md`, `docs/DEMO.md`, `src/read-issue-context.mts`, `src/issue-context.mts`, `tests/context.test.cjs`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `manifest.yml`, `docs/SETUP.md`, `docs/DEMO.md`, `src/read-issue-context.mts`, `src/issue-context.mts`, `tests/context.test.cts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1360,7 +1360,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `ui/src/main.jsx`, `tests/context.test.cjs`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `ui/src/main.tsx`, `tests/context.test.cts`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1408,7 +1408,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `src/work-scope.mts`, `tests/context.test.cjs`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `src/shared/work-scope.ts`, `tests/context.test.cts`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1455,7 +1455,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `tests/context.test.cjs`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `tests/context.test.cts`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1504,7 +1504,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `tests/context.test.cjs`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `tests/context.test.cts`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1552,7 +1552,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `tests/context.test.cjs`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `tests/context.test.cts`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1599,7 +1599,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `tests/context.test.cjs`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `tests/context.test.cts`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1647,7 +1647,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/read-issue-context.mts`, `tests/context.test.cjs`, `docs/DEMO.md`, `ACCEPTANCE_CRITERIA.md`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/read-issue-context.mts`, `tests/context.test.cts`, `docs/DEMO.md`, `ACCEPTANCE_CRITERIA.md`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1696,7 +1696,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 <details>
 <summary>Agent execution details</summary>
 
-**Implementation writable files:** `src/index.js`, `src/rules.js`, `tests/context.test.cjs`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
+**Implementation writable files:** `src/index.ts`, `src/rules.ts`, `tests/context.test.cts`, `src/issue-context.mts`, `src/read-issue-context.mts`. Read the root `AGENTS.md` first.
 
 **Do not change:** Existing app identity, visibility rules and stored scope compatibility.
 
@@ -1776,7 +1776,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 ## Evidence And Decisions
 
-Six resolver/rule tests, TypeScript checking, the Vite build and a synthetic-browser Product handoff passed at the earlier baseline. The [resolver](../../src/index.js) filters ticket results. The [manifest](../../manifest.yml) has a placeholder app ID and no MCP action. Preserve the Product-admin and engineer-reader demo roles, the three work scopes and legacy project-wide entries. New or materially changed application logic uses TypeScript.
+Six resolver/rule tests, TypeScript checking, the Vite build and a synthetic-browser Product handoff passed at the earlier baseline. The [resolver](../../src/index.ts) filters ticket results. The [manifest](../../manifest.yml) has a placeholder app ID and no MCP action. Preserve the Product-admin and engineer-reader demo roles, the three work scopes and legacy project-wide entries. New or materially changed application logic uses TypeScript.
 
 ## Host Field Dependencies
 

@@ -7,6 +7,7 @@ Preface brings customer commitments, deadlines and their rationale into Jira. Pr
 | If you need to… | Open |
 | --- | --- |
 | Understand the MVP and its business rules | [Product requirements](PREFACE-PRD.md) and [coding-agent amendment](PREFACE-AI-CONTEXT.md) |
+| Verify the whole app and inspect remaining live checks | [Verifier commands](.agents/skills/verify-preface/SKILL.md) and [acceptance coverage](.agents/skills/verify-preface/features/README.md) |
 | Decide whether a feature is done | [Acceptance criteria](ACCEPTANCE_CRITERIA.md) |
 | Set up your Mac and run Preface | [Development setup](docs/SETUP.md) |
 | Understand the Forge resolver, storage and permissions | [Architecture](docs/ARCHITECTURE.md) |
@@ -33,6 +34,8 @@ bun run test
 
 Personal-site installation, hosted permissions and Codex retrieval have separate live checks in the [development walkthrough](docs/DEMO.md).
 
-Oxlint checks the resolver, UI and tests. Correctness, suspicious code and performance findings fail CI by default. Style, pedantic and experimental findings are advisory. The lint configuration lists legacy exceptions by file and keeps type-aware safety checks on TypeScript sources.
+The strict TypeScript check covers the resolver, React UI, tests, verifier, and prototype source. After editing the interactive mockup, run `bun run build:prototype` to regenerate the standalone HTML.
+
+Oxlint checks the resolver, UI, tests, verifier and prototype sources. Correctness, suspicious code and performance findings fail CI by default. Style, pedantic and experimental findings are advisory. The lint configuration lists legacy exceptions by file and keeps type-aware safety checks on TypeScript sources.
 
 The [original handoff](docs/history/ORIGINAL_HANDOFF.md) and [research notes](docs/history/RESEARCH.md) preserve the project background. This Mac also holds previous plan revisions and their evidence in `docs/archived-plans/`. [Codegeist notes](docs/CODEGEIST.md) cover the contest separately.

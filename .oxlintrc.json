@@ -69,22 +69,7 @@
     },
     {
       "files": [
-        "**/*.js",
-        "**/*.jsx",
-        "**/*.cjs"
-      ],
-      "rules": {
-        "typescript/no-unsafe-assignment": "off",
-        "typescript/no-unsafe-call": "off",
-        "typescript/no-unsafe-member-access": "off",
-        "typescript/no-unsafe-return": "off",
-        "typescript/no-unsafe-argument": "off",
-        "typescript/strict-boolean-expressions": "off"
-      }
-    },
-    {
-      "files": [
-        "src/index.js"
+        "src/index.ts"
       ],
       "rules": {
         "no-shadow": "warn",
@@ -94,7 +79,7 @@
     },
     {
       "files": [
-        "ui/src/main.jsx"
+        "ui/src/main.tsx"
       ],
       "rules": {
         "react-perf/jsx-no-new-function-as-prop": "warn",
@@ -117,7 +102,7 @@
     },
     {
       "files": [
-        "tests/e2e/bridge.js"
+        "tests/e2e/bridge.ts"
       ],
       "env": {
         "browser": true,

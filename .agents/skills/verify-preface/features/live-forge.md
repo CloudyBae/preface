@@ -1,0 +1,41 @@
+# Personal development installation
+
+Exercise the two installed Jira placements against real issue permissions, versioned Confluence pages and Forge storage.
+
+proof: observable
+entry_point: Personal Jira project > Preface and Jira issue > Business context
+
+## Sub-features
+
+- Project page placement. source: manifest.yml#context-home
+- Issue context placement. source: manifest.yml#context-ticket
+- Native Jira creation. source: ui/src/create-jira-work.ts#createJiraWork
+
+## How to get to it (user POV)
+
+Use a personal development installation and the fictional [acceptance fixture](../../../../ACCEPTANCE_CRITERIA.md). Record the build, date, environment, role and generated keys. Keep issue summaries and IDs synthetic. Use an ordinary second personal account with Browse and Create Issues but without Administer Projects.
+
+## Driving it with Preface verification
+
+Preconditions: Known registered development app, verified personal site, authorized identities, and an initially Jira-only installation. A placeholder ID cannot identify a deployment. Do not register, grant permissions or deploy as a side effect of verification.
+
+Run `.agents/skills/verify-preface/verify.mts drive live-forge` for the local gate. Complete each applicable observation in the designated site. Record expected and observed outcomes, a sanitized before/after artifact and failed or blocked subcases separately.
+
+1. **AT01 Fresh project.** Before connecting Confluence, open an empty project as Product and as reader. Add an objective and HTTPS reference. Edit, reload and remove them. Confirm their absence on another read and that the external destination still exists.
+2. **AT02 Entire project.** Populate the fixture, including a future target, undated commitment and all five types. Verify the objective, dated items in chronological order with reasons, explicit statuses, decisions and source destinations. Check that future unlinked work stays discoverable here.
+3. **AT03 Sibling scopes.** Open both children and unrelated logging work. Only the first child has the directly linked requirement. Both inherit commitments and decision. Edit the epic reason centrally and reload both. Logging retains project background alone.
+4. **AT04 Parent changes.** Link one entry to both child and parent. Verify one direct match, no grandparent match on a subtask, then move a child to an unrelated parent. Refresh and check the former parent's facts disappear.
+5. **AT05 Sprint scope.** Compare one and two active sprints, then none. Confirm scope label, reasons, work links, partial-result disclosure and empty fallback. Exercise failed and truncated responses in the local fixture where tenant conditions cannot be reproduced. Record those hosted variants as unrun.
+6. **AT06 Changed source.** Link both children explicitly. Capture Jira descriptions and the reviewed version. Publish the changed requirement and refresh project, sprint and issue views. Record the neutral warning and both affected work links. Re-read Jira descriptions.
+7. **AT07 Review.** Cancel review, edit only the owner and reopen. The warning must persist. Publish another version while the old acknowledgment is open. Verify the stale submission fails, then acknowledge the latest. Reload as another reader. Confirm other entries keep their prior baselines.
+8. **AT08 Revocation.** Make a typo-only edit. Check the neutral warning, then revoke the reader's page access. Inspect their raw response for disclosure of private title, rationale, URL, owner or version. Restore access and verify the pending baseline survived.
+9. **AT09 Creation and handoff.** As Product save an unlinked commitment. Check absence in sprint, ticket and external results (agent evidence is separate). Cancel native creation and check Jira's issue list. Complete creation in the intended project, cancel association and verify the issue remains unlinked. Confirm an association after a recoverable failure and count Jira issues before/after retry. From the active board, the engineer finds reason, date and source, opens the issue and sees direct relevance without an authoring control.
+10. **AT10 Project scope.** Repeat creation from a project-wide objective. Inspect both new and unrelated issues and confirm the objective remains project background.
+11. **AT11 Authorization.** On the authorized fixture, attempt save, link, review and removal as reader. Repeat as Product after loss of access to an existing association. Attempt a link to another project. Compare stored data via authorized before/after reads. Inspect restricted responses for keys, metadata and hidden counts.
+12. **AT12 Reliability.** Try unsafe or dual sources, malformed and impossible dates, duplicate and deleted keys, stale revision, delayed indexing, and one below/at/above each applicable limit (25 entries, eight links, first 50 sprint issues). Check draft recovery, scope, partial labels and unaffected data after refresh.
+13. **AT13 Interaction.** Navigate all five experiences using keyboard alone. Repeat in a narrow issue rail with a long title. Delay a request, refresh after an error and repeat a save or confirmation click. Check focus, visible feedback, reachable controls and a single mutation.
+14. **AT14 Installation.** Repeat the judge instructions in a clean authorized personal development installation using freshly generated keys. Record installation identity, build and outstanding differences. A development run leaves any production-only readiness requirement unverified.
+
+## Gotchas
+
+Leave inaccessible scenarios open. Record fictional data created and revert temporary permission changes on the personal fixture. Keep evidence free of tokens, headers and private content.

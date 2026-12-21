@@ -1,12 +1,26 @@
 {
   "compilerOptions": {
     "strict": true,
-    "noEmit": true,
     "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
     "allowImportingTsExtensions": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "moduleDetection": "force",
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/**/*.ts", "src/**/*.mts", "ui/src/**/*.ts", "ui/src/**/*.tsx"]
+  "include": [
+    "src/**/*",
+    "ui/src/**/*",
+    "tests/**/*",
+    ".agents/skills/verify-preface/**/*",
+    "mockups/**/*.ts",
+    "scripts/**/*.mts"
+  ]
 }

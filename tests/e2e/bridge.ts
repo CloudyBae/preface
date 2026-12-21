@@ -1,5 +1,5 @@
-window.__bridge = {
-  async callBridge(name, args) {
+Object.assign(window, { __bridge: {
+  async callBridge(name: string, args: { payload: unknown; data: { onClose: (result: {payload: {issueId: string}[]}) => void } }) {
     const engineer = location.search === "?engineer";
     if (name === "openIssueCreateModal" && !engineer) {
       args.data.onClose({ payload: [{ issueId: "23" }] });
@@ -13,4 +13,4 @@ window.__bridge = {
     if (!response.ok) throw new Error(await response.text());
     return response.json();
   },
-};
+} });
