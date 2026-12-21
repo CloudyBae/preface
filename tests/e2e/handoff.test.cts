@@ -251,3 +251,43 @@ test("Product cancellation leaves an unlinked commitment intact", { timeout: 900
   assert.deepEqual((await fixture.call({}, { id: "23" }, "engineer")).items, []);
   assert.deepEqual(fixture.state, saved);
 });
+
+async function verifyProjectObjective(t: import("node:test").TestContext, workScope?: "project") {
+  const fixture = createForgeFixture();
+  const title = workScope ? "Explicit project objective" : "Legacy project objective";
+  const why = workScope ? "Preserve the explicit project background." : "Preserve the legacy project background.";
+  fixture.state = { revision: 1, items: [{
+    id: "objective", type: "Objective", title, why, status: "Confirmed", keys: [], page: "",
+    ...(workScope ? { workScope } : {}),
+  }] };
+  const { session, origin } = await openApp(t, fixture);
+  const product = session("product");
+  const jiraResults = async () => JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
+
+  await product("open", origin);
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  await product("wait", "--text", title);
+  await product("find", "role", "button", "click", "--name", "Create Jira issue");
+  await product("wait", "--text", "Confirm new issue link");
+  assert.deepEqual(await jiraResults(), [["23"]]);
+  await product("find", "role", "button", "click", "--name", "Verify project");
+  await product("wait", "--text", "Project context");
+
+  await Promise.all(["DEMO-2", "DEMO-5"].map(async (key) => {
+    const engineer = session("engineer-" + key);
+    await engineer("open", origin + "/?engineer&issue=" + key);
+    await engineer("wait", "--text", why);
+    await engineer("reload");
+    await engineer("wait", "--text", why);
+    const objective = await engineer("get", "text", `[aria-label="${title}"]`);
+    assert.ok(objective.includes(why));
+    assert.match(objective, /\bProject\b/);
+    const result = await fixture.call({}, { id: key }, "engineer");
+    assert.deepEqual(result.items.map(item => [item.title, item.why, item.origin]), [[title, why, "Project"]]);
+  }));
+}
+
+test("a project-wide objective still applies to the created issue and logging after reload", { timeout: 90000 }, (t) => verifyProjectObjective(t, "project"));
+
+test("a legacy project-wide objective with empty keys still applies to both issues after reload", { timeout: 90000 }, (t) => verifyProjectObjective(t));

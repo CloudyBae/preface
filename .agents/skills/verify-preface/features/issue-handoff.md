@@ -12,6 +12,8 @@ entry_point: Entire project > Create Jira issue
 - Cancel in Jira, then cancel the association after a successful creation. source: ui/src/main.tsx#App
 - Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.tsx#App
 
+- Verify a new issue without narrowing a project-wide objective. source: src/shared/work-scope.ts#workScopeOf
+
 ## How to get to it (user POV)
 
 In Entire project, add Audit export validation as a commitment with No work linked yet. Reload and verify its type, scope and reason. Confirm that neither Active sprints nor the engineer’s ticket includes it. Return to Entire project and choose Create Jira issue. Open the engineer issue panel before confirmation, then confirm the link as Product and reload the engineer panel.
@@ -25,8 +27,8 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 - The same drive reloads the engineer panel and checks the rationale, the Direct label and the absence of issue creation or confirmation controls.
 - Cancel the first Jira dialog. Create once on the second attempt and cancel confirmation. After reload the callback record contains one created issue, the commitment stays unlinked, and its revision stays the same.
 - The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. Once Product sees the updated entry, simulate a delay reading the new issue. Retry the same issue while Jira search remains unavailable. Both links should be saved, and the project view should hide the unverified entry.
-
 - Retry after a write fails before storage, then after a successful write whose acknowledgement never arrives. Each journey should open Jira once, link its returned issue once and leave other edits intact. Check that the retry after a lost acknowledgement does not advance the revision.
+- Create from a project-wide objective and verify the new issue belongs to this project. Reopen the engineer view for the new issue and the unrelated logging ticket. Both should still show the same project background. Repeat for a legacy objective with empty keys and no explicit scope.
 
 ## Gotchas
 
