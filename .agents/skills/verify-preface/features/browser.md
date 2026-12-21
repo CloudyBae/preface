@@ -39,7 +39,7 @@ Make the objective’s source unavailable. The project should explain that it ca
 
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. While Jira checks the links, Product cannot open Edit or Review on the previous results. If the lookup fails, refresh after recovery and confirm that the linked reason returns and the warning clears.
 
-Open Active sprints as an engineer. Check a task with a direct commitment and an epic requirement against a sibling that shares only the requirement. Follow each task to its Jira destination. With a relevant source unavailable, confirm the other reason stays readable and the task explains what it could not load.
+As an engineer, check the selected scope with one open sprint. Refresh after the fixture adds a second sprint. Active sprints should stay selected. Compare a task with a direct commitment and an epic requirement to a sibling that shares only the requirement. Follow each task to its Jira destination. With a source unavailable, check that only affected tasks flag the problem and other reasons stay readable.
 
 Try a search with no visible sprint work, then a failed search. Confirm the explanation distinguishes the two and a future commitment stays visible. Restore the sprint and refresh. An explicit Entire project selection should persist until you choose Active sprints.
 
