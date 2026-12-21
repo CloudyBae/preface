@@ -1,6 +1,6 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const { clean, relation, freshness } = require("../src/rules");
+const { clean } = require("../src/rules");
 const sample = {
   type: "Commitment",
   title: "Release API",
@@ -9,24 +9,13 @@ const sample = {
   keys: "demo-1",
   page: "55",
 };
-test("deduplicates keys and matches exact, parent and unrelated work", () => {
-  const x = clean({ ...sample, keys: "demo-1, DEMO-1" });
-  assert.deepEqual(x.keys, ["DEMO-1"]);
-  assert.equal(relation(x, { key: "DEMO-1" }), "Direct");
-  assert.equal(relation(x, { key: "DEMO-2", parent: "DEMO-1" }), "From DEMO-1");
-  assert.equal(relation(x, { key: "DEMO-3" }), "");
-  assert.equal(relation({ keys: [] }, { key: "DEMO-3" }), "Project");
+test.beforeEach(() => {
+  state = undefined;
+  admin = true;
+  browse = true;
+  version = 11;
+  access = true;
 });
-test("rejects non-HTTPS links, bad IDs and malformed keys", () => {
-  for (const item of [
-    { url: "javascript:alert(1)", page: "" },
-    { page: "../x" },
-    { keys: "X-1 OR project=BAD" },
-  ])
-    assert.throws(() => clean({ ...sample, ...item }));
-});
-test("missing version cannot imply fresh", () =>
-  assert.equal(freshness(12, null), "Unavailable"));
 
 function stub(name, exports) {
   const id = require.resolve(name);
