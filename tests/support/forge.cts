@@ -28,7 +28,7 @@ function matchesAssociation(jql: string) {
     issue.fields.project.id === project && keys.includes(issue.key);
 }
 
-function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: string[]} = {}) {
+function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: string[] | string[][]} = {}) {
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
   const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
@@ -52,8 +52,9 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
     }
     if (path.includes("/search/jql")) {
       const { jql }: { jql: string } = JSON.parse(options.body);
-      if (jql.includes("openSprints")) {
-        const active = overrides.sprintKeys ?? ["DEMO-2"];
+      if (/\bopenSprints\b/i.test(jql)) {
+        if (!/\bsprint\s+in\s+openSprints\s*\(\s*\)/i.test(jql) || /\b(?:not|or)\b/i.test(jql)) throw new Error("Expected membership in open sprints for this project");
+        const active = overrides.sprintKeys?.flat() ?? ["DEMO-2"];
         return ok({ issues: tickets.filter((issue) => issue.fields.project.id === projectId(jql) && active.includes(issue.key)) });
       }
       return ok({ issues: fixture.access ? tickets.filter(matchesAssociation(jql)) : [] });
