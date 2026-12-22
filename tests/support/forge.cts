@@ -73,7 +73,7 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
     const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];
     if (issueId) {
       const ticket = byId(issueId);
-      return ticket ? ok({ key: ticket.key, fields: ticket.fields }) : { ok: false, status: 404 };
+      return ticket ? ok({ id: ticket.id, key: ticket.key, fields: ticket.fields }) : { ok: false, status: 404 };
     }
     throw new Error("Unexpected test Jira request: " + path);
   }
