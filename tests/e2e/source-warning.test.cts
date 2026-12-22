@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, regionActions, warningAction }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, regionActions, warningAction, waitForReview, assertReviewComparison }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -42,11 +42,8 @@ async function inspectWarning(browser: Browser, title = "Partner sign-off") {
   const action = warningAction(await browser("snapshot"), title);
   assert.ok(action);
   await browser("click", action.ref);
-  await browser("wait", "--text", "Reviewed v10");
-  const review = await browser("snapshot");
-  assert.ok(review.includes(title));
-  assert.match(review, /\breviewed\s+v10\b/i);
-  assert.match(review, /\bcurrent\s+v11\b/i);
+  const review = await waitForReview(browser, title);
+  assertReviewComparison(review, 10, 11);
   assert.match(review, /\b(?:tickets|children|issues|work items)\s+(?:may|can|might|could)\s+(?:also\s+)?inherit\b/i);
   return review;
 }
