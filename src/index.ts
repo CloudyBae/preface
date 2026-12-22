@@ -9,6 +9,7 @@ interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: u
 const SPRINT_LIMIT = 50;
 const PRIOR_KEY_LIMIT = 255;
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
+const POSITIVE_DECIMAL_ID = /^[1-9]\d*$/;
 interface Permissions { permissions: Record<string, { havePermission: unknown } | undefined> }
 interface WorkspaceRequest {
   context: { accountId?: unknown; extension?: unknown };
@@ -59,10 +60,16 @@ async function resolveWorkContext(id: string, expectedProject?: string) {
     route`/rest/api/3/issue/${id}?fields=project,parent,summary,status`,
   );
   check(typeof result?.key === "string" && ISSUE_KEY.test(result.key), "Invalid Jira issue key.");
-  const project = String(result.fields.project.id);
+  const projectId: unknown = result.fields?.project?.id;
+  check(
+    typeof projectId === "string" ? POSITIVE_DECIMAL_ID.test(projectId) :
+      typeof projectId === "number" && Number.isSafeInteger(projectId) && projectId > 0,
+    "Invalid Jira project ID.",
+  );
+  const project = String(projectId);
   const issueId = typeof result.id === "string" ? result.id : typeof result.id === "number" && Number.isSafeInteger(result.id) ? String(result.id) : "";
   check(expectedProject === undefined || project === expectedProject, "Choose an issue in this project.");
-  return { id: /^[1-9]\d*$/.test(issueId) ? issueId : undefined, project, ...compact({ key: result.key, fields: result.fields }) };
+  return { id: POSITIVE_DECIMAL_ID.test(issueId) ? issueId : undefined, project, ...compact({ key: result.key, fields: result.fields }) };
 }
 type SourceResult =
   | { status: "available"; page: { title: string; version: number } }
@@ -201,7 +208,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     check(
       payload.revision === revision,
       action === "save"
-        ? "Someone saved a change. Copy any edits you want to keep, then cancel and refresh to compare the latest version."
+        ? "Someone saved a change. Copy any edits you want to keep, then select Cancel. Preface will refresh so you can compare the latest version."
         : "Another change was saved. Refresh and try again.",
     );
     if (action === "save") {

@@ -68,3 +68,53 @@ test("A numeric lookup stores the Jira issue's valid moved key", async () => {
   assert.deepEqual(fixture.state.items[0].keys, ["MOVED_TEAM-27"]);
   assert.equal(fixture.writeAttempts, 1);
 });
+
+const malformedProjects = [
+  { label: "a string in an array", id: ["12"] },
+  { label: "a number in an array", id: [12] },
+  { label: "a nested array", id: [["12"]] },
+  { label: "a zero project ID", id: 0 },
+  { label: "a project ID with a leading zero", id: "012" },
+  { label: "an unsafe integer project ID", id: Number.MAX_SAFE_INTEGER + 1 },
+  { label: "a missing project ID", id: undefined },
+];
+
+function lookupWithProject(id: unknown) {
+  return createForgeFixture({ requestJira(path, options, fallback) {
+    return path.includes("/issue/DEMO-3?") ? {
+      ok: true,
+      status: 200,
+      json: () => ({ key: "DEMO-3", fields: { ...fields, project: { id } } }),
+    } : fallback(path, options);
+  } });
+}
+
+for (const { label, id } of malformedProjects) {
+  test(`A Jira lookup with ${label} cannot authorize a proposed or original association`, async () => {
+    const fixture = lookupWithProject(id);
+    const proposed = await fixture.call(save);
+    assert.ok(proposed.error?.trim());
+    assert.notEqual("accessRefused" in proposed && proposed.accessRefused, true);
+    assert.equal(proposed.saved, undefined);
+    assert.doesNotMatch(JSON.stringify(proposed), /Private service diagnostic|DEMO-3/iu);
+    assert.equal(fixture.writeAttempts, 0);
+    assert.deepEqual(fixture.state, { revision: 0, items: [] });
+
+    fixture.state = { revision: 1, items: [{ ...draft, id: "decision", keys: ["DEMO-3"] }] };
+    const original = structuredClone(fixture.state);
+    const removed = await fixture.call({ action: "remove", id: "decision", revision: 1 });
+    assert.ok(removed.error?.trim());
+    assert.equal("accessRefused" in removed && removed.accessRefused, true);
+    assert.equal(removed.saved, undefined);
+    assert.doesNotMatch(JSON.stringify(removed), /Example decision|Explain the rollout|DEMO-3|Private service diagnostic/iu);
+    assert.equal(fixture.writeAttempts, 0);
+    assert.deepEqual(fixture.state, original);
+  });
+}
+
+test("A positive numeric project ID authorizes a same-project issue", async () => {
+  const fixture = lookupWithProject(12);
+  assert.equal((await fixture.call(save)).saved, true);
+  assert.equal(fixture.writeAttempts, 1);
+  assert.deepEqual(fixture.state.items[0].keys, ["DEMO-3"]);
+});
