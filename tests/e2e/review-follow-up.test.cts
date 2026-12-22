@@ -39,24 +39,46 @@ async function inspectWarning(browser: Browser) {
   return review;
 }
 
+async function startFollowUp(browser: Browser) {
+  const screen = await browser("snapshot");
+  const control = [...screen.matchAll(/- (?:button|link|menuitem) "([^"]+)"[^\n]*?\bref=(e\d+)/gu)]
+    .find(([, name]) => /\b(?:jira|issue|task|work item)\b/iu.test(name) && /\b(?:create|new (?:jira )?(?:issue|task|work item)|follow[ -]?up)\b/iu.test(name));
+  assert.ok(control, "Product needs an accessible control to create Jira work");
+  await browser("click", "@" + control[2]);
+}
+
 async function productFlow(t: import("node:test").TestContext, route: string, workspace: boolean) {
   const fixture = scenario();
   const initial = structuredClone(fixture.state);
   const { origin, session } = await openApp(t, fixture);
   const product = session("review-product-" + (workspace ? "workspace" : "issue"));
   await openReview(product, origin, route, workspace);
-  await product("find", "role", "button", "click", "--name", "Create Jira issue");
+  await product("eval", `{
+    window.associationEvents = [];
+    window.addEventListener("click", event => {
+      if (event.isTrusted && event.target.closest("button")?.textContent.trim() === "Confirm link") window.associationEvents.push("confirmed");
+    }, true);
+    const send = window.fetch;
+    window.fetch = (url, options) => {
+      if (options?.body && JSON.parse(options.body).action === "linkCreated") window.associationEvents.push("sent");
+      return send(url, options);
+    };
+  }`);
+  await startFollowUp(product);
   const modal = JSON.parse(await product("eval", "window.__createdIssueContext"));
   assert.equal(modal.data.context.projectId, "12");
   assert.equal(typeof modal.data.context.summary, "string");
-  assert.ok(modal.data.context.summary.trim());
+  assert.match(modal.data.context.summary, /\b(?:follow[ -]?up|review|compare|verify|check|confirm|revisit|clarify|investigate|resolve|reconcile|evaluate)\b/iu);
+  assert.match(modal.data.context.summary, /\b(?:source|context|preface|decision|requirement|change|update|confluence|revision|version|evidence|page)\b/iu);
   assert.doesNotMatch(JSON.stringify(modal), protectedDetails);
   assert.doesNotMatch(JSON.stringify(modal), /DEMO-1/iu);
   assert.deepEqual(await jiraResults(product), [["23"]]);
   await product("wait", "--text", "Confirm new issue link");
+  assert.deepEqual(JSON.parse(await product("eval", "window.associationEvents")), []);
   assert.deepEqual(fixture.state, initial);
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "--text", "DEMO-2");
+  assert.deepEqual(JSON.parse(await product("eval", "window.associationEvents")), ["confirmed", "sent"]);
   assert.match(await product("snapshot"), /Review needed/iu);
   const linked = fixture.state.items.find(item => item.id === "decision");
   assert.deepEqual(linked?.keys.toSorted(), [...initial.items[0].keys, "DEMO-2"].toSorted());
@@ -100,7 +122,7 @@ test("canceling native creation leaves the source review pending", { timeout: 90
   const product = session("review-cancel");
   await openReview(product, origin, "/?issue=DEMO-1", false);
   await product("eval", "sessionStorage.setItem('cancelNextIssue', 'yes')");
-  await product("find", "role", "button", "click", "--name", "Create Jira issue");
+  await startFollowUp(product);
   const review = await waitForReview(product, "Private page record");
   assertReviewComparison(review, 741, 953);
   assert.deepEqual(await jiraResults(product), [[]]);
@@ -113,7 +135,7 @@ async function refusedFollowUp(t: import("node:test").TestContext, workspace: bo
   const { origin, session } = await openApp(t, fixture);
   const product = session("review-cancel-" + (workspace ? "workspace" : "issue"));
   await openReview(product, origin, workspace ? "/" : "/?issue=DEMO-1", workspace);
-  await product("find", "role", "button", "click", "--name", "Create Jira issue");
+  await startFollowUp(product);
   await product("wait", "--text", "Confirm new issue link");
   fixture.version = null;
   await product("find", "role", "button", "click", "--name", "Confirm link");
@@ -124,6 +146,8 @@ async function refusedFollowUp(t: import("node:test").TestContext, workspace: bo
     "Cancel returns to the project or ticket after checking the source");
   assert.doesNotMatch(fresh + await product("get", "text", "body"), protectedDetails);
   assert.match(fresh, /unavailable|could not be checked/iu);
+  const controls = await inspectEngineerActions(product, "After refused link", false, [["23"]]);
+  for (const { destination } of controls) assert.doesNotMatch(decodeURIComponent(destination), protectedDetails);
   assert.deepEqual(await jiraResults(product), [["23"]]);
   assert.deepEqual(fixture.state, baseline);
 }
