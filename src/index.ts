@@ -8,6 +8,7 @@ interface JiraIssue {
 interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: unknown }
 const SPRINT_LIMIT = 50;
 const PRIOR_KEY_LIMIT = 255;
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 interface Permissions { permissions: Record<string, { havePermission: unknown } | undefined> }
 interface WorkspaceRequest {
   context: { accountId?: unknown; extension?: unknown };
@@ -37,12 +38,11 @@ function hasMoreIssues({ isLast, nextPageToken }: IssueSearch) {
   return isLast === false || hasToken;
 }
 function sprintIssue(issue: JiraIssue) {
-  const key = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
   const fields = issue?.fields;
-  check(typeof issue?.key === "string" && key.test(issue.key) &&
+  check(typeof issue?.key === "string" && ISSUE_KEY.test(issue.key) &&
     typeof fields?.summary === "string" && fields.summary.trim() &&
     typeof fields.status?.name === "string" && fields.status.name.trim() &&
-    (fields.parent == null || (typeof fields.parent.key === "string" && key.test(fields.parent.key))),
+    (fields.parent == null || (typeof fields.parent.key === "string" && ISSUE_KEY.test(fields.parent.key))),
     "Invalid Jira sprint issue.");
   return compact(issue);
 }
@@ -55,13 +55,14 @@ function compact(i: JiraIssue) {
   };
 }
 async function resolveWorkContext(id: string, expectedProject?: string) {
-  const result = await jira<JiraIssue>(
+  const result = await jira<Omit<JiraIssue, "key"> & { key?: unknown }>(
     route`/rest/api/3/issue/${id}?fields=project,parent,summary,status`,
   );
+  check(typeof result?.key === "string" && ISSUE_KEY.test(result.key), "Invalid Jira issue key.");
   const project = String(result.fields.project.id);
   const issueId = typeof result.id === "string" ? result.id : typeof result.id === "number" && Number.isSafeInteger(result.id) ? String(result.id) : "";
   check(expectedProject === undefined || project === expectedProject, "Choose an issue in this project.");
-  return { id: /^[1-9]\d*$/.test(issueId) ? issueId : undefined, project, ...compact(result) };
+  return { id: /^[1-9]\d*$/.test(issueId) ? issueId : undefined, project, ...compact({ key: result.key, fields: result.fields }) };
 }
 type SourceResult =
   | { status: "available"; page: { title: string; version: number } }
@@ -95,10 +96,10 @@ async function projectPermissions(project: string) {
   return result?.permissions;
 }
 async function recheckEditAccess(project: string, old: ContextDraft | undefined) {
-  if (!old) return undefined;
   const permissions = await projectPermissions(project);
   if (permissions?.BROWSE_PROJECTS?.havePermission !== true) return accessRefusal("Project access required.");
   if (permissions.ADMINISTER_PROJECTS?.havePermission !== true) return accessRefusal("Project admin required.");
+  if (!old) return undefined;
   try {
     await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)));
   } catch {
@@ -185,7 +186,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
           return accessRefusal("Previously shown access could not be verified.");
         const keys = prior.keys;
         const page = "page" in prior ? prior.page : undefined;
-        if (!Array.isArray(keys) || keys.length > 8 || keys.some((value) => typeof value !== "string" || value.length > PRIOR_KEY_LIMIT || !/^[A-Z][A-Z0-9_]*-[1-9]\d*$/.test(value)) ||
+        if (!Array.isArray(keys) || keys.length > 8 || keys.some((value) => typeof value !== "string" || value.length > PRIOR_KEY_LIMIT || !ISSUE_KEY.test(value)) ||
           (page !== undefined && page !== "" && (typeof page !== "string" || !/^\d{1,20}$/.test(page))))
           return accessRefusal("Previously shown access could not be verified.");
         try {
@@ -215,11 +216,10 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       if (linked.some((result, index) => result.status === "rejected" &&
         (retained.has(draft.keys[index]) || missingRetainedId && /^\d+$/.test(draft.keys[index]))))
         return accessRefusal("Linked issue access could not be verified.");
-      const rejected = linked.find((result) => result.status === "rejected");
-      if (rejected) {
+      if (linked.some((result) => result.status === "rejected")) {
         const refusal = await recheckEditAccess(project, old);
         if (refusal) return refusal;
-        throw rejected.reason;
+        check(false, "Jira could not verify the proposed issues. Check the issue keys or IDs, project and access, then try again.");
       }
       draft.keys = [...new Set(linked.flatMap((result) => result.status === "fulfilled" ? [result.value.key] : []))];
       if (draft.page && draft.page !== old?.page) {
