@@ -16,12 +16,14 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Disclose partial sprint coverage and the 50-issue limit before the first task. source: ui/src/main.tsx#App
 - Fall back to Entire project when the sprint is empty or unavailable, including after refresh. source: ui/src/main.tsx#App
 - Read each active task’s direct and inherited reasons. Keep unrelated plans out of Active sprints. source: ui/src/main.tsx#App
-- Follow work and evidence links. source: ui/src/main.tsx#Ticket
+- Follow work and evidence links. source: ui/src/links.tsx#Ticket
 - Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
 - Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
 - Create a Jira follow-up as Product and leave the page update pending. source: ui/src/source-review.tsx#SourceReview
-- Navigate the narrow review by keyboard and return to the trigger. source: ui/src/source-review.tsx#SourceReview
+- Navigate the narrow review by keyboard. source: ui/src/source-review.tsx#SourceReview
+- Return to a warning during a slow refresh and keep focus on the next control if the user moves. source: ui/src/use-review-focus.ts#useReviewFocus
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
+- Recover safely when access changes before a save, removal or acknowledgment. source: ui/src/main.tsx#App
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -39,6 +41,8 @@ Edit the epic commitment once. Both child panels should show the updated reason 
 With Confluence unavailable, replace the HTTPS reference and reload Entire project. Check that only the new destination appears. After removal, reload and confirm that both the entry and its link are gone.
 
 Compare the confirmed project objective with the linked sprint objective. Confirm that a customer outside the active sprint appears in Entire project. Open each customer’s source and Jira issue and check both destinations. Undated commitments should follow the dated work.
+
+As Product, open a source review or edit form. Withdraw access to its source in the fixture and try to acknowledge, save or remove it. Check that the protected content disappears and that Retry checks access again. Restore access and confirm that the original entry and pending warning remain. An invalid proposed link or an ordinary edit conflict should still leave the draft available. Recheck links from the view that Product opened when a later edit detaches them. Check a retained Jira issue when access fails during save, even if a newly proposed key also fails. Restore access and use Retry to read the latest entry without writing.
 
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 
@@ -62,11 +66,17 @@ Change only the accessible Confluence version. In Entire project, Active sprints
 
 Use two entries with the same page and different reviewed versions. Cancel a review, then change only the owner. Neither action should advance either baseline. Publish another version before acknowledging. Expect a stale review warning and no change. Reload the current version, acknowledge it and reopen both issues as an engineer. Only the chosen entry should show the new version as reviewed.
 
+When Jira returns an active sprint after falling back to Entire project, refresh an open review. Keep it open if its entry still applies. If the sprint excludes that entry, switch back to Entire project and verify the warning appears without reopening the review.
+
+After acknowledging a version, interrupt the next workspace read. Confirm the new baseline was saved and the failed read shows Retry without the previous source details.
+
 Open the review from Entire project and from a ticket. Revoke page access or interrupt the page lookup, then refresh within the review. Check that the protected details disappear from the response and screen. Other reasons should remain visible. Restore access and refresh. The update should still need review, with the original baseline and no review open.
 
 As Product, open a pending review from the project and issue panel. Create a follow-up in Jira, confirm its link and reopen the review. The prior links and pending versions should remain. Cancel the native dialog and check that nothing changes. An engineer with ordinary Jira creation permissions should have no Preface creation action in either review.
 
-In a narrow issue panel, use Tab to reach the second pending source update. Open the review by keyboard, read the long title and move through its controls. Check for horizontal scrolling and visible focus. Back should return to the same review trigger. As Product, repeat activation while the acknowledgment is pending. Check for one submission and a usable focus position afterward.
+In a narrow issue panel, use Tab to reach the second pending source update. Open the review by keyboard and read the full wrapped title. Tab to the source and press Enter. Check the page destination. Check for horizontal scrolling and visible focus. Use two warnings with the same title and different reviewed versions. Press Back while a refresh is pending. Focus should move to the issue heading, then return to the original warning when ready. Repeat and Tab to another control before the response. Focus should stay there. Repeat after losing access to the focused source. Focus should return to the issue heading when the source disappears, even if the original warning remains. If the reload fails, expect focus on Retry. Press Enter to retry. After another failure, retry once more and check that focus returns to the issue.
+
+As Product, refresh without leaving the open review. Check focus while waiting. Wait at that position and check focus again when the result arrives. Repeat and move to Back before the response. Check that focus stays on Back. Try acknowledging an obsolete version. Check visible focus during the request and after rejection, then use Back to return to the same warning. Repeat activation while the acknowledgment is pending. Check for one submission and a usable focus position afterward.
 
 ## Gotchas
 
