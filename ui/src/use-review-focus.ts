@@ -1,37 +1,39 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 export function useReviewFocus(reviewId: string | null, busy: boolean, heading: React.RefObject<HTMLHeadingElement | null>, retry: React.RefObject<HTMLButtonElement | null>, failed: boolean) {
   const origin = useRef<string | null>(null);
-  const fallback = useRef<HTMLElement | null>(null);
+  const movedFromHeading = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (reviewId) {
       origin.current = reviewId;
-      fallback.current = null;
-      return;
+      movedFromHeading.current = false;
+      return undefined;
     }
-    if (!origin.current) return;
+    if (!origin.current) return undefined;
     const active = document.activeElement;
     const lostFocus = active === document.body;
-    const canRestore = lostFocus || active === fallback.current;
 
     if (failed) {
-      if (canRestore) retry.current?.focus();
-      return;
+      if (lostFocus) retry.current?.focus();
+      return undefined;
     }
     if (busy) {
-      if (lostFocus && heading.current) {
-        fallback.current = heading.current;
-        heading.current.focus();
+      const interimHeading = heading.current;
+      if (!interimHeading) return undefined;
+      if (lostFocus) interimHeading.focus();
+      function recordMove(event: FocusEvent) {
+        if (event.target !== interimHeading) movedFromHeading.current = true;
       }
-      return;
+      document.addEventListener("focusin", recordMove);
+      return () => document.removeEventListener("focusin", recordMove);
     }
-    if (canRestore) {
-      const target = document.getElementById("review-" + origin.current);
-      if (target instanceof HTMLButtonElement && !target.disabled) target.focus();
+    if (lostFocus || active === heading.current) {
+      const warning = movedFromHeading.current ? null : document.getElementById("review-" + origin.current);
+      if (warning instanceof HTMLButtonElement && !warning.disabled) warning.focus();
       else heading.current?.focus();
     }
     origin.current = null;
-    fallback.current = null;
+    return undefined;
   }, [reviewId, busy, heading, retry, failed]);
 }
