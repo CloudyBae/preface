@@ -27,8 +27,14 @@ test("rejects non-HTTPS links, bad IDs, malformed keys and contradictory work sc
   ])
     assert.throws(() => clean({ ...sample, ...item }));
 });
-test("missing version cannot imply fresh", () =>
-  assert.equal(freshness(12, null), "Unavailable"));
+test("a source needs two valid versions before it can be compared", () => {
+  for (const invalid of [undefined, null, 0, -1, 1.5, "11", Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(freshness(invalid, 11), "Unavailable");
+    assert.equal(freshness(11, invalid), "Unavailable");
+  }
+  assert.equal(freshness(11, 11), "Reviewed");
+  assert.equal(freshness(11, 12), "Review needed");
+});
 
 test("a direct association takes precedence over the same entry on the parent", () => {
   const entry = clean({ ...sample, keys: "DEMO-1, DEMO-2" });
