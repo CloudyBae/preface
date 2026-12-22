@@ -95,13 +95,20 @@ function warningAction(snapshot: string, title: string) {
 
 function waitForReview(browser: (...args: string[]) => Promise<string>, title: string) {
   return waitForSnapshot(browser,
-    page => page.includes(title) && regionActions(page, title).length === 0 && (page.match(/\b(?:v|version\s+)\d+\b/giu)?.length ?? 0) >= 2,
+    page => page.includes(title) && regionActions(page, title).length === 0 && (page.match(/\b(?:v|version\s+|cell ")\d+\b/giu)?.length ?? 0) >= 2,
     "Expected the selected entry to open for review");
 }
 
 function assertReviewComparison(snapshot: string, reviewed: number, current: number) {
-  const comparisons = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b|\b(?:v|version\s+)(\d+)\s+(?:is|was)\s+(?:last\s+)?(reviewed|current)\b/giu)]
+  const comparisons = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b|\b(?:v|version\s+)(\d+)(?:\s+(?:is|was)\s+|\s*[:(–-]\s*)(?:last\s+)?(reviewed|current)\b/giu)]
     .map(match => ({ role: (match[1] ?? match[4]).toLowerCase(), version: Number(match[2] ?? match[3]) }));
+  const headers = [...snapshot.matchAll(/- columnheader "([^"]+)"/giu)];
+  const cells = [...snapshot.matchAll(/- cell "([^"]+)"/giu)];
+  for (const [index, header] of headers.entries()) {
+    const role = header[1].match(/\b(reviewed|current)\b/iu)?.[1].toLowerCase();
+    const version = cells[index]?.[1].match(/^(?:v|version\s+)?(\d+)$/iu)?.[1];
+    if (role && version) comparisons.push({ role, version: Number(version) });
+  }
   const versionsFor = (role: string) => new Set(comparisons.filter(entry => entry.role === role).map(entry => entry.version));
   const message = `Expected review to compare version ${reviewed} with version ${current}`;
   assert.deepEqual(versionsFor("reviewed"), new Set([reviewed]), message);
@@ -146,7 +153,7 @@ async function jiraResults(product: (...args: string[]) => Promise<string>) {
   return JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
 }
 
-async function inspectEngineerActions(browser: (...args: string[]) => Promise<string>, surface: string) {
+async function inspectEngineerActions(browser: (...args: string[]) => Promise<string>, surface: string, everyControl = false) {
   const actions: {article?: string; name: string; destination: string}[] = [];
   const visited = new Set<string>();
   await browser("eval", `window.addEventListener('click', event => {
@@ -155,13 +162,14 @@ async function inspectEngineerActions(browser: (...args: string[]) => Promise<st
     event.preventDefault();
     document.getElementById('bridge-destination').textContent = href;
   })`);
-  async function visit() {
-    const screen = await browser("snapshot");
-    const next = screen.split("\n").flatMap(line => {
+  async function visit(initial?: string) {
+    const screen = initial ?? await browser("snapshot");
+    const controls = screen.split("\n").flatMap(line => {
       const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
-      if (!control || line.includes("[disabled") || ["Back", "Refresh", "Entire project", "Active sprints"].includes(control[1])) return [];
+      if (!control || line.includes("[disabled") || (!everyControl && ["Back", "Refresh", "Retry", "Entire project", "Active sprints"].includes(control[1]))) return [];
       return [{name: control[1], ref: "@" + control[2]}];
-    }).find(control => !visited.has(control.ref));
+    }).filter(control => !visited.has(control.ref));
+    const next = everyControl ? controls.at(-1) : controls[0];
     if (!next) return;
     visited.add(next.ref);
     const article = articles(screen).find(card => card.actions.some(action => action.ref === next.ref))?.name;
@@ -171,7 +179,8 @@ async function inspectEngineerActions(browser: (...args: string[]) => Promise<st
     assert.equal(await jiraResults(browser), null, surface + " offered native Jira creation");
     const destination = (await browser("get", "text", "#bridge-destination")).trim();
     actions.push({ article, name: next.name, destination });
-    await visit();
+    if (everyControl && !destination) await browser("wait", "--load", "networkidle");
+    await visit(everyControl ? screen : undefined);
   }
   await visit();
   return actions;

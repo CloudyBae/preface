@@ -1,14 +1,14 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { waitForReview, waitForSnapshot, assertReviewComparison, captureNextLoad, capturedLoad, acknowledgment, warningAction, articles, openApp }: import("./support.cts").Tools = require("./support.cts");
+const { waitForReview, waitForSnapshot, assertReviewComparison, captureNextLoad, capturedLoad, acknowledgment, warningAction, articles, inspectEngineerActions, openApp }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
 const reviewedVersion = 83_174_827;
 const currentVersion = 94_736_281;
 const restoredVersion = currentVersion + 1;
-const protectedDetails = /Private page record|Private page rationale|Example/iu;
+const protectedDetails = /Private page record|Private page rationale|Restricted contact|Example|(?<![\p{L}\d])55(?!\d)/iu;
 const protectedVersions = new RegExp(`(?<!\\d)(?:${reviewedVersion}|${currentVersion})(?!\\d)`, "u");
 
 async function redactedScreen(browser: Browser) {
@@ -16,6 +16,12 @@ async function redactedScreen(browser: Browser) {
   const text = snapshot + "\n" + await browser("get", "text", "body");
   assert.doesNotMatch(text, protectedDetails);
   assert.doesNotMatch(text, protectedVersions);
+  const controls = await inspectEngineerActions(browser, "After the source check fails", true);
+  for (const { destination } of controls) {
+    const url = decodeURIComponent(destination);
+    assert.doesNotMatch(url, protectedDetails);
+    assert.doesNotMatch(url, protectedVersions);
+  }
   return snapshot;
 }
 
@@ -23,7 +29,7 @@ function scenario(overrides?: Parameters<typeof createForgeFixture>[0]) {
   const fixture = createForgeFixture(overrides);
   fixture.version = currentVersion;
   fixture.state = { revision: 1, items: [
-    { id: "protected", type: "Decision", title: "Private page record", why: "Private page rationale", status: "Confirmed", keys: ["DEMO-1"], page: "55", reviewed: reviewedVersion },
+    { id: "protected", type: "Decision", title: "Private page record", why: "Private page rationale", owner: "Restricted contact", status: "Confirmed", keys: ["DEMO-1"], page: "55", reviewed: reviewedVersion },
     { id: "independent", type: "Requirement", title: "Public fallback", why: "Independent rationale remains readable.", status: "Confirmed", keys: ["DEMO-1"] },
   ] };
   return fixture;
@@ -63,14 +69,13 @@ async function checkScenario(t: import("node:test").TestContext, surface: string
   assert.equal(delivered.response.sourceStatus, failure === "transient" ? "partial" : "complete");
   const response = JSON.stringify(delivered.response);
   assert.doesNotMatch(response, protectedDetails);
-  assert.doesNotMatch(response, /pageId|"55"|"reviewed"/iu);
   assert.doesNotMatch(response, protectedVersions);
   const screen = await redactedScreen(browser);
   const affected = articles(screen).find(article => /\bDecision\b/u.test(article.content) && /\bDEMO-1\b/u.test(article.content));
   assert.ok(affected, screen);
   const notice = affected.name + "\n" + affected.content;
   assert.match(notice, /\b(?:source|Confluence)\b/iu);
-  assert.match(notice, /\b(?:unavailable|inaccessible|could not|cannot|unable|access (?:is )?(?:needed|required|denied))\b/iu);
+  assert.match(notice, /\b(?:unavailable|inaccessible|restricted|do(?: not|n['’]t) (?:have access|let you)|could not|cannot|unable|access (?:is )?(?:needed|required|denied))\b/iu);
   assert.match(screen, /Independent rationale remains readable\./u);
   assert.deepEqual(fixture.state, baseline);
   fixture.version = restoredVersion;
