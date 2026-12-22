@@ -4,10 +4,11 @@ const { createForgeFixture }: import("../support/forge.cts").Tools = require("..
 const { openApp }: import("./support.cts").Tools = require("./support.cts");
 
 async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
-  const issue = '[aria-label="Created Jira issue"]';
-  assert.equal((await product("is", "visible", issue)).trim(), "true");
-  const displayed = (await product("get", "text", issue)).trim();
+  const confirmation = await product("snapshot");
+  assert.match(confirmation, /status "Created Jira issue"/);
+  const displayed = (await product("find", "role", "status", "text", "--name", "Created Jira issue")).trim();
   assert.ok(displayed === id || displayed.toUpperCase() === key, `Unexpected created issue: ${displayed}`);
+  assert.match(confirmation, /\b(?:Jira (?:has )?(?:already )?created|(?:Jira )?issue (?:was |has been )?(?:already )?created|(?:issue|work item) (?:already )?exists)\b/i);
 }
 
 test("Product confirms the new Jira link before the engineer sees its business reason", { timeout: 90000 }, async (t) => {
