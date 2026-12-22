@@ -6,10 +6,13 @@ interface JiraIssue {
 }
 interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: unknown }
 const SPRINT_LIMIT = 50;
-interface Permissions { permissions: Record<string, { havePermission: boolean } | undefined> }
+const PRIOR_KEY_LIMIT = 255;
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
+const POSITIVE_DECIMAL_ID = /^[1-9]\d*$/;
+interface Permissions { permissions: Record<string, { havePermission: unknown } | undefined> }
 interface WorkspaceRequest {
-  context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
-  payload?: { action?: string; id?: string; issueIds?: unknown; item?: Record<string, unknown>; revision?: number; version?: number };
+  context: { accountId?: unknown; extension?: unknown };
+  payload?: { action?: string; id?: string; issueIds?: unknown; item?: Record<string, unknown>; priorView?: unknown; revision?: number; version?: number };
 }
 interface ProjectState { revision: number; items: (ContextDraft & { id: string })[] }
 const { default: Resolver }: typeof import("@forge/resolver") = require("@forge/resolver");
@@ -36,12 +39,11 @@ function hasMoreIssues({ isLast, nextPageToken }: IssueSearch) {
   return isLast === false || hasToken;
 }
 function sprintIssue(issue: JiraIssue) {
-  const key = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
   const fields = issue?.fields;
-  check(typeof issue?.key === "string" && key.test(issue.key) &&
+  check(typeof issue?.key === "string" && ISSUE_KEY.test(issue.key) &&
     typeof fields?.summary === "string" && fields.summary.trim() &&
     typeof fields.status?.name === "string" && fields.status.name.trim() &&
-    (fields.parent == null || (typeof fields.parent.key === "string" && key.test(fields.parent.key))),
+    (fields.parent == null || (typeof fields.parent.key === "string" && ISSUE_KEY.test(fields.parent.key))),
     "Invalid Jira sprint issue.");
   return compact(issue);
 }
@@ -54,12 +56,30 @@ function compact(i: JiraIssue) {
   };
 }
 async function resolveWorkContext(id: string, expectedProject?: string) {
-  const result = await jira<JiraIssue>(
+  const result = await jira<Omit<JiraIssue, "key"> & { id?: unknown; key?: unknown }>(
     route`/rest/api/3/issue/${id}?fields=project,parent,summary,status`,
   );
-  const project = String(result.fields.project.id);
+  check(typeof result?.key === "string" && ISSUE_KEY.test(result.key), "Invalid Jira issue key.");
+  const projectId: unknown = result.fields?.project?.id;
+  check(
+    typeof projectId === "string" ? POSITIVE_DECIMAL_ID.test(projectId) :
+      typeof projectId === "number" && Number.isSafeInteger(projectId) && projectId > 0,
+    "Invalid Jira project ID.",
+  );
+  const project = String(projectId);
   check(expectedProject === undefined || project === expectedProject, "Choose an issue in this project.");
-  return { project, ...compact(result) };
+  let issueId: string | undefined;
+  if ("id" in result) {
+    const returnedId = result.id;
+    check(
+      typeof returnedId === "string" ? POSITIVE_DECIMAL_ID.test(returnedId) :
+        typeof returnedId === "number" && Number.isSafeInteger(returnedId) && returnedId > 0,
+      "Invalid Jira issue ID.",
+    );
+    issueId = String(returnedId);
+    check(!/^\d+$/.test(id) || issueId === id, "Jira returned a different issue ID.");
+  }
+  return { id: issueId, project, ...compact({ key: result.key, fields: result.fields }) };
 }
 type SourceResult =
   | { status: "available"; page: { title: string; version: number } }
@@ -83,31 +103,76 @@ async function source(id: string): Promise<SourceResult> {
     return { status: "partial" };
   }
 }
-async function execute({ context, payload = {} }: WorkspaceRequest) {
-  const expectedProject = context.extension.project?.id;
-  check(context.accountId, "Open this app in a Jira project.");
-  const focus = context.extension.issue?.id;
-  check(context.extension.issue === undefined || (typeof focus === "string" && /^(?:[A-Z][A-Z0-9_]*-)?\d+$/.test(focus)),
-    "Open a valid Jira issue.");
-  const current = focus ? await resolveWorkContext(focus, expectedProject) : null;
-  const project = current?.project ?? String(expectedProject);
-  check(/^\d+$/.test(project), "Open this app in a Jira project.");
-  const { permissions: p } = await jira<Permissions>(
+function accessRefusal(error: string) {
+  return { error, accessRefused: true };
+}
+async function projectPermissions(project: string) {
+  const result = await jira<Permissions>(
     route`/rest/api/3/mypermissions?projectId=${project}&permissions=BROWSE_PROJECTS,ADMINISTER_PROJECTS`,
-  );
-  check(p.BROWSE_PROJECTS?.havePermission, "Project access required.");
-  const admin = !!p.ADMINISTER_PROJECTS?.havePermission;
+  ).catch(() => undefined);
+  return result?.permissions;
+}
+async function recheckEditAccess(project: string, old: ContextDraft | undefined) {
+  const permissions = await projectPermissions(project);
+  if (permissions?.BROWSE_PROJECTS?.havePermission !== true) return accessRefusal("Project access required.");
+  if (permissions.ADMINISTER_PROJECTS?.havePermission !== true) return accessRefusal("Project admin required.");
+  if (!old) return undefined;
+  try {
+    await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)));
+  } catch {
+    return accessRefusal("Linked issue access could not be verified.");
+  }
+  if (old.page && (await source(old.page)).status !== "available") return accessRefusal("Source unavailable.");
+  return undefined;
+}
+function extensionId(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !("id" in value)) return undefined;
+  return typeof value.id === "string" ? value.id : undefined;
+}
+async function execute({ context, payload = {} }: WorkspaceRequest) {
+  if (typeof context.accountId !== "string" || !context.accountId.trim())
+    return accessRefusal("Caller access could not be verified.");
+  const { extension } = context;
+  if (!extension || typeof extension !== "object" || Array.isArray(extension))
+    return accessRefusal("Open this app in a Jira project.");
+  const issueContext = "issue" in extension ? extension.issue : undefined;
+  const projectContext = "project" in extension ? extension.project : undefined;
+  const focus = extensionId(issueContext);
+  const expectedProject = extensionId(projectContext);
+  if (issueContext !== undefined && (!focus || !/^(?:[A-Z][A-Z0-9_]*-)?\d+$/.test(focus)))
+    return accessRefusal("Open a valid Jira issue.");
+  if ((projectContext !== undefined || !focus) && (!expectedProject || !/^\d+$/.test(expectedProject)))
+    return accessRefusal("Open this app in a Jira project.");
+  const current = focus ? await resolveWorkContext(focus, expectedProject).catch(() => undefined) : null;
+  if (current === undefined) return accessRefusal("Issue access could not be verified.");
+  const project = current?.project ?? expectedProject;
+  if (!project || !/^\d+$/.test(project)) return accessRefusal("Open this app in a Jira project.");
+  const permissions = await projectPermissions(project);
+  if (permissions?.BROWSE_PROJECTS?.havePermission !== true) return accessRefusal("Project access required.");
+  const admin = permissions.ADMINISTER_PROJECTS?.havePermission === true;
   const key = "brief:" + project;
   const state = (await kvs.get<ProjectState>(key)) || { revision: 0, items: [] };
   const { items, revision } = state;
   const { action = "load", id } = payload;
   if (action !== "load") {
-    check(admin, "Project admin required.");
+    if (!admin) return accessRefusal("Project admin required.");
     const old = items.find((x) => x.id === id);
-    check(!id || old, "Unknown item.");
+    if (id && !old) return accessRefusal("Context unavailable. Refresh before continuing.");
+    const retained = new Set(old?.keys);
+    let missingRetainedId = false;
     if (old) {
-      await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)));
-      if (old.page) check((await source(old.page)).status === "available", "Source unavailable.");
+      try {
+        for (const { key, id } of await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)))) {
+          retained.add(key);
+          if (id) retained.add(id);
+          else missingRetainedId = true;
+        }
+      } catch {
+        return accessRefusal("Linked issue access could not be verified.");
+      }
+      if (old.page && (await source(old.page)).status !== "available") {
+        return accessRefusal("Source unavailable.");
+      }
     }
     if (action === "linkCreated") {
       check(old && Array.isArray(payload.issueIds) && payload.issueIds.length > 0 &&
@@ -131,10 +196,29 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       }
       return { saved: true };
     }
+    if (payload.revision !== revision) {
+      const prior = payload.priorView;
+      if (prior !== undefined) {
+        if (!prior || typeof prior !== "object" || Array.isArray(prior) || !("keys" in prior))
+          return accessRefusal("Previously shown access could not be verified.");
+        const keys = prior.keys;
+        const page = "page" in prior ? prior.page : undefined;
+        if (!Array.isArray(keys) || keys.length > 8 || keys.some((value) => typeof value !== "string" || value.length > PRIOR_KEY_LIMIT || !ISSUE_KEY.test(value)) ||
+          (page !== undefined && page !== "" && (typeof page !== "string" || !/^\d{1,20}$/.test(page))))
+          return accessRefusal("Previously shown access could not be verified.");
+        try {
+          await Promise.all(keys.filter((value) => !old?.keys.includes(value)).map((value) => resolveWorkContext(value, project)));
+          if (typeof page === "string" && page && page !== old?.page && (await source(page)).status !== "available")
+            return accessRefusal("Source unavailable.");
+        } catch {
+          return accessRefusal("Linked issue access could not be verified.");
+        }
+      }
+    }
     check(
       payload.revision === revision,
       action === "save"
-        ? "Someone saved a change. Copy any edits you want to keep, then cancel and refresh to compare the latest version."
+        ? "Someone saved a change. Copy any edits you want to keep, then select Cancel. Preface will refresh so you can compare the latest version."
         : "Another change was saved. Refresh and try again.",
     );
     if (action === "save") {
@@ -145,19 +229,23 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         : item);
       check(!old || draft.workScope !== "project" || item.workScope === "project" || workScopeOf(old) === "project",
         "Choose project scope explicitly before making this item visible across the project.");
-      draft.keys = [
-        ...new Set(
-          (await Promise.all(draft.keys.map((k) => resolveWorkContext(k, project)))).map(
-            (i) => i.key,
-          ),
-        ),
-      ];
+      const linked = await Promise.allSettled(draft.keys.map((k) => resolveWorkContext(k, project)));
+      if (linked.some((result, index) => result.status === "rejected" &&
+        (retained.has(draft.keys[index]) || missingRetainedId && /^\d+$/.test(draft.keys[index]))))
+        return accessRefusal("Linked issue access could not be verified.");
+      if (linked.some((result) => result.status === "rejected")) {
+        const refusal = await recheckEditAccess(project, old);
+        if (refusal) return refusal;
+        check(false, "Jira could not verify the proposed issues. Check the issue keys or IDs, project and access, then try again.");
+      }
+      draft.keys = [...new Set(linked.flatMap((result) => result.status === "fulfilled" ? [result.value.key] : []))];
       if (draft.page && draft.page !== old?.page) {
         const s = await source(draft.page);
-        check(
-          s.status === "available",
-          "Cannot read page. Verify the Confluence connection, permissions and numeric ID.",
-        );
+        if (s.status !== "available") {
+          const refusal = await recheckEditAccess(project, old);
+          if (refusal) return refusal;
+          check(false, "Cannot read page. Verify the Confluence connection, permissions and numeric ID.");
+        }
         draft.reviewed = s.page.version;
       } else if (draft.page) draft.reviewed = old?.reviewed;
       if (old) items.splice(items.indexOf(old), 1);
@@ -165,10 +253,8 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       items.unshift({ ...draft, id: id || randomUUID() });
     } else if (action === "review" && old?.page) {
       const s = await source(old.page);
-      check(
-        s.status === "available" && s.page.version === payload.version,
-        "Page changed or access lost. Refresh before reviewing.",
-      );
+      if (s.status !== "available") return accessRefusal("Source unavailable.");
+      check(s.page.version === payload.version, "The page changed. Check the refreshed version before confirming.");
       old.reviewed = s.page.version;
     } else if (action === "remove" && old) items.splice(items.indexOf(old), 1);
     else check(false, "Invalid action.");
@@ -267,7 +353,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       origin: current ? relation(item, current) : "",
     })),
     sprint,
-    current,
+    current: current ? { key: current.key, summary: current.summary, parent: current.parent, status: current.status } : null,
     notice,
     sourceStatus,
     associationStatus: associationPartial ? "partial" : "complete",
