@@ -25,7 +25,8 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 - The same drive reloads the engineer panel and checks the rationale, the Direct label and the absence of issue creation or confirmation controls.
 - The bridge simulates cancellation with an empty callback, then returns one issue ID on the next attempt. The drive checks that Preface identifies the returned issue. It cancels confirmation and reloads. The commitment stays unlinked at the original revision, and the bridge records no further creation. Check the actual Jira issue in the [hosted walkthrough](live-forge.md).
 - The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. The bridge then delays the issue lookup. Product retries the same issue while Jira search remains unavailable. Both links should be saved, and the project view should hide the unverified entry.
-- For unlinked work, interrupt the permissions check after storage rejects the link. Check that the old commitment stays hidden during the outage. Retry after access returns and confirm the original issue. In a second case, lose the response to a successful write and change another commitment. Retry with storage rejecting any further write. Both journeys should finish with one Jira creation and one link. The later edit and its revision must survive.
+- After storage rejects a link, interrupt the Jira permission check or the Confluence page lookup. Product must be unable to confirm the link or see the previous commitment details during the outage. Restore access and confirm the original issue with one creation and one saved link.
+- Lose the reply to a successful save and edit another commitment. Confirm the first link again. Check that the retry makes no storage write attempt and preserves the later edit and its revision.
 
 ## Gotchas
 
