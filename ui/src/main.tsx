@@ -382,6 +382,7 @@ function App() {
       </section>
     ) : null;
   }
+  const objective = hero && <div className="hero">{card(hero)}</div>;
   return (
     <main className={current ? "panel" : active ? undefined : "project-view"}>
       <header>
@@ -422,13 +423,14 @@ function App() {
           refreshing later.
         </p>
       )}
+      {!current && objective}
       {changed.map((x) => (
         <section key={x.id} className="notice" aria-label={x.title}>
           <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
           {x.source.version} <button disabled={busy} onClick={() => inspect(x.id)}>Review</button>
         </section>
       ))}
-      {hero && <div className="hero">{card(hero)}</div>}
+      {current && objective}
       {entireProject && list.length > 0 && !hero && (
         <output className="objective-state">No confirmed project objective is visible.</output>
       )}
