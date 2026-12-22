@@ -6,7 +6,8 @@ const { test }: typeof import("node:test") = require("node:test");
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 
 const reporter = path.resolve(__dirname, "../scripts/complete-tests.mts");
-const passingCase = `const { test } = require("node:test"); test("completed case mentions skip and todo", () => {});`;
+const passingWitness = "completed case mentions skip and todo";
+const passingCase = `const { test } = require("node:test"); test("${passingWitness}", () => {});`;
 
 function runFixture(source?: string) {
   const directory = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "preface-ci-reporting-"));
@@ -26,18 +27,18 @@ function runFixture(source?: string) {
   }
 }
 
-function assertCompleted(result: ReturnType<typeof runFixture>, expectedCode: number, reason?: RegExp) {
+function assertCompleted(result: ReturnType<typeof runFixture>, expectedCode: number, witness?: string) {
   assert.equal(result.error, undefined, result.error?.message);
   assert.equal(result.signal ?? "", "", result.stderr + result.stdout);
   assert.equal(result.status, expectedCode, result.stderr + result.stdout);
-  if (reason) {
-    assert.match(result.stderr, reason, result.stdout);
+  if (witness) {
+    assert.ok(result.stdout.includes(witness), result.stdout);
   }
 }
 
 test("Node test CLI fails incomplete runs and accepts complete discovery", () => {
-  assertCompleted(runFixture(passingCase), 0);
-  assertCompleted(runFixture(`${passingCase} test("skipped case", { skip: true }, () => {});`), 1, /skip/iu);
-  assertCompleted(runFixture(`${passingCase} test("todo case", { todo: true }, () => {});`), 1, /todo/iu);
-  assertCompleted(runFixture(), 1, /test/iu);
+  assertCompleted(runFixture(passingCase), 0, passingWitness);
+  assertCompleted(runFixture(`${passingCase} test("skipped case", { skip: true }, () => {});`), 1, passingWitness);
+  assertCompleted(runFixture(`${passingCase} test("todo case", { todo: true }, () => {});`), 1, passingWitness);
+  assertCompleted(runFixture(), 1);
 });

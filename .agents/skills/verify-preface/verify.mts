@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
+import ts from 'typescript';
 
 const skill = '.agents/skills/verify-preface';
 const root = resolve(import.meta.dirname, '../../..');
@@ -27,18 +28,65 @@ function output(cmd: string, args: string[]) {
   if (result.status !== 0) throw new Error('Could not run ' + cmd + ' ' + args.join(' '));
   return result.stdout.trimEnd();
 }
+function markdownLabels(content: string) {
+  let fenced = false;
+  let fence = '';
+  return content.split(/\r?\n/).flatMap(line => {
+    const marker = line.match(/^\s*(`{3,}|~{3,})/);
+    if (marker) {
+      if (!fenced) {
+        fenced = true;
+        fence = marker[1][0];
+      } else if (marker[1][0] === fence) fenced = false;
+      return [];
+    }
+    if (fenced) return [];
+    const label = line.match(/^\s*- \*\*([^*]+)\*\*(?:\s|$)/);
+    return label ? [label[1]] : [];
+  });
+}
 function stale(feature: Feature) {
   const page = join(root, skill, 'features', feature + '.md');
   if (!existsSync(page)) return [page];
-  const sources = [...readFileSync(page, 'utf8').matchAll(/source: ([^\s`]+)/g)].map(match => match[1]);
-  if (local.includes(feature) && !sources.length) return [page + ' has no source locators'];
-  return sources.filter(locator => {
-    const [path, symbol] = locator.split('#');
-    if (!symbol || !existsSync(join(root, path))) return true;
-    if (path.endsWith('.md')) return false;
-    const boundary = "[\\w?!*<>=+'-]";
-    return !new RegExp('(?<!\\.|' + boundary + ')' + symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!' + boundary + ')').test(readFileSync(join(root, path), 'utf8'));
-  });
+  const content = readFileSync(page, 'utf8');
+  const sources = [...content.matchAll(/(?:^|[ \t])source:[ \t]*([^\r\n]*)/gm)].map(match => match[1].trim());
+  if (!sources.length) return [page + ' has no source locators'];
+  const missing: string[] = [];
+  for (const original of sources) {
+    const locator = original.startsWith('`') && original.endsWith('`') ? original.slice(1, -1) : original;
+    const parts = locator.split('#');
+    const segments = parts[0]?.split('/') ?? [];
+    if (parts.length !== 2 || !/^[\w./-]+$/.test(parts[0]) || segments.some(segment => !segment || segment === '.' || segment === '..') || !/^[\w-]+$/.test(parts[1])) {
+      missing.push(original);
+      continue;
+    }
+    const [path, symbol] = parts;
+    const sourcePath = join(root, path);
+    if (!existsSync(sourcePath)) {
+      missing.push(original);
+      continue;
+    }
+    if (path.endsWith('.md')) {
+      if (!markdownLabels(readFileSync(sourcePath, 'utf8')).includes(symbol)) missing.push(original);
+      continue;
+    }
+    if (path.endsWith('manifest.yml')) {
+      const keys = [...readFileSync(sourcePath, 'utf8').matchAll(/^\s*-\s*key\s*:\s*(.*?)\s*(?:#.*)?$/gm)].map(match => {
+        const value = match[1];
+        return value.length > 1 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) ? value.slice(1, -1) : value;
+      });
+      if (!keys.includes(symbol)) missing.push(original);
+      continue;
+    }
+    if (!/\.tsx?$/.test(path)) {
+      missing.push(original);
+      continue;
+    }
+    const source = ts.createSourceFile(sourcePath, readFileSync(sourcePath, 'utf8'), ts.ScriptTarget.Latest, true);
+    const declaration = source.statements.some(statement => ts.isFunctionDeclaration(statement) && statement.body && statement.name?.text === symbol && !statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.DeclareKeyword));
+    if (!declaration) missing.push(original);
+  }
+  return missing;
 }
 function doctor() {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
