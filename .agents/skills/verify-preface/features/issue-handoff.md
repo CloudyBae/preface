@@ -34,4 +34,4 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 
 ## Gotchas
 
-A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures supply the active sprint, Jira’s modal result and in-memory storage. The real board route and account permissions require the [hosted check](live-forge.md). The first case starts with one active Jira issue and no Preface entries. Product saves an unlinked commitment through the form. The indexing delay case starts with an existing link.
+A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures grant both roles native Jira creation and simulate the dialog for either role. Only Product has project administration. The fixtures supply the active sprint and in-memory storage. The real board route and account permissions require the [hosted check](live-forge.md). The first case starts with one active Jira issue and no Preface entries. Product saves an unlinked commitment through the form. The indexing delay case starts with an existing link.

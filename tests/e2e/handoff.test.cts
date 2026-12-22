@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, articles, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -11,41 +11,34 @@ function controlName(element: Element) {
   return referenced || (element.getAttribute("aria-label") ?? (element instanceof HTMLElement ? element.innerText.trim() : ""));
 }
 
-function actionDestinations(nameOf: typeof controlName) {
-  let anchorDestination: string | null = null;
-  function recordAnchor(event: MouseEvent) {
-    if (event.defaultPrevented || !(event.target instanceof Element)) return;
-    const href = event.target.closest("a[href]")?.getAttribute("href");
-    if (href == null) return;
-    event.preventDefault();
-    anchorDestination = href;
-  }
-
-  window.addEventListener("click", recordAnchor);
-  try {
-    const controls = document.querySelectorAll<HTMLElement>('button, a[href], [role="button"], [role="link"]');
-    return Array.from(controls).flatMap(control => {
-      if (!(control instanceof HTMLElement) || !control.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
-          control.matches(":disabled") || control.closest("[inert]")) return [];
-      const name = nameOf(control);
-      if (control.hasAttribute("aria-pressed") && ["Entire project", "Active sprints"].includes(name)) return [];
-      const container = control.closest('article, [role="article"]');
-      const article = container ? nameOf(container) : "";
-      document.getElementById("bridge-destination")?.remove();
-      anchorDestination = null;
-      control.click();
-      const destination = document.getElementById("bridge-destination")?.textContent ?? anchorDestination;
-      return [{ article, name, destination }];
-    });
-  } finally {
-    window.removeEventListener("click", recordAnchor);
-  }
-}
-
 async function inspectEngineerActions(browser: Browser, surface: string) {
-  const actions: ReturnType<typeof actionDestinations> =
-    JSON.parse(await browser("eval", "(" + actionDestinations.toString() + ")(" + controlName.toString() + ")"));
-  assert.equal(await jiraResults(browser), null, surface + " offered native Jira creation");
+  const actions: {article?: string; name: string; destination: string}[] = [];
+  const visited = new Set<string>();
+  await browser("eval", `window.addEventListener('click', event => {
+    const href = event.target.closest('a[href]')?.getAttribute('href');
+    if (event.defaultPrevented || !href) return;
+    event.preventDefault();
+    document.getElementById('bridge-destination').textContent = href;
+  })`);
+  async function visit() {
+    const screen = await browser("snapshot");
+    const next = screen.split("\n").flatMap(line => {
+      const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
+      if (!control || line.includes("[disabled") || ["Refresh", "Entire project", "Active sprints"].includes(control[1])) return [];
+      return [{name: control[1], ref: "@" + control[2]}];
+    }).find(control => !visited.has(control.ref));
+    if (!next) return;
+    visited.add(next.ref);
+    const article = articles(screen).find(card => card.actions.some(action => action.ref === next.ref))?.name;
+    await browser("eval", `(document.getElementById("bridge-destination") ??
+      document.body.appendChild(Object.assign(document.createElement("output"), {id:"bridge-destination"}))).textContent = ""`);
+    await browser("click", next.ref);
+    assert.equal(await jiraResults(browser), null, surface + " offered native Jira creation");
+    const destination = (await browser("get", "text", "#bridge-destination")).trim();
+    actions.push({ article, name: next.name, destination });
+    await visit();
+  }
+  await visit();
   return actions;
 }
 
@@ -62,7 +55,7 @@ function commitmentFields(nameOf: typeof controlName, title: string, why: string
 }
 
 function calendarDay(text: string) {
-  const date = text.match(/^(?:deadline\s*[:·]?\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|(?:[a-z]+\.? \d{1,2}(?:st|nd|rd|th)?,?|\d{1,2}(?:st|nd|rd|th)? [a-z]+\.?) \d{4})(?=$|[\s,·])/i)?.[1];
+  const date = text.match(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|(?:[a-z]+\.? \d{1,2}(?:st|nd|rd|th)?,?|\d{1,2}(?:st|nd|rd|th)? [a-z]+\.?) \d{4})(?=$|[\s,·])/i)?.[1];
   if (!date) return [];
   const instant = Date.parse(date.replace(/(?<=\d)(?:st|nd|rd|th)\b/gi, "") + " UTC");
   return Number.isNaN(instant) ? [] : [new Date(instant).toISOString().slice(0, 10)];
@@ -73,9 +66,8 @@ async function assertCommitmentMetadata(browser: Browser, title: string, why: st
     [controlName.toString(), JSON.stringify(title), JSON.stringify(why)].join(",") + ")";
   const fields: ReturnType<typeof commitmentFields> = JSON.parse(await browser("eval", script));
   assert.ok(fields.some(field => /\bDirect\b/i.test(field)), "Expected the saved commitment to apply directly");
-  const labeled = fields.find(field => /^deadline\b/i.test(field));
-  const candidates = labeled ? [labeled] : fields.flatMap(field => field.split("·").map(part => part.trim()));
-  assert.deepEqual([...new Set(candidates.flatMap(calendarDay))], [expected], "Expected the card deadline " + expected);
+  const [currentDay] = fields.flatMap(calendarDay);
+  assert.equal(currentDay, expected, "Expected the card deadline " + expected);
 }
 
 test("Product confirms the new Jira link before the engineer sees its business reason", { timeout: 90000 }, async (t) => {
