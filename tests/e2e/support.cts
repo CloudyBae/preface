@@ -164,14 +164,13 @@ async function inspectEngineerActions(browser: (...args: string[]) => Promise<st
   })`);
   async function visit() {
     const screen = await browser("snapshot");
-    const occurrences = new Map<string, number>();
     const controls = screen.split("\n").flatMap(line => {
       const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
       if (!control || line.includes("[disabled") || (prior && control[1] === "+ Add context") || (!everyControl && ["Back", "Refresh", "Retry", "Entire project", "Active sprints"].includes(control[1]))) return [];
       const name = control[1];
-      const occurrence = occurrences.get(name) ?? 0;
-      occurrences.set(name, occurrence + 1);
-      return [{name, ref: "@" + control[2], key: JSON.stringify([name, occurrence])}];
+      const ref = "@" + control[2];
+      const key = /^(?:Retry|Refresh|Active sprints|Entire project)$/iu.test(name) ? name : ref;
+      return [{name, ref, key}];
     }).filter(control => !visited.has(control.key));
     const back = /^(?:go )?(?:back|return)\b/iu;
     const next = everyControl ? controls.findLast(control => !back.test(control.name)) ?? controls[0] : controls[0];

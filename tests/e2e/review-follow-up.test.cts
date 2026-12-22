@@ -42,7 +42,7 @@ async function inspectWarning(browser: Browser) {
 async function startFollowUp(browser: Browser) {
   const screen = await browser("snapshot");
   const control = [...screen.matchAll(/- (?:button|link|menuitem) "([^"]+)"[^\n]*?\bref=(e\d+)/gu)]
-    .find(([, name]) => /\b(?:create|new|follow[ -]?up)\b/iu.test(name));
+    .find(([, name]) => /\b(?:jira|issue|task|work item)\b/iu.test(name) && /\b(?:create|new (?:jira )?(?:issue|task|work item)|follow[ -]?up)\b/iu.test(name));
   assert.ok(control, "Product needs an accessible control to create Jira work");
   await browser("click", "@" + control[2]);
 }
@@ -50,23 +50,35 @@ async function startFollowUp(browser: Browser) {
 async function productFlow(t: import("node:test").TestContext, route: string, workspace: boolean) {
   const fixture = scenario();
   const initial = structuredClone(fixture.state);
-  const requests = t.mock.method(fixture, "call");
   const { origin, session } = await openApp(t, fixture);
   const product = session("review-product-" + (workspace ? "workspace" : "issue"));
   await openReview(product, origin, route, workspace);
+  await product("eval", `{
+    window.associationEvents = [];
+    window.addEventListener("click", event => {
+      if (event.isTrusted && event.target.closest("button")?.textContent.trim() === "Confirm link") window.associationEvents.push("confirmed");
+    }, true);
+    const send = window.fetch;
+    window.fetch = (url, options) => {
+      if (options?.body && JSON.parse(options.body).action === "linkCreated") window.associationEvents.push("sent");
+      return send(url, options);
+    };
+  }`);
   await startFollowUp(product);
   const modal = JSON.parse(await product("eval", "window.__createdIssueContext"));
   assert.equal(modal.data.context.projectId, "12");
   assert.equal(typeof modal.data.context.summary, "string");
-  assert.match(modal.data.context.summary, /\b(?:follow[ -]?up|review|compare|verify|check|confirm|revisit|clarify|investigate|resolve|reconcile|evaluate|decision)\b/iu);
+  assert.match(modal.data.context.summary, /\b(?:follow[ -]?up|review|compare|verify|check|confirm|revisit|clarify|investigate|resolve|reconcile|evaluate)\b/iu);
+  assert.match(modal.data.context.summary, /\b(?:source|context|preface|decision|requirement|change|update|confluence|revision|version|evidence|page)\b/iu);
   assert.doesNotMatch(JSON.stringify(modal), protectedDetails);
   assert.doesNotMatch(JSON.stringify(modal), /DEMO-1/iu);
   assert.deepEqual(await jiraResults(product), [["23"]]);
   await product("wait", "--text", "Confirm new issue link");
-  assert.ok(!requests.mock.calls.some(call => call.arguments[0]?.action === "linkCreated"), "No association request before confirmation");
+  assert.deepEqual(JSON.parse(await product("eval", "window.associationEvents")), []);
   assert.deepEqual(fixture.state, initial);
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "--text", "DEMO-2");
+  assert.deepEqual(JSON.parse(await product("eval", "window.associationEvents")), ["confirmed", "sent"]);
   assert.match(await product("snapshot"), /Review needed/iu);
   const linked = fixture.state.items.find(item => item.id === "decision");
   assert.deepEqual(linked?.keys.toSorted(), [...initial.items[0].keys, "DEMO-2"].toSorted());
