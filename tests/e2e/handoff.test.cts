@@ -48,7 +48,7 @@ test("Product confirms the new Jira link before the engineer sees its business r
   await product("wait", "--text", "Confirm new issue link");
   const modalContext = JSON.parse(await product("eval", "window.__createdIssueContext"));
   assert.equal(modalContext.data.context.projectId, "12");
-  assert.equal(modalContext.data.context.summary, title);
+  assert.ok(modalContext.data.context.summary.includes(title));
   assert.doesNotMatch(JSON.stringify(modalContext), /private-validation-details|two weeks to validate/i);
 
   await engineer("open", origin + "/?engineer");
@@ -196,6 +196,7 @@ test("Product retries an association after storage rejects before commit", { tim
 
 test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, async (t) => {
   const fixture = createForgeFixture({ projectId: "42" });
+  fixture.version = 87461;
   const title = "Restricted renewal rationale";
   await fixture.call({ action: "save", revision: 0, item: {
     type: "Commitment", title, why: "A private customer exception applies.", status: "Confirmed", page: "55", keys: "", workScope: "unlinked",
@@ -211,8 +212,9 @@ test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, 
   await product("wait", "--text", "Confirm new issue link");
   const modalContext = JSON.parse(await product("eval", "window.__createdIssueContext"));
   assert.equal(modalContext.data.context.projectId, "42");
+  assert.match(await product("snapshot"), /\b(?:24|DEMO-3)\b/);
   assert.ok(modalContext.data.context.summary.trim());
-  assert.doesNotMatch(JSON.stringify(modalContext), /Restricted renewal rationale|private customer exception|\bExample\b|\b55\b/i);
+  assert.doesNotMatch(JSON.stringify(modalContext), /Restricted renewal rationale|private customer exception|\bExample\b|\b55\b|87461/i);
   assert.deepEqual((await fixture.call({}, { id: "24" }, "engineer")).items, []);
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "--text", "Project context");

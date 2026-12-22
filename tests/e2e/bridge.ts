@@ -1,5 +1,5 @@
 Object.assign(window, { __bridge: {
-  async callBridge(name: string, args: { payload?: unknown; url?: string; data?: { context?: Record<string, unknown>; onClose: (result: {payload: {issueId: string}[]}) => void } }) {
+  async callBridge(name: string, args: { payload?: unknown; url?: string; data?: { onClose: (result: {payload: {issueId: string}[]}) => void } }) {
     const query = new URLSearchParams(location.search);
     const workspace = query.has("workspace");
     const engineer = workspace || query.has("engineer");
