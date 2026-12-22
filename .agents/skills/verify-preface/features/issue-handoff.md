@@ -7,21 +7,28 @@ entry_point: Entire project > Create Jira issue
 
 ## Sub-features
 
-- Request the Jira create modal from the commitment. source: ui/src/create-jira-work.ts#createJiraWork
+- Save a commitment with No work linked yet and find it only in Entire project after reload. source: ui/src/main.tsx#App
+- Open the Jira create dialog in the originating project with a safe summary. source: ui/src/create-jira-work.ts#createJiraWork
+- Cancel in Jira, then cancel the association after a successful creation. source: ui/src/main.tsx#App
 - Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.tsx#App
+- Verify a new issue without narrowing a project-wide objective. source: src/shared/work-scope.ts#workScopeOf
 
 ## How to get to it (user POV)
 
-Open Entire project, find Audit export validation and choose Create Jira issue. Open the engineer issue panel before confirmation, then confirm the link as Product and reload the engineer panel.
+In Entire project, add Audit export validation as a commitment with No work linked yet. Reload and verify its type, scope and reason. Confirm that neither Active sprints nor the engineer’s ticket includes it. Return to Entire project and choose Create Jira issue. Open the engineer issue panel before confirmation, then confirm the link as Product and reload the engineer panel.
 
 ## Driving it with agent-browser
 
 Preconditions: The verifier doctor succeeds and the test browser is installed.
 
 - Run `.agents/skills/verify-preface/verify.mts drive` to perform the complete sequence. Before confirmation, the engineer cannot see the commitment. Product sees DEMO-2 after confirmation.
-- The same drive reloads the engineer panel and checks the rationale, the Direct label and the absence of issue creation or confirmation controls.
+- Inspect the captured Jira fields. Unlinked work without a page uses its title. An existing issue association or a Confluence page calls for a neutral summary. No rationale, source or associated key should enter the dialog.
+- As the engineer, locate the confirmed issue in Active sprints and follow its Jira destination. Reopen the ticket and check the direct reason and source. Neither view should offer issue creation. A direct association attempt must fail and leave the full stored project and revision unchanged.
+- Cancel the first Jira dialog. Create once on the second attempt and cancel confirmation. After reload the callback record contains one created issue, the commitment stays unlinked, and its revision stays the same.
 - The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. Once Product sees the updated entry, simulate a delay reading the new issue. Retry the same issue while Jira search remains unavailable. Both links should be saved, and the project view should hide the unverified entry.
+- Retry after a write fails before storage, then after a successful write whose acknowledgement never arrives. Each journey should open Jira once, link its returned issue once and leave other edits intact. Check that the retry after a lost acknowledgement does not advance the revision.
+- Create from a project-wide objective and verify the new issue belongs to this project. Reopen the engineer view for the new issue and the unrelated logging ticket. Both should still show the same project background. Repeat for a legacy objective with empty keys and no explicit scope.
 
 ## Gotchas
 
-A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures supply Jira’s modal result and in-memory storage. The first case starts with unlinked work. The retry case starts with an existing link.
+A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures supply the active sprint, Jira’s modal result and in-memory storage. The real board route and account permissions require the [hosted check](live-forge.md). The first case starts with one active Jira issue and no Preface entries. Product saves an unlinked commitment through the form. The retry case starts with an existing link.
