@@ -169,7 +169,7 @@ async function inspectEngineerActions(browser: (...args: string[]) => Promise<st
       if (!control || line.includes("[disabled") || (!everyControl && ["Back", "Refresh", "Retry", "Entire project", "Active sprints"].includes(control[1]))) return [];
       return [{name: control[1], ref: "@" + control[2]}];
     }).filter(control => !visited.has(control.ref));
-    const next = everyControl ? controls.at(-1) : controls[0];
+    const next = everyControl ? controls.findLast(control => control.name !== "Back") ?? controls[0] : controls[0];
     if (!next) return;
     visited.add(next.ref);
     const article = articles(screen).find(card => card.actions.some(action => action.ref === next.ref))?.name;
