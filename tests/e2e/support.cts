@@ -94,7 +94,7 @@ function warningAction(snapshot: string, title: string) {
 
 function waitForReview(browser: (...args: string[]) => Promise<string>, title: string) {
   return waitForSnapshot(browser,
-    page => page.includes(title) && regionActions(page, title).length === 0,
+    page => page.includes(title) && regionActions(page, title).length === 0 && (page.match(/\b(?:v|version\s+)\d+\b/giu)?.length ?? 0) >= 2,
     "Expected the selected entry to open for review");
 }
 
@@ -102,10 +102,10 @@ function acknowledgment(snapshot: string, version: number) {
   for (const line of snapshot.split("\n")) {
     const button = line.match(/- button "([^"]+)".*?\bref=(e\d+)/);
     if (!button || /\bdisabled\b/.test(line.slice(line.lastIndexOf('"') + 1))) continue;
-    const label = button[1].trim().replace(/\bversion\s+(\d+)\b/giu, "v$1");
-    const match = /^(?:acknowledge|accept|confirm) v(\d+)$/iu.exec(label)
-      ?? /^(?:mark|record|confirm) v(\d+) (?:as )?reviewed$/iu.exec(label);
-    if (match?.[1] === String(version)) return "@" + button[2];
+    const versions = [...button[1].matchAll(/\b(?:version\s+|v)(\d+)\b/giu)];
+    if (versions.length !== 1 || versions[0][1] !== String(version)) continue;
+    const action = button[1].replace(versions[0][0], " ").replace(/[\s().,:-]+/gu, " ").trim();
+    if (/^(?:acknowledge|accept|confirm|(?:mark|record|confirm) (?:as )?reviewed)$/iu.test(action)) return "@" + button[2];
   }
   return undefined;
 }
