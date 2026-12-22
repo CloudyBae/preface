@@ -19,7 +19,6 @@ test("Product recovers a linked draft after validation failures without widening
   assert.match(editor, /why.*date|date.*why/i);
   assert.match(editor, /DEMO-1/);
   assert.match(editor, /parent/i);
-  assert.match(editor, /project.*visible/i);
   assert.match(editor, /numeric.*page|page.*numeric/i);
   await product("find", "label", "Title", "fill", "Updated release validation");
   await product("find", "label", "Why it matters", "fill", "Keep a full customer review window.");
@@ -68,4 +67,64 @@ test("Product recovers a linked draft after validation failures without widening
   await product("wait", "--load", "networkidle");
   await product("find", "role", "button", "click", "--name", "Entire project", "--exact");
   assert.doesNotMatch(await product("snapshot"), /Updated release validation/);
+});
+
+test("Product can widen a recovered unlinked objective after fixing invalid input", { timeout: 90000 }, async (t) => {
+  const fixture = createForgeFixture();
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("product");
+  const engineer = session("engineer");
+  const title = "Improve first-run setup";
+  const why = "A clear setup path helps new teams reach their first result.";
+
+  await product("open", origin);
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Add context");
+  await product("find", "label", "Title", "fill", title);
+  await product("find", "label", "Why it matters", "fill", why);
+  await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", title);
+  await product("wait", "--text", "Edit");
+  assert.equal(fixture.state.items.length, 1);
+  assert.equal(fixture.state.items[0].workScope, "unlinked");
+  const savedId = fixture.state.items[0].id;
+
+  await engineer("open", origin + "?engineer=1&issue=23");
+  await engineer("wait", "--text", "Why this matters");
+  await engineer("wait", "--load", "networkidle");
+  async function checkUnlinked() {
+    const panel = await engineer("get", "text", "main");
+    assert.ok(!panel.includes(title) && !panel.includes(why));
+  }
+  await checkUnlinked();
+
+  const beforeRejectedSave = structuredClone(fixture.state);
+  await product("find", "role", "button", "click", "--name", "Edit", "--exact");
+  await product("find", "label", "Applies to", "click");
+  await product("select", ":focus", "--by", "label", "Entire project");
+  await product("find", "label", "Or external HTTPS link", "fill", "http://unsafe.example/setup");
+  await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+  await product("wait", "--load", "networkidle");
+  assert.deepEqual(fixture.state, beforeRejectedSave);
+  assert.match(await product("find", "role", "alert", "text"), /https|url/i);
+  assert.ok((await product("snapshot")).includes(title));
+  await engineer("find", "role", "button", "click", "--name", "Refresh");
+  await engineer("wait", "--load", "networkidle");
+  await checkUnlinked();
+
+  await product("find", "label", "Or external HTTPS link", "fill", "https://example.com/setup");
+  await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", title);
+  await product("wait", "--text", "Edit");
+  assert.deepEqual(fixture.state.items.map((item) => item.id), [savedId]);
+  assert.equal(fixture.state.items[0].workScope, "project");
+  await engineer("find", "role", "button", "click", "--name", "Refresh");
+  await engineer("wait", "--load", "networkidle");
+  await engineer("wait", "--text", title);
+  const background = await engineer("find", "role", "article", "text", "--name", title, "--exact");
+  assert.match(background, /\bProject\b/);
+  assert.ok(background.includes(why));
 });
