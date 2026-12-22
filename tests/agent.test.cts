@@ -64,6 +64,34 @@ test("the action returns authorized issue context for a non-admin and leaves com
   assertReadOnly(fixture.operations);
 });
 
+async function assertUnverifiedRead(reviewed: number | undefined) {
+  const fixture = populatedFixture();
+  fixture.state = structuredClone(fixture.state);
+  const item = fixture.state.items[0];
+  if (reviewed === undefined) delete item.reviewed;
+  else item.reviewed = reviewed;
+  const before = structuredClone(fixture.state);
+  const result = await fixture.action({ issue_key: "DEMO-2" }, trusted);
+  assert.ok(result !== null && typeof result === "object");
+  assert.equal(Reflect.get(result, "lookup"), "ok");
+  const entries = Reflect.get(result, "entries");
+  assert.ok(Array.isArray(entries));
+  assert.ok(entries[0] !== null && typeof entries[0] === "object");
+  assert.deepEqual(Reflect.get(entries[0], "source"), {
+    kind: "confluence",
+    page_id: "55",
+    title: "Example",
+    current_version: 11,
+    review_state: "unverified",
+  });
+  assert.deepEqual(fixture.state, before);
+  assertReadOnly(fixture.operations);
+}
+
+test("the action omits malformed reviewed baselines from unverified source freshness", async () => {
+  await Promise.all([undefined, 0, -1, 1.5].map(assertUnverifiedRead));
+});
+
 test("repeated partial source reads suppress context without changing complete state", async () => {
   const fixture = populatedFixture();
   fixture.sourceFailure = "server";
