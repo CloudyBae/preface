@@ -88,6 +88,25 @@ async function source(id: string): Promise<SourceResult> {
 function accessRefusal(error: string) {
   return { error, accessRefused: true };
 }
+async function projectPermissions(project: string) {
+  const result = await jira<Permissions>(
+    route`/rest/api/3/mypermissions?projectId=${project}&permissions=BROWSE_PROJECTS,ADMINISTER_PROJECTS`,
+  ).catch(() => undefined);
+  return result?.permissions;
+}
+async function recheckEditAccess(project: string, old: ContextDraft | undefined) {
+  if (!old) return undefined;
+  const permissions = await projectPermissions(project);
+  if (permissions?.BROWSE_PROJECTS?.havePermission !== true) return accessRefusal("Project access required.");
+  if (permissions.ADMINISTER_PROJECTS?.havePermission !== true) return accessRefusal("Project admin required.");
+  try {
+    await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)));
+  } catch {
+    return accessRefusal("Linked issue access could not be verified.");
+  }
+  if (old.page && (await source(old.page)).status !== "available") return accessRefusal("Source unavailable.");
+  return undefined;
+}
 function extensionId(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value) || !("id" in value)) return undefined;
   return typeof value.id === "string" ? value.id : undefined;
@@ -110,10 +129,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
   if (current === undefined) return accessRefusal("Issue access could not be verified.");
   const project = current?.project ?? expectedProject;
   if (!project || !/^\d+$/.test(project)) return accessRefusal("Open this app in a Jira project.");
-  const access = await jira<Permissions>(
-    route`/rest/api/3/mypermissions?projectId=${project}&permissions=BROWSE_PROJECTS,ADMINISTER_PROJECTS`,
-  ).catch(() => undefined);
-  const permissions = access?.permissions;
+  const permissions = await projectPermissions(project);
   if (permissions?.BROWSE_PROJECTS?.havePermission !== true) return accessRefusal("Project access required.");
   const admin = permissions.ADMINISTER_PROJECTS?.havePermission === true;
   const key = "brief:" + project;
@@ -200,14 +216,19 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         (retained.has(draft.keys[index]) || missingRetainedId && /^\d+$/.test(draft.keys[index]))))
         return accessRefusal("Linked issue access could not be verified.");
       const rejected = linked.find((result) => result.status === "rejected");
-      if (rejected?.status === "rejected") throw rejected.reason;
+      if (rejected) {
+        const refusal = await recheckEditAccess(project, old);
+        if (refusal) return refusal;
+        throw rejected.reason;
+      }
       draft.keys = [...new Set(linked.flatMap((result) => result.status === "fulfilled" ? [result.value.key] : []))];
       if (draft.page && draft.page !== old?.page) {
         const s = await source(draft.page);
-        check(
-          s.status === "available",
-          "Cannot read page. Verify the Confluence connection, permissions and numeric ID.",
-        );
+        if (s.status !== "available") {
+          const refusal = await recheckEditAccess(project, old);
+          if (refusal) return refusal;
+          check(false, "Cannot read page. Verify the Confluence connection, permissions and numeric ID.");
+        }
         draft.reviewed = s.page.version;
       } else if (draft.page) draft.reviewed = old?.reviewed;
       if (old) items.splice(items.indexOf(old), 1);
