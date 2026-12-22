@@ -108,7 +108,7 @@ test("cross-project issues are refused for link confirmation and replacement", a
   const record = { ...sample, keys: [], page: "", id: "stored-cross-project-commitment-29", workScope: "unlinked" };
   crossProject.state = { revision: 3, items: [record] };
   const markers = ["stored-cross-project-commitment-29", "PRIVATE-7", "Private commitment", "Release API", "Allow validation", "DEMO-1", "55", "Example"];
-  await assertDeniedUnchanged(crossProject, { action: "linkCreated", id: record.id, issueIds: ["90"], revision: 3 }, markers);
+  await assertDeniedUnchanged(crossProject, { action: "linkCreated", id: record.id, issueIds: ["91", "90"], revision: 3 }, markers);
   await assertDeniedUnchanged(crossProject, { action: "save", id: record.id, revision: 3, item: { ...sample, keys: "90", page: "", workScope: "linked" } }, markers);
 
   crossProject.state = { revision: 3, items: [record] };
