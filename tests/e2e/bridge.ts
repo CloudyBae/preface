@@ -9,7 +9,8 @@ Object.assign(window, { __bridge: {
       return null;
     }
     if (name === "openIssueCreateModal" && !engineer) {
-      args.data?.onClose({ payload: [{ issueId: "23" }] });
+      Object.assign(window, { __createdIssueContext: args });
+      args.data?.onClose({ payload: [{ issueId: sessionStorage.getItem("createdIssueId") ?? "23" }] });
       return null;
     }
     if (name !== "invoke") throw new Error("Unexpected Forge bridge call: " + name);

@@ -8,7 +8,7 @@ entry_point: Entire project > Create Jira issue
 ## Sub-features
 
 - Save a commitment with No work linked yet and find it only in Entire project after reload. source: ui/src/main.tsx#App
-- Request the Jira create modal from the commitment. source: ui/src/create-jira-work.ts#createJiraWork
+- Open the Jira create dialog in the originating project with a safe summary. source: ui/src/create-jira-work.ts#createJiraWork
 - Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -20,6 +20,7 @@ In Entire project, add Audit export validation as a commitment with No work link
 Preconditions: The verifier doctor succeeds and the test browser is installed.
 
 - Run `.agents/skills/verify-preface/verify.mts drive` to perform the complete sequence. Before confirmation, the engineer cannot see the commitment. Product sees DEMO-2 after confirmation.
+- The drive checks the project, summary and excluded details at the simulated Jira bridge before confirming the returned issue. For unlinked work without a page, the summary includes its title. An existing issue association or a Confluence page calls for a neutral summary. No rationale, page details, source URL or associated key should enter the dialog. Check that Product sees the returned issue before linking it.
 - The same drive reloads the engineer panel and checks the rationale, the Direct label and the absence of issue creation or confirmation controls.
 - The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. Once Product sees the updated entry, simulate a delay reading the new issue. Retry the same issue while Jira search remains unavailable. Both links should be saved, and the project view should hide the unverified entry.
 
