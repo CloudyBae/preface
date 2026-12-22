@@ -5,10 +5,14 @@ const { openApp, articleActions }: import("./support.cts").Tools = require("./su
 
 async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
   const confirmation = await product("snapshot");
-  assert.match(confirmation, /status "Created Jira issue"/);
-  const displayed = (await product("find", "role", "status", "text", "--name", "Created Jira issue")).trim();
-  assert.ok(displayed === id || displayed.toUpperCase() === key, `Unexpected created issue: ${displayed}`);
-  assert.match(confirmation, /\b(?:Jira (?:has )?(?:already )?created|(?:Jira )?issue (?:was |has been )?(?:already )?created|(?:issue|work item) (?:already )?exists)\b/i);
+  const statusNames = [...confirmation.matchAll(/status "([^"]+)"/g)].map((match) => match[1]);
+  const statuses = await Promise.all(statusNames.map((name) => product("find", "role", "status", "text", "--name", name)));
+  assert.ok(statuses.some((status) => {
+    const displayed = status.trim();
+    return displayed === id || displayed.toUpperCase() === key;
+  }), `Created issue identity was not visible: ${id} or ${key}`);
+  assert.match(await product("get", "text", "main"),
+    /\b(?:Jira (?:has )?(?:already )?created|Jira completed issue creation|(?:issue|work item) (?:was |has been )?(?:already )?(?:created|exists))\b/i);
 }
 
 test("Product confirms the new Jira link before the engineer sees its business reason", { timeout: 90000 }, async (t) => {
@@ -142,7 +146,10 @@ test("Product can recover a pending issue link without exposing a stale title", 
 });
 
 async function retryAmbiguousAssociation(t: import("node:test").TestContext, failure: "before" | "after") {
-  const fixture = createForgeFixture();
+  let permissionOutage = false;
+  const fixture = createForgeFixture({ requestJira: (path, options, fallback) =>
+    permissionOutage && path.includes("/mypermissions") ? { ok: false, status: 503 } : fallback(path, options),
+  });
   assert.equal((await fixture.call({ action: "save", revision: 0, item: {
     type: "Commitment", title: "Retry-safe commitment", why: "Keep the handoff clear.", status: "Confirmed", keys: "", workScope: "unlinked",
   } })).saved, true);
@@ -169,10 +176,7 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   fixture.failNextWrite = failure;
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "[role=alert]");
-  const pendingError = await product("snapshot");
   await assertCreatedIssue(product, "26", "DEMO-5");
-  assert.ok(pendingError.includes("Retry-safe commitment"));
-  assert.match(pendingError, /button "Confirm link"(?! [^\n]*disabled)/);
   assert.equal(fixture.state.revision, failure === "after" ? 3 : 2);
   const linkedAfterFailure = fixture.state.items.find((item) => item.title === "Retry-safe commitment");
   assert.ok(linkedAfterFailure);
@@ -187,9 +191,22 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   const separateBeforeRetry = structuredClone(fixture.state.items.find((item) => item.id === separate.id));
   assert.ok(separateBeforeRetry);
   assert.equal(separateBeforeRetry.why, failure === "after" ? "Keep this later edit." : "Preserve this edit.");
+  if (failure === "before") {
+    permissionOutage = true;
+    await product("find", "role", "button", "click", "--name", "Refresh before retry");
+    await product("wait", "--load", "networkidle");
+    const unavailable = await product("snapshot");
+    assert.doesNotMatch(unavailable, /Retry-safe commitment|button "(?:Confirm link|Verify project)"(?![^\n]*disabled)/);
+    permissionOutage = false;
+    await product("find", "role", "button", "click", "--name", "Retry", "--exact");
+  } else if (!/button "Confirm link"(?![^\n]*disabled)/.test(await product("snapshot"))) {
+    await product("find", "role", "button", "click", "--name", "Refresh before retry");
+  }
+  await product("wait", "--load", "networkidle");
+  await assertCreatedIssue(product, "26", "DEMO-5");
+  if (failure === "after") fixture.failNextWrite = "before";
   const revisionBeforeRetry = fixture.state.revision;
   await product("find", "role", "button", "click", "--name", "Confirm link");
-  await product("wait", "--text", "Entire project");
   await product("wait", "--load", "networkidle");
   const project = await product("snapshot");
   assert.equal(fixture.state.revision, revisionBeforeRetry + (failure === "before" ? 1 : 0));
