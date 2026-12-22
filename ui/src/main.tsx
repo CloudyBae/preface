@@ -1,8 +1,9 @@
 import type { ChangeEvent, ReactNode } from "react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
+import { SourceReview } from "./source-review.tsx";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
 import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
 import type { WorkScope } from "../../src/shared/work-scope.ts";
@@ -68,7 +69,7 @@ function Ticket({ k }: { k: string }) {
 function Source({ x }: { x: Item }) {
   return x.page && x.source ? (
     <Link url={"/wiki/pages/viewpage.action?pageId=" + x.page}>
-      {x.source.title} · v{x.source.version}
+      {x.source.title} · v{x.source.version} · {x.freshness === "Unavailable" ? "Review unverified" : x.freshness}
     </Link>
   ) : x.url ? (
     <Link url={x.url}>External reference · {new URL(x.url).hostname}</Link>
@@ -80,10 +81,19 @@ function App() {
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [draft, edit] = useState<Draft | null>(null),
-    [review, inspect] = useState<Review | null>(null),
+    [reviewId, inspect] = useState<string | null>(null),
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
-    [scope, choose] = useState("auto");
+    [scope, choose] = useState<"all" | "sprint">("sprint");
+  const reviewOrigin = useRef<string | null>(null), heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (reviewId) reviewOrigin.current = reviewId;
+    else if (!busy && reviewOrigin.current && heading.current) {
+      const origin = document.getElementById("review-warning-" + reviewOrigin.current);
+      (origin ?? heading.current).focus();
+      reviewOrigin.current = null;
+    }
+  }, [reviewId, busy]);
   async function run(change?: Change) {
     wait(true);
     fail("");
@@ -117,8 +127,13 @@ function App() {
         const denied = entry ? "restricted" in entry && entry.restricted : result.associationStatus === "complete";
         confirmLink(result.admin && !denied ? { ...pending, verified: !!entry } : null);
       }
+      if (reviewId && !change && !result.items.some((item) => item.id === reviewId && "source" in item && item.freshness === "Review needed")) inspect(null);
       set(result);
     } catch (e) {
+      if (!change) {
+        inspect(null);
+        set(undefined);
+      }
       if (pending) confirmLink((open) => open && { ...open, verified: false });
       fail((e instanceof Error && e.message) || "Check Forge logs and site permissions.");
     } finally {
@@ -142,12 +157,13 @@ function App() {
       </main>
     );
   const { items, current, admin, sprint, notice, project } = data;
-  const active = scope === "auto" ? !!sprint.length : scope === "sprint";
+  const active = scope === "sprint" && sprint.length > 0;
   const list = items.filter((x) =>
     current ? x.origin : !active || workScopeOf(x) === "project" || x.matches.length,
   );
   const onlyBackground = list.length > 0 && list.every((item) => workScopeOf(item) === "project");
   const changed = list.filter((x): x is Review => x.source !== undefined && x.freshness === "Review needed");
+  const review = reviewId ? changed.find((x) => x.id === reviewId) : undefined;
   const entireProject = !current && !active;
   const objectives = list.filter(
     (x) => x.type === "Objective" && !x.restricted && x.status === "Confirmed",
@@ -166,7 +182,8 @@ function App() {
     if (creating || busy || x.keys.length >= 8) return;
     setCreating(true);
     fail("");
-    createJiraWork(project, (issueIds) => {
+    const summary = x.page || x.keys.length ? "Follow up on a Preface " + x.type.toLowerCase() : x.title;
+    createJiraWork(project, summary, (issueIds) => {
       setCreating(false);
       if (issueIds.length) confirmLink({ id: x.id, issueIds, verified: true });
     }).catch((error: unknown) => {
@@ -260,6 +277,7 @@ function App() {
           {field("owner", "Owner name")}
           {field("status", "Status", ["Confirmed", "Target", "Proposed"])}
           {field("date", "Relevant date", null, "date")}
+          {draft.type === "Commitment" && <small>In Why it matters, explain why this date matters to the customer or beneficiary.</small>}
           <label>Applies to
             <select value={draft.workScope} onChange={(event) => edit({ ...draft, workScope: event.target.value, keys: "" })}>
               <option value="unlinked">No work linked yet</option>
@@ -267,8 +285,13 @@ function App() {
               <option value="linked">Specific Jira work</option>
             </select>
           </label>
-          {draft.workScope === "linked" && field("keys", "Jira keys or IDs, comma separated")}
+          <small>Project-wide context is visible across this Jira project and can reach authorized coding agents.</small>
+          {draft.workScope === "linked" && <>
+            {field("keys", "Jira keys or IDs, comma separated")}
+            <small>Use keys such as DEMO-2, or its numeric issue ID. A linked parent applies one level down.</small>
+          </>}
           {field("page", "Confluence page ID · optional, same site")}
+          <small>Find the numeric page ID in the Confluence page URL.</small>
           {field("url", "Or external HTTPS link", null, "url")}
           {alerts}
           <div className="row">
@@ -293,13 +316,16 @@ function App() {
               </button>
             )}
             {draft.confirm && draft.id && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => draft.id && run({ action: "remove", id: draft.id })}
-              >
-                Confirm removal
-              </button>
+              <>
+                <p>Remove “{data.items.find((item) => item.id === draft.id)?.title || draft.title}” from Preface. Its Jira issues and Confluence page will stay intact.</p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => draft.id && run({ action: "remove", id: draft.id })}
+                >
+                  Confirm removal
+                </button>
+              </>
             )}
           </div>
         </form>
@@ -308,56 +334,20 @@ function App() {
   }
   if (review)
     return (
-      <main className="form">
-        <h2>Review source update</h2>
-        <h3>{review.title}</h3>
-        <p className="notice">
-          Reviewed v{review.reviewed} → current v{review.source.version}
-        </p>
-        <p>
-          Open the page history and compare these versions. A page edit may
-          leave the requirement unchanged.
-        </p>
-        <button
-          onClick={() =>
-            router.open("/wiki/pages/viewpage.action?pageId=" + review.page)
-          }
-        >
-          Open Confluence ↗
-        </button>
-        <h3>Linked work</h3>
-        {review.keys.length
-          ? review.keys.map((k) => <Ticket key={k} k={k} />)
-          : workScopeOf(review) === "unlinked" ? "No work linked yet" : "Entire project"}
-        <p>
-          Marking this context item reviewed applies to everyone. It leaves Jira
-          tickets unchanged.
-        </p>
+      <>
         {alerts}
-        {admin && (
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() =>
-              run({
-                action: "review",
-                id: review.id,
-                version: review.source.version,
-              })
-            }
-          >
-            Mark v{review.source.version} reviewed
-          </button>
-        )}
-        <button
-          onClick={() => {
-            inspect(null);
-            fail("");
-          }}
-        >
-          Back
-        </button>
-      </main>
+        <SourceReview
+          review={review}
+          admin={admin}
+          busy={busy || creating}
+          renderTicket={(key) => <Ticket k={key} />}
+          onOpen={() => router.open("/wiki/pages/viewpage.action?pageId=" + review.page)}
+          onRefresh={() => run()}
+          onBack={() => { inspect(null); fail(""); }}
+          onReview={() => run({ action: "review", id: review.id, version: review.source.version })}
+          onCreate={() => create(review)}
+        />
+      </>
     );
   function card(x: Item) {
     return (
@@ -395,7 +385,7 @@ function App() {
   return (
     <main className={current ? "panel" : active ? undefined : "project-view"}>
       <header>
-        <h1>{current ? "Why this matters" : "Project context"}</h1>
+        <h1 ref={heading} tabIndex={-1}>{current ? "Why this matters" : "Project context"}</h1>
         {!current && (
           <>
             <button aria-pressed={!active} onClick={() => choose("all")}>
@@ -416,7 +406,7 @@ function App() {
         </button>
       </header>
       {alerts}
-      {notice && <p>{notice}</p>}
+      {notice && (active || !sprint.length) && <output aria-label="Sprint results">{notice}</output>}
       {current && onlyBackground && data.associationStatus === "complete" && (
         <output aria-label="Project background only">No ticket-specific rationale is visible for this issue.</output>
       )}
@@ -432,16 +422,16 @@ function App() {
           refreshing later.
         </p>
       )}
+      {changed.map((x) => (
+        <section key={x.id} className="notice" aria-label={x.title}>
+          <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
+          {x.source.version} <button id={"review-warning-" + x.id} disabled={busy} onClick={() => inspect(x.id)}>Review</button>
+        </section>
+      ))}
       {hero && <div className="hero">{card(hero)}</div>}
       {entireProject && list.length > 0 && !hero && (
         <output className="objective-state">No confirmed project objective is visible.</output>
       )}
-      {changed.map((x) => (
-        <div key={x.id} className="notice">
-          <strong>Source updated · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button disabled={busy} onClick={() => inspect(x)}>Review</button>
-        </div>
-      ))}
       {!list.length && data.associationStatus !== "partial" && (
         <p className="notice">
           {current
@@ -456,23 +446,19 @@ function App() {
           {!current && active && (
             <section>
               <h2>Sprint work</h2>
-              {!sprint.length && <p>No visible active sprint issues.</p>}
-              {sprint.map((i) => (
-                <article key={i.key}>
-                  <Ticket k={i.key} /> <b>{i.summary}</b> · {i.status}
-                  <p>
-                    {list
-                      .filter(
-                        (x) =>
-                          x.keys.length &&
-                          x.matches.includes(i.key) &&
-                          !x.restricted,
-                      )
-                      .map((x) => x.why)
-                      .join(" · ") || (data.associationStatus === "partial" ? "Linked rationale could not be verified. Refresh to try again." : "No linked rationale yet")}
-                  </p>
-                </article>
-              ))}
+              {sprint.map((i) => {
+                const relevant = list.filter((x) => x.keys.length && x.matches.includes(i.key));
+                const reasons = relevant.filter((x) => !x.restricted);
+                const unavailable = relevant.some((x) => x.restricted);
+                return (
+                  <article key={i.key} aria-label={i.key}>
+                    <Ticket k={i.key} /> <b>{i.summary}</b> · {i.status}
+                    {reasons.length > 0 && <ul>{reasons.map((x) => <li key={x.id}><strong>{x.type}:</strong> {x.why}</li>)}</ul>}
+                    {unavailable && <p>Relevant source unavailable. Refresh to try again.</p>}
+                    {!reasons.length && !unavailable && <p>{data.associationStatus === "partial" ? "Linked rationale could not be verified. Refresh to try again." : "No linked rationale yet"}</p>}
+                  </article>
+                );
+              })}
             </section>
           )}
           {entireProject
