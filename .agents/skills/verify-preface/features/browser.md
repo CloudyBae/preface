@@ -24,8 +24,9 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Return to a warning during a slow refresh and keep focus on the next control if the user moves. source: ui/src/use-review-focus.ts#useReviewFocus
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Recover safely when access changes before a save, removal or acknowledgment. source: ui/src/main.tsx#App
-- Recheck permissions after a project review conflict. source: ui/src/workspace-request.ts#loadWorkspace
+- Recheck permissions after a review conflict on either screen. source: ui/src/workspace-request.ts#loadWorkspace
 - Recover from an interrupted change without repeating it. source: ui/src/workspace-request.ts#changeWorkspace
+- Keep a rejected draft only while the caller retains project access and access to the original entry, if any. source: src/index.ts#recheckEditAccess
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -46,7 +47,11 @@ Compare the confirmed project objective with the linked sprint objective. Confir
 
 As Product, open a source review or edit form. Withdraw access to its source in the fixture and try to acknowledge, save or remove it. Check that the protected content disappears and that Retry checks access again. Restore access and confirm that the original entry and pending warning remain. An invalid proposed link or an ordinary edit conflict should still leave the draft available. Recheck links from the view that Product opened when a later edit detaches them. Check a retained Jira issue when access fails during save, even if a newly proposed key also fails. Restore access and use Retry to read the latest entry without writing. Repeat the failed link check with its numeric Jira ID. A new invalid ID alone keeps the draft. Drop a save, removal or acknowledgment response. Check that Retry reads the saved state without repeating the change.
 
-Open a project review with an inherited sprint match. Remove that match from the caller’s sprint results, advance the page version and try to confirm the earlier version. Check that the old child disappears from both the review and the view reached with Back. Repeat with another Product edit before confirmation. Keep a readable child visible. If rechecking fails, only the safe recovery view should remain.
+Open a project review with an inherited sprint match. Remove that match from the caller’s sprint results, advance the page version and try to confirm the earlier version. Check that the old child disappears from both the review and the view reached with Back. Repeat with another Product edit before confirmation. Keep a readable child visible. If rechecking fails, only the safe recovery view should remain. In the issue panel, repeat each conflict after withdrawing access to the issue. Retry should only read. With access, check the latest version and visible keyboard focus in Review and after Back. In an open editor, remove the Forge caller before saving. The private draft should disappear without a write.
+
+Replace an entry’s Jira link or Confluence page with one the user cannot read. While the replacement fails, withdraw access to the original entry. The draft should disappear and Retry should only read. Repeat with the original access unchanged. Check that the draft survives and that neither attempt changes storage.
+
+Try adding a new entry. Revoke project access while Jira or Confluence checks a proposed association. Retry should read the latest state without saving. Simulate a failed lookup while Product retains access. Verify that Product can correct the draft and that no change was saved.
 
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 
