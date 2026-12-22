@@ -16,8 +16,12 @@ async function redactedScreen(browser: Browser) {
   const text = snapshot + "\n" + await browser("get", "text", "body");
   assert.doesNotMatch(text, protectedDetails);
   assert.doesNotMatch(text, protectedVersions);
-  const controls = await inspectEngineerActions(browser, "After the source check fails");
-  for (const { destination } of controls) assert.doesNotMatch(decodeURIComponent(destination), protectedDetails);
+  const controls = await inspectEngineerActions(browser, "After the source check fails", true);
+  for (const { destination } of controls) {
+    const url = decodeURIComponent(destination);
+    assert.doesNotMatch(url, protectedDetails);
+    assert.doesNotMatch(url, protectedVersions);
+  }
   return snapshot;
 }
 
@@ -71,7 +75,7 @@ async function checkScenario(t: import("node:test").TestContext, surface: string
   assert.ok(affected, screen);
   const notice = affected.name + "\n" + affected.content;
   assert.match(notice, /\b(?:source|Confluence)\b/iu);
-  assert.match(notice, /\b(?:unavailable|inaccessible|restricted|permissions?|could not|cannot|unable|access (?:is )?(?:needed|required|denied))\b/iu);
+  assert.match(notice, /\b(?:unavailable|inaccessible|restricted|do(?: not|n['’]t) (?:have access|let you)|could not|cannot|unable|access (?:is )?(?:needed|required|denied))\b/iu);
   assert.match(screen, /Independent rationale remains readable\./u);
   assert.deepEqual(fixture.state, baseline);
   fixture.version = restoredVersion;
