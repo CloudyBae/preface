@@ -85,16 +85,23 @@ test("writes refuse mutations after losing access to an old issue or page, inclu
   await assertDeniedUnchanged(linked, { ...prior, action: "review", version: 11 }, linkedMarkers);
 
   const paged = createForgeFixture();
-  paged.state = { revision: 8, items: [{ ...sample, keys: [], page: "", id: "stored-page-commitment-83" }] };
+  const id = "stored-page-commitment-83";
+  const item = { ...sample, keys: "", page: "55", owner: "Mina Park", date: "2027-01-08" };
+  const version = 847;
+  paged.state = { revision: 8, items: [{ ...sample, keys: [], page: "", id }] };
   paged.version = null;
-  const pageMarkers = ["stored-page-commitment-83", "Release API", "Allow validation", "55", "Example"];
-  await assertDeniedUnchanged(paged, { action: "save", id: "stored-page-commitment-83", revision: 8, item: { ...sample, keys: "", page: "55" } }, pageMarkers);
-  paged.version = 11;
-  assert.equal((await paged.call({ action: "save", id: "stored-page-commitment-83", revision: 8, item: { ...sample, keys: "", page: "55" } })).saved, true);
+  const pageMarkers = [id, item.title, item.why, item.owner, item.date, item.page, "Example", String(version)];
+  const attach = { action: "save", id, revision: 8, item };
+  await assertDeniedUnchanged(paged, attach, pageMarkers);
+  paged.version = version;
+  assert.equal((await paged.call(attach)).saved, true);
+  assert.equal(paged.state.items[0].reviewed, version);
   paged.version = null;
-  await assertDeniedUnchanged(paged, { action: "review", id: "stored-page-commitment-83", revision: 9, version: 11 }, pageMarkers);
-  await assertDeniedUnchanged(paged, { action: "save", id: "stored-page-commitment-83", revision: 9, item: { ...sample, page: "" } }, pageMarkers);
-  await assertDeniedUnchanged(paged, { action: "remove", id: "stored-page-commitment-83", revision: 9 }, pageMarkers);
+  const saved = { id, revision: 9 };
+  await assertDeniedUnchanged(paged, { ...saved, action: "review", version }, pageMarkers);
+  await assertDeniedUnchanged(paged, { ...saved, action: "save", item: { ...sample, page: "" } }, pageMarkers);
+  await assertDeniedUnchanged(paged, { ...saved, action: "linkCreated", issueIds: ["23"] }, pageMarkers);
+  await assertDeniedUnchanged(paged, { ...saved, action: "remove" }, pageMarkers);
 });
 
 test("cross-project issues are refused for link confirmation and replacement", async () => {
