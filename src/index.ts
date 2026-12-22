@@ -5,6 +5,7 @@ interface JiraIssue {
   fields: { project: { id: string | number }; summary: string; parent?: { key: string }; status?: { name: string } };
 }
 interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: unknown }
+const SPRINT_LIMIT = 50;
 interface Permissions { permissions: Record<string, { havePermission: boolean } | undefined> }
 interface WorkspaceRequest {
   context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
@@ -33,6 +34,16 @@ function hasMoreIssues({ isLast, nextPageToken }: IssueSearch) {
   if (isLast !== undefined && nextPageToken !== undefined)
     check(isLast !== hasToken, "Inconsistent Jira page markers.");
   return isLast === false || hasToken;
+}
+function sprintIssue(issue: JiraIssue) {
+  const key = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
+  const fields = issue?.fields;
+  check(typeof issue?.key === "string" && key.test(issue.key) &&
+    typeof fields?.summary === "string" && fields.summary.trim() &&
+    typeof fields.status?.name === "string" && fields.status.name.trim() &&
+    (fields.parent == null || (typeof fields.parent.key === "string" && key.test(fields.parent.key))),
+    "Invalid Jira sprint issue.");
+  return compact(issue);
 }
 function compact(i: JiraIssue) {
   return {
@@ -122,7 +133,9 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     }
     check(
       payload.revision === revision,
-      "Another change was saved. Refresh and try again.",
+      action === "save"
+        ? "Someone saved a change. Copy any edits you want to keep, then cancel and refresh to compare the latest version."
+        : "Another change was saved. Refresh and try again.",
     );
     if (action === "save") {
       const item = payload.item;
@@ -130,6 +143,8 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       const draft = clean(old && item.workScope === undefined && workScopeOf(old) === "unlinked"
         ? { ...item, workScope: "unlinked" }
         : item);
+      check(!old || draft.workScope !== "project" || item.workScope === "project" || workScopeOf(old) === "project",
+        "Choose project scope explicitly before making this item visible across the project.");
       draft.keys = [
         ...new Set(
           (await Promise.all(draft.keys.map((k) => resolveWorkContext(k, project)))).map(
@@ -174,14 +189,21 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
             project +
             " AND sprint in openSprints() ORDER BY key ASC",
           fields: ["summary", "parent", "status"],
-          maxResults: 50,
+          maxResults: SPRINT_LIMIT,
         }),
       });
-      sprint = result.issues.map(compact);
-      if (result.nextPageToken || result.isLast === false)
-        notice = "Showing the first page of active sprint work.";
+      const hasMore = hasMoreIssues(result);
+      const rows = result.issues.map(sprintIssue);
+      check(new Set(rows.map(row => row.key)).size === rows.length, "Duplicate sprint issue.");
+      sprint = rows.slice(0, SPRINT_LIMIT);
+      if (!sprint.length)
+        notice = hasMore
+          ? "Partial sprint results. No issues on this page. Showing Entire project."
+          : "No visible active sprint work. Showing Entire project.";
+      else if (hasMore || result.issues.length > SPRINT_LIMIT)
+        notice = `Partial sprint results. Showing ${sprint.length} ${sprint.length === 1 ? "issue" : "issues"}. Preface shows up to ${SPRINT_LIMIT}.`;
     } catch {
-      notice = "Sprint data unavailable. Showing project context.";
+      notice = "Sprint data unavailable. Showing Entire project.";
     }
   }
   const keys = [...new Set(applicable.flatMap((i) => i.keys))];

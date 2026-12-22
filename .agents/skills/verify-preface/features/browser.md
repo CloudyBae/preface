@@ -12,10 +12,18 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Compare the confirmed project objective, dated commitments and unscheduled plans. source: ui/src/main.tsx#App
 - Check the updated epic reason on two children. Distinguish project background from a ticket-specific reason. source: ui/src/main.tsx#App
 - Open a child whose commitment also links to its epic. Check for one copy marked Direct. source: ui/src/main.tsx#App
+- Move a ticket to a different parent. Refresh the open panel and check that neither the previous parent nor the shared grandparent contributes a reason. source: ui/src/main.tsx#App
+- Disclose partial sprint coverage and the 50-issue limit before the first task. source: ui/src/main.tsx#App
+- Fall back to Entire project when the sprint is empty or unavailable, including after refresh. source: ui/src/main.tsx#App
+- Read each active task’s direct and inherited reasons. Keep unrelated plans out of Active sprints. source: ui/src/main.tsx#App
 - Compare the engineer’s raw result before and after Product confirms a new issue link. source: src/index.ts#execute
 - Compare the issue panel with the read-only action for the same engineer. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
-- Inspect accessible source metadata. source: ui/src/main.tsx#Source
+- Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
+- Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
+- Create a Jira follow-up as Product and leave the page update pending. source: ui/src/source-review.tsx#SourceReview
+- Navigate the narrow review by keyboard and return to the trigger. source: ui/src/source-review.tsx#SourceReview
+- Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -38,7 +46,27 @@ Make the objective’s source unavailable. The project should explain that it ca
 
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. While Jira checks the links, Product cannot open Edit or Review on the previous results. If the lookup fails, refresh after recovery and confirm that the linked reason returns and the warning clears.
 
+As an engineer, check the selected scope with one open sprint. Refresh after the fixture adds a second sprint. Active sprints should stay selected. Compare a task with a direct commitment and an epic requirement to a sibling that shares only the requirement. Follow each task to its Jira destination. With a source unavailable, check that only affected tasks flag the problem and other reasons stay readable.
+
+Compare a short page with a continuation token against an oversized response. The notice should precede the tasks and give the number displayed. Only the first 50 can appear. Check that the sprint count disappears in Entire project and returns with the sprint list.
+
+Try a search with no visible sprint work, then a failed search. Confirm the explanation distinguishes the two and a future commitment stays visible. Restore the sprint and refresh. An explicit Entire project selection should persist until you choose Active sprints.
+
 A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
+
+Edit a linked commitment. Try an unsafe URL, a malformed issue key and a missing issue. Inspect the feedback, correct only the invalid fields and reload. Check the other proposed facts, the saved link and the removal confirmation against the intended commitment.
+
+Save a newer version of the same commitment after opening the editor. Submit the older draft. Check the draft and recovery message before canceling. Refresh, compare the latest entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
+
+Change only the accessible Confluence version. In Entire project, Active sprints and the child issue, check that the warning identifies the saved entry and both versions. The authored explanation must stay unchanged. Inspect explicitly linked work, distinguish the inherited child and close without acknowledging. Check that unrelated work has no warning for this entry.
+
+Use two entries with the same page and different reviewed versions. Cancel a review, then edit the explanation. Neither action should advance either baseline. Publish another version before acknowledging. Expect a stale review warning and no change. Reload the current version, acknowledge it and reopen both issues as an engineer. Only the chosen entry should show the new version as reviewed.
+
+Open the review from Entire project and from a ticket. Revoke page access or interrupt the page lookup, then refresh within the review. Check that the protected details disappear from the response and screen. Other reasons should remain visible. Restore access and refresh. The update should still need review, with the original baseline and no review open.
+
+As Product, open a pending review from the project and issue panel. Create a follow-up in Jira, confirm its link and reopen the review. The prior links and pending versions should remain. Cancel the native dialog and check that nothing changes. An engineer with ordinary Jira creation permissions should have no Preface creation action in either review.
+
+In a narrow issue panel, use Tab to reach the second pending source update. Open the review by keyboard, read the long title and move through its controls. Check for horizontal scrolling and visible focus. Back should return to the same review trigger. As Product, repeat activation while the acknowledgment is pending. Check for one submission and a usable focus position afterward.
 
 For the same non-admin engineer, compare the child, sibling, unrelated issue and grandchild in the panel and [issue action](agent-context.md). Check both results against the seeded facts. A commitment linked to both child and parent should appear once as direct on that child. Neither channel should reveal unreadable or unlinked work.
 

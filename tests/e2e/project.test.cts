@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, articleActions }: import("./support.cts").Tools = require("./support.cts");
 
 function checkObjectiveState(snapshot: string) {
   const state = snapshot.split("\n").find(line => /\bobjective\b/i.test(line) && /\bproject\b/i.test(line) &&
@@ -87,18 +87,11 @@ test("Entire project leads with its confirmed objective and keeps customer commi
   assert.match(juniper, /DEMO-5/);
   async function follow(title: string, key: string, source: string) {
     const tree = await viewer("snapshot");
-    const lines = tree.split("\n");
-    const article = lines.findIndex(line => line.includes('article "' + title + '"'));
-    assert.ok(article >= 0, tree);
-    const indent = lines[article].search(/\S/);
-    const children = lines.slice(article + 1);
-    const end = children.findIndex(line => line.search(/\S/) <= indent);
-    const controls = end < 0 ? children : children.slice(0, end);
-    const actions = controls.filter(line => /- (?:link|button) ".+"/.test(line));
+    const actions = articleActions(tree, title);
     async function checkDestination(isTicket: boolean, target: string) {
-      const ref = actions.find(line => line.includes(key) === isTicket)?.match(/ref=(e\d+)/)?.[1];
-      assert.ok(ref, actions.join("\n"));
-      await viewer("click", "@" + ref);
+      const action = actions.find(control => control.name.includes(key) === isTicket);
+      assert.ok(action, tree);
+      await viewer("click", action.ref);
       assert.equal((await viewer("get", "text", "#bridge-destination")).trim(), target);
     }
     await checkDestination(true, "/browse/" + key);
