@@ -154,6 +154,21 @@ test("confirming a new issue preserves a legacy project-wide entry", async () =>
   assert.equal((await entryFor(sample.title, { id: "DEMO-1" })).origin, "Project");
 });
 
+test("confirming a created issue uses its originating project and rejects a foreign response", async () => {
+  const foreign = createForgeFixture({ projectId: "42", requestJira(path, options, fallback) {
+    if (path.includes("/issue/24?")) return { ok: true, status: 200, json: () => ({
+      id: "24", key: "OTHER-3", fields: { project: { id: "99" }, summary: "Foreign issue", status: { name: "Open" } },
+    }) };
+    return fallback(path, options);
+  } });
+  const item = { ...sample, title: "Unlinked delivery", keys: "", page: "", workScope: "unlinked" };
+  assert.equal((await foreign.call({ action: "save", revision: 0, item })).saved, true);
+  const before = structuredClone(foreign.state);
+  const rejected = await foreign.call({ action: "linkCreated", id: before.items[0].id, issueIds: ["24"], revision: before.revision });
+  assert.ok(rejected.error);
+  assert.deepEqual(foreign.state, before);
+});
+
 for (const failure of ["rejected", "malformed"] as const) {
   test(`a ${failure} Jira lookup preserves independent facts and suppresses unverified links`, async () => {
     const reader = createForgeFixture({ requestJira(path, options, fallback) {

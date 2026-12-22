@@ -67,9 +67,9 @@ function snapshot(dir: string) {
 function suites(feature: Feature, dir: string) {
   const testsIn = (folder: string) => readdirSync(join(dir, folder))
     .filter(file => file.endsWith('.test.cts')).toSorted().map(file => folder + '/' + file);
-  const handoff = 'tests/e2e/handoff.test.cts';
-  if (feature === 'issue-handoff') return [handoff];
-  if (feature === 'browser') return [skill + '/browser.test.ts', ...testsIn('tests/e2e').filter(file => file !== handoff)];
+  const handoff = ['tests/e2e/handoff.test.cts', 'tests/e2e/project-creation.test.cts'];
+  if (feature === 'issue-handoff') return handoff;
+  if (feature === 'browser') return [skill + '/browser.test.ts', ...testsIn('tests/e2e').filter(file => !handoff.includes(file))];
   return [...testsIn('tests/unit'), ...testsIn('tests'), skill + '/resolver.test.ts'];
 }
 function execute(dir: string, destination: string, args: string[], isTest: boolean) {
