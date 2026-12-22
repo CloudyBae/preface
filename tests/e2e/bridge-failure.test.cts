@@ -32,6 +32,8 @@ function interruptResponse(
 
 test("Retry after a refused review hides bridge diagnostics and reads restored access", { timeout: 90_000 },
   t => retryReview(t, rejectCall));
+test("Retry rejects an incomplete page-backed row after a refused review", { timeout: 90_000 },
+  t => retryReview(t, rejectCall, true));
 test("Retry hides a protected title returned in a malformed error", { timeout: 90_000 },
   t => retryReview(t, diagnostic => ({ error: [diagnostic] })));
 test("A malformed notice cannot render protected diagnostics as a workspace", { timeout: 90_000 },
@@ -40,7 +42,7 @@ test("A malformed notice cannot render protected diagnostics as a workspace", { 
     associationStatus: "complete", items: [], sprint: [], notice: [diagnostic],
   })));
 
-async function retryReview(t: import("node:test").TestContext, failure: Failure) {
+async function retryReview(t: import("node:test").TestContext, failure: Failure, incompletePage = false) {
   const fixture = createForgeFixture();
   fixture.version = 12;
   fixture.state = { revision: 1, items: [
@@ -78,7 +80,40 @@ async function retryReview(t: import("node:test").TestContext, failure: Failure)
 
   dropLoad = false;
   fixture.version = 13;
+  let returnIncomplete = incompletePage;
+  if (incompletePage) {
+    const call = fixture.call;
+    fixture.call = new Proxy(call, {
+      async apply(target, receiver, args: Parameters<typeof fixture.call>) {
+        const result = await Reflect.apply(target, receiver, args);
+        if (returnIncomplete && (args[0]?.action ?? "load") === "load" && "items" in result && Array.isArray(result.items)) {
+          result.items = result.items.map((item: unknown) => {
+            if (!item || typeof item !== "object" || Array.isArray(item) || !("id" in item) || item.id !== "decision")
+              return item;
+            return {
+              ...item,
+              title: initial.items[0].title,
+              why: initial.items[0].why,
+              page: initial.items[0].page,
+              restricted: false,
+              source: undefined,
+              freshness: undefined,
+            };
+          });
+        }
+        return result;
+      },
+    });
+  }
   await retry();
+  if (incompletePage) {
+    const incomplete = await waitForSnapshot(product, page => /Private release decision|\n\s*- alert\b/u.test(page),
+      "Expected Retry to either reject or render the incomplete page-backed row");
+    assert.doesNotMatch(incomplete, protectedText);
+    assert.match(incomplete, /button "Retry"/u);
+    returnIncomplete = false;
+    await retry();
+  }
   await product("wait", "--text", "Private release decision");
   const recovered = await product("snapshot");
   assert.ok(warningAction(recovered, "Private release decision"));

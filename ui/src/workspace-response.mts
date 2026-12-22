@@ -74,10 +74,12 @@ function validItem(value: unknown): boolean {
   if (value.restricted) return visibleFields.every(field => value[field] === undefined);
   if (!optionalText.every(field => value[field] === undefined || typeof value[field] === "string")) return false;
   const { date, url, page, reviewed, source, freshness } = value;
+  const pageBacked = typeof page === "string" && page.length > 0;
   return (date === undefined || (typeof date === "string" && (date === "" || isCalendarDate(date)))) &&
     (url === undefined || externalUrl(url)) &&
     (page === undefined || (typeof page === "string" && /^(?:\d{1,20})?$/.test(page))) &&
     (reviewed === undefined || (typeof reviewed === "number" && Number.isFinite(reviewed))) &&
+    (!pageBacked || (source !== undefined && freshness !== undefined)) &&
     (source === undefined ||
       (typeof page === "string" && page.length > 0 && record(source) &&
        typeof source.title === "string" && source.title.trim().length > 0 && version(source.version))) &&

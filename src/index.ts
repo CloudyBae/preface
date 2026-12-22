@@ -160,13 +160,11 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     const old = items.find((x) => x.id === id);
     if (id && !old) return accessRefusal("Context unavailable. Refresh before continuing.");
     const retained = new Set(old?.keys);
-    let missingRetainedId = false;
     if (old) {
       try {
         for (const { key, id } of await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)))) {
           retained.add(key);
           if (id) retained.add(id);
-          else missingRetainedId = true;
         }
       } catch {
         return accessRefusal("Linked issue access could not be verified.");
@@ -233,7 +231,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         "Choose project scope explicitly before making this item visible across the project.");
       const linked = await Promise.allSettled(draft.keys.map((k) => resolveWorkContext(k, project)));
       if (linked.some((result, index) => result.status === "rejected" &&
-        (retained.has(draft.keys[index]) || missingRetainedId && /^\d+$/.test(draft.keys[index]))))
+        retained.has(draft.keys[index])))
         return accessRefusal("Linked issue access could not be verified.");
       if (linked.some((result) => result.status === "rejected")) {
         const refusal = await recheckEditAccess(project, old);

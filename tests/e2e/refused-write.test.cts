@@ -115,10 +115,15 @@ test("a save without a verified caller clears the editor and retry only reads", 
 });
 
 for (const [keys, missingId] of [["21", false], ["999, 21", false], ["21", true]] as const) {
-  test("a refused retained numeric Jira ID clears protected data for " + (missingId ? "an unresolved identity" : keys), { timeout: 90000 }, async t => {
+  test("a refused retained numeric Jira ID clears protected data for " + (missingId ? "an inaccessible key-only identity" : keys), { timeout: 90000 }, async t => {
     let denyNumeric = false;
+    let denyOriginal = false;
     const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
-      if (denyNumeric && path.includes("/issue/21?")) return { ok: false, status: 404 };
+      if (missingId && denyOriginal && path.includes("/issue/DEMO-1?")) return { ok: false, status: 404 };
+      if (denyNumeric && path.includes("/issue/21?")) {
+        denyOriginal = missingId;
+        return { ok: false, status: 404 };
+      }
       if (missingId && path.includes("/issue/DEMO-1?")) return {
         ok: true,
         json: () => ({ key: "DEMO-1", fields: { project: { id: "12" }, summary: "Epic" } }),
@@ -146,7 +151,11 @@ for (const [keys, missingId] of [["21", false], ["999, 21", false], ["21", true]
 }
 
 test("an unknown proposed numeric Jira ID keeps the readable draft", { timeout: 90000 }, async t => {
-  const fixture = createForgeFixture();
+  const fixture = createForgeFixture({ requestJira: (path, options, fallback) =>
+    path.includes("/issue/DEMO-1?")
+      ? { ok: true, json: () => ({ key: "DEMO-1", fields: { project: { id: "12" }, summary: "Epic" } }) }
+      : fallback(path, options),
+  });
   fixture.state = { revision: 1, items: [
     { id: "decision", type: "Decision", title: "Visible commitment", why: "Shown before the edit.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked" },
   ] };
