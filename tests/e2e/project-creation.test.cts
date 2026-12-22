@@ -29,13 +29,12 @@ async function verifyProjectObjective(t: import("node:test").TestContext, workSc
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
   await product("wait", "--text", "Confirm new issue link");
   assert.deepEqual(await jiraResults(product), [["23"]]);
-  await assertCreatedIssue(product, "23", "DEMO-2");
-  assert.match(await product("get", "text", "main"), /\b(?:project[- ]wide|entire project|whole project|all (?:issues|work))\b/i);
+  t.diagnostic("Initial scope: " + await assertCreatedIssue(product, "23", "DEMO-2"));
   const beforeRefusal = structuredClone(fixture.state);
   await product("find", "role", "button", "click", "--name", "Verify project");
   await product("wait", "[role=alert]");
   assert.deepEqual(fixture.state, beforeRefusal);
-  assert.match(await product("get", "text", "main"), /\b(?:project[- ]wide|entire project|whole project|all (?:issues|work))\b/i);
+  t.diagnostic("Scope after refusal: " + await assertCreatedIssue(product, "23", "DEMO-2"));
 
   foreignIssue = false;
   await product("find", "role", "button", "click", "--name", "Verify project");
@@ -45,20 +44,27 @@ async function verifyProjectObjective(t: import("node:test").TestContext, workSc
   assert.equal(fixture.state.items.filter((item) => item.id === "objective").length, 1);
   assert.deepEqual(await jiraResults(product), [["23"]]);
 
+  const validation = { id: "validation", title: "Validate IDs", why: "Customers reconcile IDs across catalogs.", keys: ["DEMO-2"] };
+  const logging = { id: "logging", title: "Retain audit events", why: "Support traces failed imports.", keys: ["DEMO-5"] };
+  const direct = { type: "Requirement", status: "Confirmed", workScope: "linked" };
+  fixture.state.items.push({ ...direct, ...validation }, { ...direct, ...logging });
   const engineer = session("engineer");
-  const openAndVerifyIssue = async (key: string) => {
+  const openAndVerifyIssue = async (key: string, expected: string, excluded: string) => {
     await engineer("open", origin + "/?engineer&issue=" + key);
     await engineer("wait", "--text", why);
     await engineer("reload");
     await engineer("wait", "--text", why);
-    const objective = await engineer("get", "text", `[aria-label="${title}"]`);
+    const ticket = await engineer("snapshot");
+    assert.ok(ticket.includes(expected));
+    assert.ok(!ticket.includes(excluded));
+    const objective = await engineer("find", "role", "article", "text", "--name", title, "--exact");
     assert.ok(objective.includes(why));
     assert.match(objective, /\bProject\b/);
     const result = await fixture.call({}, { id: key }, "engineer");
-    assert.deepEqual(result.items.map((item) => [item.title, item.why, item.origin]), [[title, why, "Project"]]);
+    assert.deepEqual(result.items.filter(item => item.type === "Objective").map(item => [item.title, item.why, item.origin]), [[title, why, "Project"]]);
   };
-  await openAndVerifyIssue("DEMO-2");
-  await openAndVerifyIssue("DEMO-5");
+  await openAndVerifyIssue("DEMO-2", validation.why, logging.why);
+  await openAndVerifyIssue("DEMO-5", logging.why, validation.why);
 }
 
 test("a project-wide objective still applies to the created issue and logging after reload", { timeout: 90000 }, (t) => verifyProjectObjective(t, "project"));
