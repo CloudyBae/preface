@@ -92,9 +92,11 @@ function App() {
     if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
+        const shown = change.action !== "linkCreated" && data.items.find((item) => item.id === change.id);
         const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean; accessRefused?: boolean }>("workspace", {
           ...change,
           revision: data.revision,
+          priorView: shown ? { keys: shown.keys, page: shown.page } : undefined,
         });
         const result = "body" in response ? response.body : response;
         if ("error" in result) {

@@ -6,10 +6,11 @@ interface JiraIssue {
 }
 interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: unknown }
 const SPRINT_LIMIT = 50;
+const PRIOR_KEY_LIMIT = 255;
 interface Permissions { permissions: Record<string, { havePermission: unknown } | undefined> }
 interface WorkspaceRequest {
   context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
-  payload?: { action?: string; id?: string; issueIds?: unknown; item?: Record<string, unknown>; revision?: number; version?: number };
+  payload?: { action?: string; id?: string; issueIds?: unknown; item?: Record<string, unknown>; priorView?: unknown; revision?: number; version?: number };
 }
 interface ProjectState { revision: number; items: (ContextDraft & { id: string })[] }
 const { default: Resolver }: typeof import("@forge/resolver") = require("@forge/resolver");
@@ -141,6 +142,25 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       }
       return { saved: true };
     }
+    if (payload.revision !== revision) {
+      const prior = payload.priorView;
+      if (prior !== undefined) {
+        if (!prior || typeof prior !== "object" || Array.isArray(prior) || !("keys" in prior))
+          return accessRefusal("Previously shown access could not be verified.");
+        const keys = prior.keys;
+        const page = "page" in prior ? prior.page : undefined;
+        if (!Array.isArray(keys) || keys.length > 8 || keys.some((value) => typeof value !== "string" || value.length > PRIOR_KEY_LIMIT || !/^[A-Z][A-Z0-9_]*-[1-9]\d*$/.test(value)) ||
+          (page !== undefined && page !== "" && (typeof page !== "string" || !/^\d{1,20}$/.test(page))))
+          return accessRefusal("Previously shown access could not be verified.");
+        try {
+          await Promise.all(keys.filter((value) => !old?.keys.includes(value)).map((value) => resolveWorkContext(value, project)));
+          if (typeof page === "string" && page && page !== old?.page && (await source(page)).status !== "available")
+            return accessRefusal("Source unavailable.");
+        } catch {
+          return accessRefusal("Linked issue access could not be verified.");
+        }
+      }
+    }
     check(
       payload.revision === revision,
       action === "save"
@@ -155,13 +175,12 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
         : item);
       check(!old || draft.workScope !== "project" || item.workScope === "project" || workScopeOf(old) === "project",
         "Choose project scope explicitly before making this item visible across the project.");
-      draft.keys = [
-        ...new Set(
-          (await Promise.all(draft.keys.map((k) => resolveWorkContext(k, project)))).map(
-            (i) => i.key,
-          ),
-        ),
-      ];
+      const linked = await Promise.allSettled(draft.keys.map((k) => resolveWorkContext(k, project)));
+      if (linked.some((result, index) => result.status === "rejected" && old?.keys.includes(draft.keys[index])))
+        return accessRefusal("Linked issue access could not be verified.");
+      const rejected = linked.find((result) => result.status === "rejected");
+      if (rejected?.status === "rejected") throw rejected.reason;
+      draft.keys = [...new Set(linked.flatMap((result) => result.status === "fulfilled" ? [result.value.key] : []))];
       if (draft.page && draft.page !== old?.page) {
         const s = await source(draft.page);
         check(
