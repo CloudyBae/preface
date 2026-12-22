@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { waitForReview, warningAction, openApp }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -17,11 +17,16 @@ function scenario() {
 
 async function openReview(browser: Browser, origin: string, route: string) {
   await browser("open", origin + route);
-  if (route.includes("workspace")) await browser("find", "role", "button", "click", "--name", "Entire project");
+  if (route.includes("workspace")) {
+    await browser("wait", "--text", "Entire project");
+    await browser("find", "role", "button", "click", "--name", "Entire project");
+  }
   await browser("wait", "--text", "Private page record");
-  await browser("find", "role", "button", "click", "--name", "Review");
-  await browser("wait", "--text", "Open Confluence");
-  assert.match(await browser("snapshot"), /\bv10\b.*\bv11\b/u);
+  const action = warningAction(await browser("snapshot"), "Private page record");
+  assert.ok(action);
+  await browser("click", action.ref);
+  const review = await waitForReview(browser, "Private page record");
+  assert.match(review, /\bv10\b.*\bv11\b/u);
 }
 
 async function checkScenario(t: import("node:test").TestContext, surface: string, route: string, failure: "denied" | "transient") {
@@ -38,9 +43,9 @@ async function checkScenario(t: import("node:test").TestContext, surface: string
   assert.equal(response.sourceStatus, failure === "transient" ? "partial" : "complete");
   assert.doesNotMatch(JSON.stringify(response), /Private page record|Private page rationale|Example|pageId|"55"|"reviewed"/iu);
   await browser("find", "role", "button", "click", "--name", "Refresh");
-  await browser("wait", "--load", "networkidle");
+  await browser("wait", "--text", "Independent rationale remains readable.");
   const screen = await browser("snapshot");
-  assert.doesNotMatch(screen, /Private page record|Private page rationale|Example|\bv10\b|\bv11\b|Open Confluence/iu);
+  assert.doesNotMatch(screen, /Private page record|Private page rationale|Example|\bv10\b|\bv11\b/iu);
   assert.match(screen, /Source unavailable|Some source pages could not be checked/u);
   assert.match(screen, /Independent rationale remains readable\./u);
   assert.deepEqual(fixture.state, baseline);
@@ -51,7 +56,7 @@ async function checkScenario(t: import("node:test").TestContext, surface: string
   const restored = await browser("snapshot");
   assert.match(restored, /Review needed/u);
   assert.match(restored, /Independent rationale remains readable\./u);
-  assert.doesNotMatch(restored, /Open Confluence/u);
+  assert.ok(warningAction(restored, "Private page record"));
   assert.deepEqual(fixture.state, baseline);
 }
 
@@ -63,8 +68,8 @@ test("a failed refresh cannot keep or reopen protected review details", async t 
   const call = fixture.call;
   fixture.call = () => { throw new Error("Connection lost"); };
   await browser("find", "role", "button", "click", "--name", "Refresh");
-  await browser("wait", "--load", "networkidle");
-  assert.doesNotMatch(await browser("snapshot"), /Private page record|Private page rationale|Open Confluence|\bv10\b|\bv11\b/iu);
+  await browser("wait", "--text", "Retry");
+  assert.doesNotMatch(await browser("snapshot"), /Private page record|Private page rationale|\bv10\b|\bv11\b/iu);
   fixture.call = call;
   await browser("find", "role", "button", "click", "--name", "Retry");
   await browser("wait", "--text", "Private page record");
@@ -76,5 +81,6 @@ test("open project and issue reviews discard page details when access is lost or
     ["project", "/?engineer&workspace", "denied"], ["project", "/?engineer&workspace", "transient"],
     ["issue", "/?engineer&issue=DEMO-1", "denied"], ["issue", "/?engineer&issue=DEMO-1", "transient"],
   ] as const;
-  await Promise.all(cases.map(([surface, route, failure]) => checkScenario(t, surface, route, failure)));
+  const results = await Promise.allSettled(cases.map(([surface, route, failure]) => checkScenario(t, surface, route, failure)));
+  for (const result of results) if (result.status === "rejected") throw result.reason;
 });

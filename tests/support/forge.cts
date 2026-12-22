@@ -70,6 +70,7 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
       return ok({ permissions: {
         BROWSE_PROJECTS: { havePermission: permission?.browse ?? (overrides.permissions ? false : fixture.browse) },
         ADMINISTER_PROJECTS: { havePermission: permission?.admin ?? (!overrides.permissions && fixture.admin && caller.getStore() === "product") },
+        CREATE_ISSUES: { havePermission: true },
       } });
     }
     if (path.includes("/search/jql")) {

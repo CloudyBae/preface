@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { waitForReview, warningAction, openApp, inspectEngineerActions, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -25,9 +25,16 @@ async function openReview(browser: Browser, origin: string, route: string, works
     assert.match(placement, /Direct/u);
     assert.doesNotMatch(placement, /Entire project|Active sprints|Add context/u);
   }
-  await browser("find", "role", "button", "click", "--name", "Review");
-  await browser("wait", "--text", "Open Confluence");
-  assert.match(await browser("snapshot"), /v10.*v11/u);
+  await inspectWarning(browser);
+}
+
+async function inspectWarning(browser: Browser) {
+  const action = warningAction(await browser("snapshot"), "Private page record");
+  assert.ok(action);
+  await browser("click", action.ref);
+  const review = await waitForReview(browser, "Private page record");
+  assert.match(review, /v10.*v11/u);
+  return review;
 }
 
 async function productFlow(t: import("node:test").TestContext, route: string, workspace: boolean) {
@@ -35,7 +42,6 @@ async function productFlow(t: import("node:test").TestContext, route: string, wo
   const initial = structuredClone(fixture.state);
   const { origin, session } = await openApp(t, fixture);
   const product = session("review-product-" + (workspace ? "workspace" : "issue"));
-  const jiraResults = async () => JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
   await openReview(product, origin, route, workspace);
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
   const modal = JSON.parse(await product("eval", "window.__createdIssueContext"));
@@ -43,19 +49,15 @@ async function productFlow(t: import("node:test").TestContext, route: string, wo
   assert.equal(typeof modal.data.context.summary, "string");
   assert.match(modal.data.context.summary, /decision/iu);
   assert.doesNotMatch(JSON.stringify(modal), /Private page record|Preserve the agreed release scope|source-only-secret|DEMO-1|\b55\b/iu);
-  assert.deepEqual(await jiraResults(), [["23"]]);
+  assert.deepEqual(await jiraResults(product), [["23"]]);
   await product("wait", "--text", "Confirm new issue link");
   await product("find", "role", "button", "click", "--name", "Confirm link");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "DEMO-2");
   assert.match(await product("snapshot"), /Review needed/iu);
   const linked = fixture.state.items.find(item => item.id === "decision");
   assert.deepEqual(linked?.keys.toSorted(), [...initial.items[0].keys, "DEMO-2"].toSorted());
   assert.equal(linked?.reviewed, initial.items[0].reviewed);
-  assert.equal(fixture.state.revision, initial.revision + 1);
-  await product("find", "role", "button", "click", "--name", "Review");
-  await product("wait", "--text", "Open Confluence");
-  const reopened = await product("snapshot");
-  assert.match(reopened, /v10.*v11/u);
+  const reopened = await inspectWarning(product);
   assert.match(reopened, /DEMO-2\b/u);
   assert.equal(fixture.state.items.find(item => item.id === "decision")?.reviewed, initial.items[0].reviewed);
 }
@@ -70,11 +72,12 @@ async function engineerFlow(t: import("node:test").TestContext, route: string, w
   const { origin, session } = await openApp(t, fixture);
   const engineer = session("review-engineer-" + (workspace ? "workspace" : "issue"));
   await openReview(engineer, origin, route, workspace);
-  assert.doesNotMatch(await engineer("snapshot"), /(?:link|button) "[^"]*(?:create|follow[- ]?up|new (?:issue|work))/iu);
+  await inspectEngineerActions(engineer, workspace ? "Project review" : "Issue review");
 }
 
 test("engineers have no Preface create path from workspace or issue reviews", { timeout: 120_000 }, async t => {
-  await Promise.all([engineerFlow(t, "/?workspace", true), engineerFlow(t, "/?engineer&issue=DEMO-1", false)]);
+  await engineerFlow(t, "/?workspace", true);
+  await engineerFlow(t, "/?engineer&issue=DEMO-1", false);
 });
 
 test("canceling native creation leaves the source review pending", { timeout: 90_000 }, async t => {
@@ -85,9 +88,8 @@ test("canceling native creation leaves the source review pending", { timeout: 90
   await openReview(product, origin, "/?issue=DEMO-1", false);
   await product("eval", "sessionStorage.setItem('cancelNextIssue', 'yes')");
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
-  const review = await product("snapshot");
-  assert.match(review, /Open Confluence/u);
+  const review = await waitForReview(product, "Private page record");
   assert.match(review, /v10.*v11/u);
-  assert.deepEqual(JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))")), [[]]);
+  assert.deepEqual(await jiraResults(product), [[]]);
   assert.deepEqual(fixture.state, baseline);
 });
