@@ -16,6 +16,8 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Disclose partial sprint coverage and the 50-issue limit before the first task. source: ui/src/main.tsx#App
 - Fall back to Entire project when the sprint is empty or unavailable, including after refresh. source: ui/src/main.tsx#App
 - Read each active task’s direct and inherited reasons. Keep unrelated plans out of Active sprints. source: ui/src/main.tsx#App
+- Compare the engineer’s raw result before and after Product confirms a new issue link. source: src/index.ts#execute
+- Compare the issue panel with the read-only action for the same engineer. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/links.tsx#Ticket
 - Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
 - Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
@@ -93,6 +95,10 @@ As Product, open a pending review from the project and issue panel. Create a fol
 In a narrow issue panel, use Tab to reach the second pending source update. Open the review by keyboard and read the full wrapped title. Tab to the source and press Enter. Check the page destination. Check for horizontal scrolling and visible focus. Use two warnings with the same title and different reviewed versions. Press Back while a refresh is pending. Focus should move to the issue heading, then return to the original warning when ready. Repeat and Tab to another control before the response. Focus should stay there. Repeat after losing access to the focused source. Focus should return to the issue heading when the source disappears, even if the original warning remains. If the reload fails, expect focus on Retry. Press Enter to retry. After another failure, retry once more and check that focus returns to the issue.
 
 As Product, refresh without leaving the open review. Check focus while waiting. Wait at that position and check focus again when the result arrives. Repeat and move to Back before the response. Check that focus stays on Back. Try acknowledging an obsolete version. Check visible focus during the request and after rejection, then use Back to return to the same warning. Repeat activation while the acknowledgment is pending. Check for one submission and a usable focus position afterward.
+
+For the same non-admin engineer, compare the child, sibling, unrelated issue and grandchild in the panel and [issue action](agent-context.md). Check both results against the seeded facts. A commitment linked to both child and parent should appear once as direct on that child. Neither channel should reveal unreadable or unlinked work.
+
+Leave Product’s new issue link unconfirmed. As the engineer, read the new key and check that only the independent project background appears. Confirm once in Product’s workspace. Read the same key again and check that the commitment now appears once as direct, alongside the same project background.
 
 ## Gotchas
 

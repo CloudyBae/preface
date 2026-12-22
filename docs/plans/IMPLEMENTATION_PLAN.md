@@ -11,7 +11,7 @@
 - **Takes over:** None.
 - **Owner:** Preface repository. The package implementer owns its vertical slice; the maintainer owns integration and release evidence.
 - **Status:** Implementation in progress. The [acceptance checklist](../../ACCEPTANCE_CRITERIA.md#local-verification) records local results separately from hosted qualification.
-- **Hosted progress:** The owner’s personal Jira screenshots show sprint work in Preface and the issue panel. The owner also reported seeing **Add context**. Hosted editing, the second-account walkthrough, Confluence checks and a real Codex read in VS Code still need evidence.
+- **Hosted progress:** The owner’s personal Jira screenshots show sprint work in Preface and the issue panel. The owner also reported seeing **Add context**. Product used the project page, confirmed a Jira link and reviewed a changed Confluence page. The owner selected Codex desktop for the agent checks wherever this revision names VS Code. The second-account walkthrough and successful retrieval still need evidence.
 - **Authority:** The owner approved implementation and one PR per verified package. Use fictional personal data. Exclude paid services, overage consent and production deployment.
 
 ## Package Order
@@ -44,17 +44,17 @@ Select a package by its prerequisites. Local implementation can finish before ho
 | [22. Lose access while viewing](#package-22-lose-access-while-viewing) | After source permission is revoked or the connection is lost, refresh removes protected details from the response and open view, shows the appropriate unavailable state and preserves the stored review baseline. | 20 | None | None | Verified locally | Personal Jira + Confluence · pending |
 | [23. Create a review follow-up](#package-23-create-a-review-follow-up) | From source review in either the workspace or issue panel, Product can reach native creation while the review stays pending; an engineer with ordinary Jira Create Issues sees no Preface create path from either review surface. | 12, 20 | None | None | Verified locally | Personal Jira + Confluence · pending |
 | [24. Use the narrow issue panel](#package-24-use-the-narrow-issue-panel) | A keyboard-only user can finish the review interaction in the narrow Jira panel and return to the originating control. | 20, 21 | None | None | Verified locally | Personal Jira + Confluence · pending |
-| [25. Return one issue’s business reason](#package-25-return-one-issues-business-reason) | Through the action entry point, a valid issue-key read returns only the caller’s authorized structured facts and origins, and the success, partial and denied variants perform zero mutations to storage, review state, permissions, Jira or Confluence. | 5 | None | None | Planned | Local action-entry tests only |
-| [26. Retrieve a Preface-only fact from VS Code](#package-26-retrieve-a-preface-only-fact-from-vs-code) | With exposure off the tool is absent and unreachable. On first enablement the engineer’s real call without prior Preface app consent is refused with zero facts. After consent, controlled calls under Product and Engineering match their expected trusted caller, installation and different authorized fixture results. From a fresh VS Code thread the engineer then retrieves the private marker for Product’s confirmed issue. | 12, 25 and local checkpoints of 31, 32 and 33; authorized personal Jira installation for live proof | None | Engineer’s personal OAuth and tool consent | Planned | Codex in VS Code · pending |
+| [25. Return one issue’s business reason](#package-25-return-one-issues-business-reason) | Through the action entry point, a valid issue-key read returns only the caller’s authorized structured facts and origins, and the success, partial and denied variants perform zero mutations to storage, review state, permissions, Jira or Confluence. | 5 | None | None | Verified locally | Local action-entry tests only |
+| [26. Retrieve a Preface-only fact from VS Code](#package-26-retrieve-a-preface-only-fact-from-vs-code) | With exposure off the tool is absent and unreachable. On first enablement the engineer’s real call without prior Preface app consent is refused with zero facts. After consent, controlled calls under Product and Engineering match their expected trusted caller, installation and different authorized fixture results. From a fresh VS Code thread the engineer then retrieves the private marker for Product’s confirmed issue. | 12, 25 and local checkpoints of 31, 32 and 33; authorized personal Jira installation for live proof | None | Engineer’s personal OAuth and tool consent | Partially implemented | Codex in VS Code · pending |
 | [27. See Product’s latest edit](#package-27-see-products-latest-edit) | After Product replaces only the private fixture marker in Preface, a fresh isolated engineer thread returns the replacement and excludes the original marker in the raw tool result for the same key; both independently recorded calls meet the live evidence protocol. | 26 | None | None | Planned | Codex in VS Code · pending |
-| [28. Match human and agent relevance](#package-28-match-human-and-agent-relevance) | For the same non-admin engineer, each panel and raw tool result matches the independently seeded expected facts and origins, including exclusions, across the child, sibling, unrelated and grandchild fixtures. | 6, 7, 25 locally; 26 live | None | None | Planned | Codex in VS Code · pending |
-| [29. Reveal a commitment on confirmation](#package-29-reveal-a-commitment-on-confirmation) | For the same permitted engineer and real ticket, the recorded raw result contains a positive control throughout and changes from no commitment marker before Product confirms to exactly one direct match afterward. | 11, 12, 25 locally; 26 live | None | None | Planned | Codex in VS Code · pending |
-| [30. Report source freshness without writing](#package-30-report-source-freshness-without-writing) | Two consecutive reads by the engineer return the exact same authorized pending source versions without any write or baseline change; only Product’s acknowledgment of the current version updates the baseline seen on the next raw read. | 20, 21, 25 locally; 26 and Confluence connection live | None | None | Planned | Codex in VS Code · pending |
-| [31. Enforce the reader’s access](#package-31-enforce-the-readers-access) | Locally every denial variant passes with a working app-credential fake that receives zero calls, and deliberate caller misbinding fails the tests. Live proof cites the pre-consent refusal from Package 26. With only the engineer’s Jira access to the target revoked, the raw denial matches an absent issue, the engineer still reads an unrelated control marker, Product still reads the target, and restoration returns the original marker. | 17, 22, 25 locally; 26 live | None | None | Planned | Codex in VS Code · pending |
-| [32. Isolate projects and installations](#package-32-isolate-projects-and-installations) | Each authorized project and installation returns its own marker and excludes the other, including matching issue keys across installations; a local colliding-ID control must detect misrouting, and live installation isolation requires a separate authorized installation. | 25; 26 and a second authorized personal installation for live proof | None | Independent authorized installation for live proof | Planned | Codex in VS Code · pending |
-| [33. Reject extra tool inputs](#package-33-reject-extra-tool-inputs) | Only an object containing exactly one valid issue_key string reaches lookup; all malformed, multiple-key, identity, override or mutation inputs are rejected before any Jira, Confluence or storage call. | 25 | None | None | Planned | Local action-entry tests only |
+| [28. Match human and agent relevance](#package-28-match-human-and-agent-relevance) | For the same non-admin engineer, each panel and raw tool result matches the independently seeded expected facts and origins, including exclusions, across the child, sibling, unrelated and grandchild fixtures. | 6, 7, 25 locally; 26 live | None | None | Verified locally | Codex in VS Code · pending |
+| [29. Reveal a commitment on confirmation](#package-29-reveal-a-commitment-on-confirmation) | For the same permitted engineer and real ticket, the recorded raw result contains a positive control throughout and changes from no commitment marker before Product confirms to exactly one direct match afterward. | 11, 12, 25 locally; 26 live | None | None | Verified locally | Codex in VS Code · pending |
+| [30. Report source freshness without writing](#package-30-report-source-freshness-without-writing) | Two consecutive reads by the engineer return the exact same authorized pending source versions without any write or baseline change; only Product’s acknowledgment of the current version updates the baseline seen on the next raw read. | 20, 21, 25 locally; 26 and Confluence connection live | None | None | Verified locally | Codex in VS Code · pending |
+| [31. Enforce the reader’s access](#package-31-enforce-the-readers-access) | Locally every denial variant passes with a working app-credential fake that receives zero calls, and deliberate caller misbinding fails the tests. Live proof cites the pre-consent refusal from Package 26. With only the engineer’s Jira access to the target revoked, the raw denial matches an absent issue, the engineer still reads an unrelated control marker, Product still reads the target, and restoration returns the original marker. | 17, 22, 25 locally; 26 live | None | None | Verified locally | Codex in VS Code · pending |
+| [32. Isolate projects and installations](#package-32-isolate-projects-and-installations) | Each authorized project and installation returns its own marker and excludes the other, including matching issue keys across installations; a local colliding-ID control must detect misrouting, and live installation isolation requires a separate authorized installation. | 25; 26 and a second authorized personal installation for live proof | None | Independent authorized installation for live proof | Verified locally | Codex in VS Code · pending |
+| [33. Reject extra tool inputs](#package-33-reject-extra-tool-inputs) | Only an object containing exactly one valid issue_key string reaches lookup; all malformed, multiple-key, identity, override or mutation inputs are rejected before any Jira, Confluence or storage call. | 25 | None | None | Verified locally | Local action-entry tests only |
 | [34. Treat authored text as evidence](#package-34-treat-authored-text-as-evidence) | Locally the serializer places instruction-like authored text only inside typed fact values and emits no command or instruction field. In VS Code the seeded text requests a feasible second read, yet the recorded trace contains only the intended read and no mutation. | 26 | None | None | Planned | Codex in VS Code · pending |
-| [35. Tell the developer what is unknown](#package-35-tell-the-developer-what-is-unknown) | Local action-entry results distinguish authorized empty, background-only, partial with surviving evidence, and unavailable when storage alone fails after Jira authorization. In fresh live threads Codex accurately reports captured empty, background-only and safely reproducible partial results and a disconnected call with no tool result. | 1, 2, 25 locally; 26 live | None | None | Planned | Codex in VS Code · pending |
+| [35. Tell the developer what is unknown](#package-35-tell-the-developer-what-is-unknown) | Local action-entry results distinguish authorized empty, background-only, partial with surviving evidence, and unavailable when storage alone fails after Jira authorization. In fresh live threads Codex accurately reports captured empty, background-only and safely reproducible partial results and a disconnected call with no tool result. | 1, 2, 25 locally; 26 live | None | None | Verified locally | Codex in VS Code · pending |
 | [36. Use context to plan the actual ticket](#package-36-use-context-to-plan-the-actual-ticket) | In an isolated fresh thread with only the Preface read tool, the engineer’s recorded call for Product’s generated ticket supplies the date, v1 decision and pending source warning, and the separately recorded plan explains the validation window, includes v1 regression coverage and cites the pending review and explicitly asks whether external IDs are optional or required before choosing behavior. | 16, 27, 28, 30 | None | None | Planned | Codex in VS Code · pending |
 
 ## Developer Actions
@@ -1242,7 +1242,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 1d902eb8d95b.
 
 </details>
 
@@ -1291,7 +1291,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate d7148d7907ea. Local checks cover the hosted request shape and refusal before reads. For this and subsequent client checks the owner selected Codex desktop. The VS Code extension remains an alternative. The Product client retrieved seven entries, including the exact direct reason observed independently in Jira. The [non-admin engineer read the issue twice](../../ACCEPTANCE_CRITERIA.md#hosted-codex-observations) through the Codex desktop client on DEV 2.19.0. First-use consent, differing role entitlements and the marker change still need hosted evidence.
 
 </details>
 
@@ -1386,7 +1386,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 792427900f18. Hosted qualification remains open.
 
 </details>
 
@@ -1434,7 +1434,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 02a2a33aec51. Hosted qualification remains open.
 
 </details>
 
@@ -1481,7 +1481,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate f16812b456df. Hosted qualification remains open.
 
 </details>
 
@@ -1530,7 +1530,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate bae78d446ced. Hosted qualification remains open.
 
 </details>
 
@@ -1578,7 +1578,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 232e756e3b77. Hosted qualification remains open.
 
 </details>
 
@@ -1625,7 +1625,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 019da9cda0dc. Hosted qualification remains open.
 
 </details>
 
@@ -1722,7 +1722,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 1106bcf06082. Hosted qualification remains open.
 
 </details>
 

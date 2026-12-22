@@ -8,18 +8,19 @@ import { sourceLocatorIsCurrent, visibleSourceLocators } from './source-locators
 
 const skill = '.agents/skills/verify-preface';
 const root = resolve(import.meta.dirname, '../../..');
-const features = ['issue-handoff', 'browser', 'resolver', 'live-forge', 'live-agent'] as const;
+const features = ['issue-handoff', 'browser', 'resolver', 'agent-context', 'live-forge', 'live-agent'] as const;
 type Feature = typeof features[number];
 function isFeature(value: string): value is Feature {
   return features.some(name => name === value);
 }
-const local = features.slice(0, 3);
+const local = features.filter(feature => !feature.startsWith('live-'));
 const registry = {
   'issue-handoff': 'Entire project > Create Jira issue',
   browser: 'Preface project page and issue panel',
   resolver: 'workspace resolver and context rules',
+  'agent-context': 'Read-only issue context action',
   'live-forge': 'Personal development site > Jira and Confluence',
-  'live-agent': 'VS Code > Codex > Preface context tool',
+  'live-agent': 'Codex desktop or VS Code extension > Preface context tool',
 };
 const env = { ...process.env, PATH: join(root, 'node_modules/.bin') + delimiter + process.env.PATH };
 const run = (cmd: string, args: string[], cwd = root) => spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -67,7 +68,13 @@ function suites(feature: Feature, dir: string) {
   const handoff = ['tests/e2e/handoff.test.cts', 'tests/e2e/association-retry.test.cts', 'tests/e2e/project-creation.test.cts'];
   if (feature === 'issue-handoff') return handoff;
   if (feature === 'browser') return [skill + '/browser.test.ts', ...testsIn('tests/e2e').filter(file => !handoff.includes(file))];
-  return [...testsIn('tests/unit'), ...testsIn('tests'), skill + '/resolver.test.ts'];
+  const integration = testsIn('tests');
+  const agent = integration.filter(file => /^tests\/agent[.-]/.test(file));
+  if (feature === 'agent-context') {
+    if (!agent.includes('tests/agent.test.cts')) throw new Error('Missing primary agent action suite');
+    return agent;
+  }
+  return [...testsIn('tests/unit'), ...integration.filter(file => !agent.includes(file)), skill + '/resolver.test.ts'];
 }
 function execute(dir: string, destination: string, args: string[], isTest: boolean) {
   const proc = run(args[0], args.slice(1), dir);
@@ -113,7 +120,7 @@ function drive(feature: Feature, directory: string, head: string) {
     record.classification = 'UNKNOWN';
     record.basis = 'Real Preface code with simulated Forge services. See each named assertion in the test logs.';
     record.behavior_state = 'failed';
-    if (feature !== 'resolver') execute(state, join(evidence, 'build.log'), ['bun', 'run', 'build'], false);
+    if (feature === 'browser' || feature === 'issue-handoff') execute(state, join(evidence, 'build.log'), ['bun', 'run', 'build'], false);
     const failures = [];
     for (const [index, suite] of suites(feature, state).entries()) {
       try {

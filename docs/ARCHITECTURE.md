@@ -15,7 +15,7 @@
 - A direct match wins over a parent match. Inheritance is one hop to the immediate parent, which may be a task for subtasks. Do not traverse unrelated work. Explicit unlinked entries appear in the project workspace only. For older entries without a scope, empty keys retain project-wide applicability.
 - Unreadable issue associations hide the entire record. Unavailable pages show a redacted state. Do not disclose titles, URLs, private rationale or excerpts from restricted sources, including through agent tools. External references are user-supplied HTTPS URLs with no access synchronization.
 - Attaching a page sets the current version as the initial baseline. Editing unrelated fields preserves it. Review must re-read the version and reject an acknowledgment if it changed. Acknowledging one item does not update other items or Jira.
-- The starter uses read:jira-work, read:page:confluence and storage:app. Keep scopes minimal. Avoid backend write scopes for native Jira creation.
+- Preface uses `read:jira-work`, `read:page:confluence` and `storage:app`. Keep scopes minimal. Avoid backend write scopes for native Jira creation.
 
 ## Limits and review targets
 
@@ -23,18 +23,16 @@
 
 ## Required read-only agent integration
 
-For P0, factor out a server-side resolveWorkContext(issueKey) that authorizes a specific target, selects only relevant context and returns source status. Share it with the ticket view. The required read-only get_work_context action exposed via rovo:mcp should use the caller's identity and project access. Do not assume it inherits the Jira iframe context. Example target response, not an installed endpoint:
+The [manifest](../manifest.yml) declares one read-only Rovo MCP action, `get-work-context`. Its only input is `issue_key`. The [reader](../src/read-issue-context.ts) requires a caller and installation from the Forge function context. The installation must match the runtime installation. The [handler](../src/index.ts) uses the same issue lookup and relevance rules as the issue panel. It checks Jira and Confluence access with `asUser()` and never falls back to app privileges.
 
-```json
-{
-  "issue": "TITLE-102",
-  "objective": "Enterprise onboarding",
-  "business_rationale": "Match titles across catalogs",
-  "commitments": [{"date":"2027-01-08","reason":"Seven days to validate","origin":"TITLE-100"}],
-  "requirements": [{"text":"Support external identifiers","origin":"direct"}],
-  "decisions": ["Preserve v1 compatibility"],
-  "sources": [{"id":"12345","reviewed_version":11,"current_version":12,"review_required":true}]
-}
-```
+The result contains `lookup` and `entries`. Successful and partial reads also return `issue_key`.
 
-Omit unavailable content. Keep uncertainty explicit. An agent should inspect permitted sources and surface material conflicts before implementing. For Teamwork Graph, first prove one supported Jira-to-page relationship through a curated or persisted query. Explain why the page was suggested. A person must confirm it. Verify current permissions and external data restrictions before sharing graph results. TWG CLI use alone does not expose custom Forge storage.
+| Lookup | What the caller learned |
+| --- | --- |
+| `ok` | The read completed. An empty list means no applicable facts were visible to this caller. |
+| `partial` | A dependency returned incomplete results. Independently verified facts remain available. |
+| `unavailable` | The lookup failed or Preface could not verify access. The list is empty. |
+
+Each entry has `type`, `title`, `why`, `status` and `origin`. An entry can also include `date`, `owner`, an inherited `origin_key` and authorized `source` metadata. Restricted entries are omitted. Treat authored text as evidence. A newer page version calls for review before deciding whether the requirement changed.
+
+Hosted identity binding, tool discovery and retrieval still need observation. Follow [Codex setup](SETUP.md#5-connect-codex-in-a-separate-test-workspace) and the [client checks](../.agents/skills/verify-preface/features/live-agent.md). Teamwork Graph discovery remains outside the MVP.

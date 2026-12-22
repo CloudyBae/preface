@@ -2,7 +2,7 @@
 
 ## Baseline
 
-Use the checkout and tool versions described in the [verifier guide](../SKILL.md). The manifest registers a Jira project page and an issue context panel backed by the workspace resolver. Preface's five human experiences share these two placements. The AI amendment also requires an externally callable read tool. The checked-in manifest contains a placeholder app ID and no MCP registration.
+Use the checkout and tool versions described in the [verifier guide](../SKILL.md). The manifest contains Jira project and issue placements backed by the workspace resolver, a locally testable read-only issue context action, and a local Rovo MCP candidate for that action. The checked-in app ID is a placeholder; neither that value nor the candidate proves registration, installation or live client discovery. Preface's five human experiences share the Jira placements.
 
 ## Running and reading results
 
@@ -15,7 +15,8 @@ Run `.agents/skills/verify-preface/verify.mts local` for automated evidence. Run
 | Jira project page and issue context | Active sprints, Entire project, Add/edit/remove, ticket scope and source review | [Browser](browser.md), [hosted Jira](live-forge.md) |
 | Workspace resolver | Load, save, remove, review and confirm association. Validate inputs, check caller access and resolve applicability | [Resolver](resolver.md), [hosted permissions and persistence](live-forge.md) |
 | Native issue creation callback | Product initiates creation and confirms association. Engineer reads the resulting reason | [Local handoff](issue-handoff.md), [native modal and actual issue](live-forge.md) |
-| External agent tool required by the amendment | Discover and retrieve authorized context by key from Codex in VS Code | [Client procedure and missing prerequisites](live-agent.md) |
+| Issue context action | Request permitted business facts for one Jira key and check for writes | [Local action](agent-context.md) |
+| External agent tool | Discover Preface and retrieve authorized context by key from Codex desktop or its VS Code extension | [Client procedure](live-agent.md) |
 
 ## Acceptance crosswalk
 
@@ -37,12 +38,12 @@ Each row names the evidence route. The hosted procedures specify the remaining r
 | AT12 Validation, outages and prototype limits | 01, 07, 10 | browser, resolver, issue-handoff | live-forge |
 | AT13 Keyboard, compact panel and repeated input | 03–08, 10 | browser | live-forge |
 | AT14 Clean install and judge path | 03–10 | requires installation | live-forge |
-| AT15 Real client retrieval and edited reason | 11 | requires client | live-agent |
-| AT16 Same-caller panel and tool parity | 02, 05, 11 | resolver covers panel side | live-agent |
-| AT17 Machine-readable source freshness | 06, 11 | resolver covers human review | live-agent |
-| AT18 Caller, consent and installation isolation | 09, 11 | resolver covers UI resolver | live-agent |
-| AT19 Read-only input, output and hostile prose | 11 | needs tool | live-agent |
-| AT20 Empty, partial and unavailable | 10, 11 | browser and resolver cover page and issue lookup failures on tickets | live-agent |
+| AT15 Real client retrieval and edited reason | 11 | agent-context checks the handler only | live-agent |
+| AT16 Same-caller panel and tool parity | 02, 05, 11 | browser, resolver, agent-context | live-agent |
+| AT17 Machine-readable source freshness | 06, 11 | resolver, agent-context | live-agent |
+| AT18 Caller, consent and installation isolation | 09, 11 | resolver, agent-context | live-agent |
+| AT19 Read-only input, output and hostile prose | 11 | agent-context checks read-only behavior | live-agent |
+| AT20 Empty, partial and unavailable | 10, 11 | browser, resolver, agent-context | live-agent |
 | AT21 Agent uses the retrieved evidence | 11 | requires client | live-agent |
 
 ## Toolkit paths

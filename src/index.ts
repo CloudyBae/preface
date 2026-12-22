@@ -16,10 +16,11 @@ interface WorkspaceRequest {
 }
 interface ProjectState { revision: number; items: (ContextDraft & { id: string })[] }
 const { default: Resolver }: typeof import("@forge/resolver") = require("@forge/resolver");
-const { default: api, route }: typeof import("@forge/api") = require("@forge/api");
+const { default: api, route, getAppContext }: typeof import("@forge/api") = require("@forge/api");
 const { kvs }: typeof import("@forge/kvs") = require("@forge/kvs");
 const { randomUUID }: typeof import("node:crypto") = require("node:crypto");
 const rules: RuleFunctions = require("./rules.ts");
+const { readIssueContext }: import("./read-issue-context.ts").Reader = require("./read-issue-context.ts");
 const check: RuleFunctions["check"] = rules.check;
 const { clean, freshness, relation } = rules;
 const { workScopeOf }: typeof import("./shared/work-scope.ts") = require("./shared/work-scope.ts");
@@ -145,7 +146,8 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
   if ((projectContext !== undefined || !focus) && (!expectedProject || !/^\d+$/.test(expectedProject)))
     return accessRefusal("Open this app in a Jira project.");
   const current = focus ? await resolveWorkContext(focus, expectedProject).catch(() => undefined) : null;
-  if (current === undefined) return accessRefusal("Issue access could not be verified.");
+  if (current === undefined || (focus && ISSUE_KEY.test(focus) && current?.key !== focus))
+    return accessRefusal("Issue access could not be verified.");
   const project = current?.project ?? expectedProject;
   if (!project || !/^\d+$/.test(project)) return accessRefusal("Open this app in a Jira project.");
   const permissions = await projectPermissions(project);
@@ -362,6 +364,20 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
 }
 export type Workspace = Extract<Awaited<ReturnType<typeof execute>>, { items: unknown }>;
 export type WorkspaceItem = Workspace["items"][number];
+
+exports.getWorkContext = (payload: unknown, context: unknown) => readIssueContext(
+  payload,
+  context,
+  getAppContext,
+  async (accountId, key) => {
+    const result = await execute({ context: { accountId, extension: { issue: { id: key } } } });
+    return isWorkspace(result) && result.current?.key === key ? result : undefined;
+  },
+);
+
+function isWorkspace(value: Awaited<ReturnType<typeof execute>>): value is Workspace {
+  return typeof value === "object" && value !== null && "items" in value;
+}
 
 resolver.define<WorkspaceRequest["payload"]>("workspace", async (req) => {
   try {
