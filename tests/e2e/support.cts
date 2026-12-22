@@ -72,20 +72,34 @@ function articleActions(snapshot: string, title: string) {
   return article.actions;
 }
 
+async function jiraResults(product: (...args: string[]) => Promise<string>) {
+  return JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
+}
+
+function confirmationText() {
+  const nodes = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
+  const blocks = new Map<Element, string>();
+  while (nodes.nextNode()) {
+    const parent = nodes.currentNode.parentElement;
+    if (!parent?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+        parent.closest('[aria-hidden="true"], [inert], script, style')) continue;
+    let block = parent;
+    while (getComputedStyle(block).display.startsWith("inline") && block.parentElement) block = block.parentElement;
+    blocks.set(block, (blocks.get(block) ?? "") + nodes.currentNode.textContent);
+  }
+  return [...blocks.values()].map(text => text.trim().replace(/\s+/g, " ")).filter(Boolean);
+}
+
 async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
-  const confirmation = await product("snapshot");
-  const statusNames = [...confirmation.matchAll(/status "([^"]+)"/g)].map((match) => match[1]);
-  const statuses = await Promise.all(statusNames.map((name) => product("find", "role", "status", "text", "--name", name)));
-  assert.ok(statuses.some((status) => {
-    const displayed = status.trim();
-    return displayed === id || displayed.toUpperCase() === key;
-  }), `Created issue identity was not visible: ${id} or ${key}`);
-  assert.match(await product("get", "text", "main"),
-    /\b(?:Jira (?:has )?(?:already )?created|Jira completed issue creation|(?:issue|work item) (?:was |has been )?(?:already )?(?:created|exists))\b/i);
+  const lines: string[] = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
+  const identifiers = lines.join(" ").match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
+  assert.ok(identifiers.some(value => value === id || value.toUpperCase() === key),
+    "Missing visible Jira issue " + id + " or " + key);
+  return lines.join(" ");
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -104,4 +118,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, backgroundOnly, articles, articleActions, assertCreatedIssue };
+module.exports = { openApp, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
