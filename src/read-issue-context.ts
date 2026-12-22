@@ -44,7 +44,7 @@ function projectEntry(item: WorkspaceItem): Entry | undefined {
       kind: "confluence",
       page_id: item.page,
       title: item.source.title,
-      ...(item.reviewed === undefined ? {} : { reviewed_version: item.reviewed }),
+      ...(reviewState === "unverified" || item.reviewed === undefined ? {} : { reviewed_version: item.reviewed }),
       current_version: item.source.version,
       review_state: reviewState,
     };
