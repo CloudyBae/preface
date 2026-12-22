@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { waitForReview, warningAction, openApp, inspectEngineerActions, jiraResults }: import("./support.cts").Tools = require("./support.cts");
+const { assertReviewComparison, waitForReview, warningAction, openApp, inspectEngineerActions, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -33,7 +33,7 @@ async function inspectWarning(browser: Browser) {
   assert.ok(action);
   await browser("click", action.ref);
   const review = await waitForReview(browser, "Private page record");
-  assert.match(review, /v10.*v11/u);
+  assertReviewComparison(review, 10, 11);
   return review;
 }
 
@@ -89,7 +89,7 @@ test("canceling native creation leaves the source review pending", { timeout: 90
   await product("eval", "sessionStorage.setItem('cancelNextIssue', 'yes')");
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
   const review = await waitForReview(product, "Private page record");
-  assert.match(review, /v10.*v11/u);
+  assertReviewComparison(review, 10, 11);
   assert.deepEqual(await jiraResults(product), [[]]);
   assert.deepEqual(fixture.state, baseline);
 });

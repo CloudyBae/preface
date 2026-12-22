@@ -44,6 +44,17 @@ type Change =
   | { action: "linkCreated"; id: string; issueIds: string[] }
   | { action: "review"; id: string; version: number };
 type Review = Item & { source: NonNullable<Item["source"]> };
+type Scope = "all" | "sprint";
+
+function workspaceView({ items, current, sprint }: Workspace, scope: Scope) {
+  const active = scope === "sprint" && sprint.length > 0;
+  const list = items.filter((item) =>
+    current ? item.origin : !active || workScopeOf(item) === "project" || item.matches.length,
+  );
+  const changed = list.filter((item): item is Review => item.source !== undefined && item.freshness === "Review needed");
+  return { active, list, changed };
+}
+
 const showDate = (s?: string) =>
   s &&
   new Date(s + "T12:00:00").toLocaleDateString("en-US", {
@@ -84,7 +95,7 @@ function App() {
     [reviewId, inspect] = useState<string | null>(null),
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
-    [scope, choose] = useState<"all" | "sprint">("sprint");
+    [scope, choose] = useState<Scope>("sprint");
   const reviewOrigin = useRef<string | null>(null), heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (reviewId) reviewOrigin.current = reviewId;
@@ -97,6 +108,7 @@ function App() {
   async function run(change?: Change) {
     wait(true);
     fail("");
+    let loading = false;
     if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
@@ -116,22 +128,22 @@ function App() {
         inspect(null);
         confirmLink(null);
       }
+      loading = true;
       const response = await invoke<ResolverWorkspace | { error: string }>("workspace", { action: "load" });
       const result = "body" in response ? response.body : response;
-      if ("error" in result) {
-        set(undefined);
-        throw new Error(result.error);
-      }
+      if ("error" in result) throw new Error(result.error);
       if (pending && !change) {
         const verified = result.items.some(
           (item) => item.id === pending.id && !("restricted" in item && item.restricted),
         );
         confirmLink(result.admin ? { ...pending, verified } : null);
       }
-      if (reviewId && !change && !result.items.some((item) => item.id === reviewId && "source" in item && item.freshness === "Review needed")) inspect(null);
+      if (!change) {
+        inspect((open) => open && workspaceView(result, scope).changed.some((item) => item.id === open) ? open : null);
+      }
       set(result);
     } catch (e) {
-      if (!change) {
+      if (loading) {
         inspect(null);
         set(undefined);
       }
@@ -146,24 +158,23 @@ function App() {
   }, []);
   if (!data)
     return (
-      <main>
+      <main className={pending ? "form" : undefined}>
+        {pending && <>
+          <h1>Confirm new issue link</h1>
+          <p>Jira already created issue <output aria-label="Created Jira issue">{pending.issueIds.join(", ")}</output>.</p>
+        </>}
         {error ? (
-          <>
-            <p role="alert">{error}</p>
-            <button onClick={() => run()}>Retry</button>
-          </>
+          <p role="alert">{error}</p>
         ) : (
           "Loading project context…"
         )}
+        {error && <button onClick={() => run()}>Retry</button>}
+        {pending && <button disabled={busy} onClick={() => confirmLink(null)}>Cancel</button>}
       </main>
     );
-  const { items, current, admin, sprint, notice, project } = data;
-  const active = scope === "sprint" && sprint.length > 0;
-  const list = items.filter((x) =>
-    current ? x.origin : !active || workScopeOf(x) === "project" || x.matches.length,
-  );
+  const { current, admin, sprint, notice, project } = data;
+  const { active, list, changed } = workspaceView(data, scope);
   const onlyBackground = list.length > 0 && list.every((item) => workScopeOf(item) === "project");
-  const changed = list.filter((x): x is Review => x.source !== undefined && x.freshness === "Review needed");
   const review = reviewId ? changed.find((x) => x.id === reviewId) : undefined;
   const entireProject = !current && !active;
   const objectives = list.filter(
@@ -344,20 +355,19 @@ function App() {
   }
   if (review)
     return (
-      <>
+      <SourceReview
+        review={review}
+        admin={admin}
+        busy={busy || creating}
+        renderTicket={(key) => <Ticket k={key} />}
+        onOpen={() => router.open("/wiki/pages/viewpage.action?pageId=" + review.page)}
+        onRefresh={() => run()}
+        onBack={() => { inspect(null); fail(""); }}
+        onReview={() => run({ action: "review", id: review.id, version: review.source.version })}
+        onCreate={() => create(review)}
+      >
         {alerts}
-        <SourceReview
-          review={review}
-          admin={admin}
-          busy={busy || creating}
-          renderTicket={(key) => <Ticket k={key} />}
-          onOpen={() => router.open("/wiki/pages/viewpage.action?pageId=" + review.page)}
-          onRefresh={() => run()}
-          onBack={() => { inspect(null); fail(""); }}
-          onReview={() => run({ action: "review", id: review.id, version: review.source.version })}
-          onCreate={() => create(review)}
-        />
-      </>
+      </SourceReview>
     );
   function card(x: Item) {
     return (
