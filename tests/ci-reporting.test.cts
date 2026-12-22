@@ -36,7 +36,7 @@ function assertCompleted(result: ReturnType<typeof runFixture>, expectedCode: nu
   }
 }
 
-test("Node test CLI fails incomplete runs and accepts complete discovery", () => {
+void test("Node test CLI fails incomplete runs and accepts complete discovery", () => {
   assertCompleted(runFixture(passingCase), 0, passingWitness);
   assertCompleted(runFixture(`${passingCase} test("skipped case", { skip: true }, () => {});`), 1, passingWitness);
   assertCompleted(runFixture(`${passingCase} test("todo case", { todo: true }, () => {});`), 1, passingWitness);

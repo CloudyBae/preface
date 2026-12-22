@@ -4,9 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
-import ts from 'typescript';
-import MarkdownIt from 'markdown-it';
-import { parse } from 'yaml';
+import { sourceLocatorIsCurrent, visibleSourceLocators } from './source-locators.mts';
 
 const skill = '.agents/skills/verify-preface';
 const root = resolve(import.meta.dirname, '../../..');
@@ -30,86 +28,13 @@ function output(cmd: string, args: string[]) {
   if (result.status !== 0) throw new Error('Could not run ' + cmd + ' ' + args.join(' '));
   return result.stdout.trimEnd();
 }
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-const markdown = new MarkdownIt('commonmark');
-function markdownLabels(content: string) {
-  const tokens = markdown.parse(content, {});
-  const labels: string[] = [];
-  for (let index = 0; index < tokens.length; index++) {
-    const item = tokens[index];
-    if (item.type !== 'list_item_open') continue;
-    const paragraph = tokens[index + 1];
-    const inline = tokens[index + 2];
-    if (paragraph?.type !== 'paragraph_open' || inline?.type !== 'inline' || !inline.children) continue;
-    const start = inline.children.findIndex(child => child.type !== 'text' || child.content.length > 0);
-    if (start < 0 || inline.children[start]?.type !== 'strong_open') continue;
-    const stop = inline.children.findIndex((child, childIndex) => childIndex > start && child.type === 'strong_close');
-    if (stop < 0) continue;
-    const labelParts = inline.children.slice(start + 1, stop);
-    if (labelParts.some(child => child.type !== 'text')) continue;
-    const label = labelParts.map(child => child.content).join('');
-    const trailing = inline.children.slice(stop + 1).find(child => child.type !== 'text' || child.content.length > 0);
-    if (trailing && trailing.type !== 'softbreak' && !(trailing.type === 'text' && /^[\s\p{P}]/u.test(trailing.content))) continue;
-    if (label) labels.push(label);
-  }
-  return labels;
-}
 function stale(feature: Feature) {
   const page = join(root, skill, 'features', feature + '.md');
   if (!existsSync(page)) return [page];
-  const content = readFileSync(page, 'utf8');
-  const sources = [...content.matchAll(/(?:^|[ \t])source:[ \t]*([^\r\n]*)/gm)].map(match => match[1].trim());
-  if (!sources.length) return [page + ' has no source locators'];
-  const missing: string[] = [];
-  for (const original of sources) {
-    const locator = original.startsWith('`') && original.endsWith('`') ? original.slice(1, -1) : original;
-    const parts = locator.split('#');
-    const segments = parts[0]?.split('/') ?? [];
-    if (parts.length !== 2 || !/^[\w./-]+$/.test(parts[0]) || segments.some(segment => !segment || segment === '.' || segment === '..') || !/^[\w-]+$/.test(parts[1])) {
-      missing.push(original);
-      continue;
-    }
-    const [path, symbol] = parts;
-    const sourcePath = join(root, path);
-    if (!existsSync(sourcePath)) {
-      missing.push(original);
-      continue;
-    }
-    if (path.endsWith('.md')) {
-      if (!markdownLabels(readFileSync(sourcePath, 'utf8')).includes(symbol)) missing.push(original);
-      continue;
-    }
-    if (path.endsWith('manifest.yml')) {
-      const moduleName = symbol === 'context-home' ? 'jira:projectPage' : symbol === 'context-ticket' ? 'jira:issueContext' : undefined;
-      if (!moduleName) {
-        missing.push(original);
-        continue;
-      }
-      let manifest: unknown;
-      try {
-        manifest = parse(readFileSync(sourcePath, 'utf8'));
-      } catch {
-        missing.push(original);
-        continue;
-      }
-      if (!isRecord(manifest) || !isRecord(manifest.modules)) {
-        missing.push(original);
-        continue;
-      }
-      const entries = manifest.modules[moduleName];
-      if (!Array.isArray(entries) || !entries.every(entry => isRecord(entry) && typeof entry.key === 'string') || !entries.some(entry => isRecord(entry) && entry.key === symbol)) missing.push(original);
-      continue;
-    }
-    if (!/\.tsx?$/.test(path)) {
-      missing.push(original);
-      continue;
-    }
-    const source = ts.createSourceFile(sourcePath, readFileSync(sourcePath, 'utf8'), ts.ScriptTarget.Latest, true);
-    const declaration = source.statements.some(statement => ts.isFunctionDeclaration(statement) && statement.body && statement.name?.text === symbol && !statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.DeclareKeyword));
-    if (!declaration) missing.push(original);
-  }
+  const found = visibleSourceLocators(readFileSync(page, 'utf8'));
+  if (!found.locators.length) return [page + ' has no source locators'];
+  const missing = found.locators.filter(locator => !sourceLocatorIsCurrent(root, locator)).map(locator => locator.locator || page + ' has an empty source locator');
+  for (let index = 0; index < found.missingItems; index++) missing.push(page + ' has a sub-feature without a source locator');
   return missing;
 }
 function doctor() {

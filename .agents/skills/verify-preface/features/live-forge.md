@@ -7,8 +7,8 @@ entry_point: Personal Jira project > Preface and Jira issue > Business context
 
 ## Sub-features
 
-- Project page placement. source: manifest.yml#context-home
-- Issue context placement. source: manifest.yml#context-ticket
+- Project page placement. module: jira:projectPage source: manifest.yml#context-home
+- Issue context placement. module: jira:issueContext source: manifest.yml#context-ticket
 - Native Jira creation. source: ui/src/create-jira-work.ts#createJiraWork
 
 ## How to get to it (user POV)
