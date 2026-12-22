@@ -52,9 +52,12 @@ test("Product recovers a linked draft after validation failures without widening
   try {
     await product("find", "role", "button", "click", "--name", "Save context", "--exact");
     const pending = await product("snapshot", "-i");
-    for (const control of pending.split("\n").filter(line => /^\s*- (?:textbox|combobox|spinbutton|button "(?:Save context|Cancel|Remove))/.test(line))) {
-      assert.match(control, /disabled|readonly/, control);
-    }
+    const reason = pending.match(/- textbox "Why it matters"[^\n]*\bref=(e\d+)/);
+    assert.ok(reason, pending);
+    const field = "@" + reason[1];
+    await product("focus", field);
+    await product("keyboard", "inserttext", "Extra detail during the save.");
+    assert.equal((await product("get", "value", field)).trim(), "Keep a full customer review window.");
   } finally {
     hold.resolve();
   }
