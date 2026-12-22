@@ -473,8 +473,8 @@ function App() {
         <p className="notice">
           {current
             ? admin
-              ? "No context linked yet. In Preface, open Entire project and add or edit an entry. Under Applies to, choose Specific Jira work and enter this ticket or its parent. Choose Entire project for shared background."
-              : "No context linked yet. Ask Product to link this ticket or its parent."
+              ? "No linked context is visible. In Preface, open Entire project and add or edit an entry. Under Applies to, choose Specific Jira work and enter this ticket or its parent. Choose Entire project for shared background."
+              : "No linked context is visible. Ask Product to check this ticket or its parent."
             : admin
               ? "Add an objective, then link a commitment to an epic or ticket."
               : "No matching context. Product can add it."}
