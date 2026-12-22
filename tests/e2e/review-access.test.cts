@@ -161,6 +161,46 @@ async function recoveryScreen(browser: Browser) {
   assert.deepEqual([...snapshot.matchAll(/- (?:button|link) "([^"]*)"/gu)].map(match => match[1]), ["Retry"]);
 }
 
+for (const conflict of ["page", "storage"] as const) {
+  test("lost issue access during review recheck after a " + conflict + " conflict offers read-only retry", async t => {
+    let issueDenied = false;
+    const fixture = scenario({ requestJira: (path, options, fallback) =>
+      issueDenied && path.includes("/issue/DEMO-2?") ? { ok: false, status: 404 } : fallback(path, options),
+    });
+    const { origin, session } = await openApp(t, fixture);
+    const browser = session("issue-review-recheck");
+    await openReview(browser, origin, "/?issue=DEMO-2");
+    const original = await waitForReview(browser, "Private page record");
+    assert.match(original, /(?:button|link) "DEMO-2(?:\s|")/u);
+    const confirm = acknowledgment(original, currentVersion);
+    assert.ok(confirm);
+    fixture.version = restoredVersion;
+    if (conflict === "storage") fixture.state = { ...fixture.state, revision: fixture.state.revision + 1 };
+    const concurrent = structuredClone(fixture.state);
+    const requests: unknown[] = [];
+    fixture.call = new Proxy(fixture.call, {
+      async apply(target, receiver, args: Parameters<typeof fixture.call>) {
+        const action = args[0]?.action;
+        requests.push(action);
+        const result = await Reflect.apply(target, receiver, args);
+        if (action === "review") issueDenied = true;
+        return result;
+      },
+    });
+    await browser("click", confirm);
+    await recoveryScreen(browser);
+    assert.ok(requests.includes("load"));
+    assert.deepEqual(fixture.state, concurrent);
+    issueDenied = false;
+    await browser("find", "role", "button", "click", "--name", "Retry");
+    await browser("wait", "--text", "Private page record");
+    assert.ok(warningAction(await browser("snapshot"), "Private page record"));
+    assert.deepEqual(requests.filter(action => action !== "load"), ["review"]);
+    assert.equal(fixture.writeAttempts, 0);
+    assert.deepEqual(fixture.state, concurrent);
+  });
+}
+
 test("a failed project review recheck clears protected details and exposes only retry", async t => {
   const sprintKeys = ["DEMO-2"];
   const fixture = scenario({ sprintKeys });

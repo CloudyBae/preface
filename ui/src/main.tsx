@@ -105,7 +105,7 @@ function App() {
             return;
           }
           discardWorkspace = result.discardWorkspace === true;
-          if (discardWorkspace || change.action !== "review" || data.current) throw new Error(result.error);
+          if (discardWorkspace || change.action !== "review") throw new Error(result.error);
           reviewError = result.error;
           set(undefined);
         } else {

@@ -290,7 +290,7 @@ test("keyboard focus stays usable through an in-place refresh and a rejected ack
     fixture.version = 14;
     stale.resume();
     const rejected = await waitForSnapshot(product, page => /- alert\b/u.test(page), "Expected the stale acknowledgment to be rejected");
-    assertReviewComparison(rejected, 10, 13);
+    assertReviewComparison(rejected, 10, 14);
     assert.match(await product("find", "role", "alert", "text"), /refresh|reload/iu);
     await assertReviewFocus(product, "the review after a stale acknowledgment");
     assert.equal(stale.count(), 1);
@@ -300,6 +300,6 @@ test("keyboard focus stays usable through an in-place refresh and a rejected ack
   }
   await tabTo(product, back);
   await product("press", "Enter");
-  assert.equal((await product("eval", warningControl(10, 13))).trim(), "true");
+  assert.equal((await product("eval", warningControl(10, 14))).trim(), "true");
   await assertVisibleFocus(product, "the originating warning after Back");
 });
