@@ -42,7 +42,7 @@ With Confluence unavailable, replace the HTTPS reference and reload Entire proje
 
 Compare the confirmed project objective with the linked sprint objective. Confirm that a customer outside the active sprint appears in Entire project. Open each customer’s source and Jira issue and check both destinations. Undated commitments should follow the dated work.
 
-As Product, open a source review or edit form. Withdraw access to its source in the fixture and try to acknowledge, save or remove it. Check that the protected content disappears and that Retry checks access again. Restore access and confirm that the original entry and pending warning remain. An invalid proposed link or an ordinary edit conflict should still leave the draft available.
+As Product, open a source review or edit form. Withdraw access to its source in the fixture and try to acknowledge, save or remove it. Check that the protected content disappears and that Retry checks access again. Restore access and confirm that the original entry and pending warning remain. An invalid proposed link or an ordinary edit conflict should still leave the draft available. Recheck links from the view that Product opened when a later edit detaches them. Check a retained Jira issue when access fails during save, even if a newly proposed key also fails. Restore access and use Retry to read the latest entry without writing.
 
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 

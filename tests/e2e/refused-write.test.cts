@@ -77,3 +77,120 @@ test("a refused save discards the protected editor and offers retry", { timeout:
 test("a refused removal discards the protected editor and offers retry", { timeout: 90000 }, async t => {
   await refusedEditor("remove", t);
 });
+
+test("a stale save refuses when its previously shown page lost access", { timeout: 90000 }, async t => {
+  const fixture = createForgeFixture();
+  fixture.state = { revision: 1, items: [
+    { id: "decision", type: "Decision", title: "Visible commitment", why: "Shown before the edit.", status: "Confirmed", keys: [], workScope: "project", reviewed: 11, page: "55" },
+  ] };
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("product");
+  await product("open", origin + "/");
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  await product("wait", "--text", "Visible commitment");
+  await product("find", "role", "button", "click", "--name", "Edit", "--exact");
+  await product("find", "label", "Title", "fill", "Proposed commitment");
+  fixture.state = { revision: 2, items: [
+    { ...fixture.state.items[0], title: "Newer commitment", page: undefined },
+  ] };
+  fixture.version = null;
+  const newer = structuredClone(fixture.state);
+  await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+  await product("wait", "[role=alert]");
+  const refused = await product("snapshot");
+  assert.doesNotMatch(refused, /Visible commitment|Shown before the edit|Proposed commitment|Example/iu);
+  assert.match(refused, /button "Retry"/u);
+  assert.deepEqual(fixture.state, newer);
+});
+
+test("a stale save with a readable detached page keeps the draft available", { timeout: 90000 }, async t => {
+  const fixture = createForgeFixture();
+  fixture.state = { revision: 1, items: [
+    { id: "decision", type: "Decision", title: "Visible commitment", why: "Shown before the edit.", status: "Confirmed", keys: [], workScope: "project", reviewed: 11, page: "55" },
+  ] };
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("product");
+  await product("open", origin + "/");
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  await product("wait", "--text", "Visible commitment");
+  await product("find", "role", "button", "click", "--name", "Edit", "--exact");
+  await product("find", "label", "Title", "fill", "Proposed commitment");
+  fixture.state = { revision: 2, items: [
+    { ...fixture.state.items[0], title: "Newer commitment", page: undefined },
+  ] };
+  const newer = structuredClone(fixture.state);
+  await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+  await product("wait", "[role=alert]");
+  const staleForm = await product("snapshot");
+  assert.match(staleForm, /Proposed commitment/u);
+  assert.match(staleForm, /textbox "Why it matters"/u);
+  assert.match(staleForm, /button "Cancel"/u);
+  assert.deepEqual(fixture.state, newer);
+});
+
+test("a stale review refuses when its previously shown Jira link lost access", { timeout: 90000 }, async t => {
+  let denied = false;
+  const fixture = createForgeFixture({ requestJira: (path, options, fallback) =>
+    denied && path.includes("/issue/DEMO-1") ? { ok: false, status: 404 } : fallback(path, options),
+  });
+  fixture.version = 12;
+  fixture.state = { revision: 1, items: [
+    { id: "decision", type: "Decision", title: "Restricted decision", why: "Private review detail.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", reviewed: 11, page: "55" },
+  ] };
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("refused-review");
+  await product("open", origin + "/?issue=DEMO-2");
+  await product("wait", "--text", "Restricted decision");
+  const action = warningAction(await product("snapshot"), "Restricted decision");
+  assert.ok(action);
+  await product("click", action.ref);
+  const review = await waitForReview(product, "Restricted decision");
+  const confirm = acknowledgment(review, fixture.version);
+  assert.ok(confirm);
+  fixture.state = { revision: 2, items: [
+    { ...fixture.state.items[0], title: "Newer decision", keys: [], workScope: "unlinked" },
+  ] };
+  const newer = structuredClone(fixture.state);
+  denied = true;
+  await product("click", confirm);
+  await product("wait", "[role=alert]");
+  const refused = await product("snapshot");
+  assert.doesNotMatch(refused, /Restricted decision|Private review detail|Newer decision|Example/iu);
+  assert.match(refused, /button "Retry"/u);
+  assert.deepEqual(fixture.state, newer);
+});
+
+for (const phase of ["current validation", "proposed validation"] as const) {
+  test("a lost retained Jira link refuses during " + phase, { timeout: 90000 }, async t => {
+    let denied = false, reads = 0;
+    const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
+      if (denied && path.includes("/issue/DEMO-1")) {
+        reads++;
+        if (phase === "current validation" || reads > 1) return { ok: false, status: 404 };
+      }
+      return fallback(path, options);
+    } });
+    const item = { type: "Decision", title: "Visible commitment", why: "Shown before the edit.", status: "Confirmed", keys: "DEMO-1" };
+    assert.equal((await fixture.call({ action: "save", item, revision: 0 })).saved, true);
+    const initial = structuredClone(fixture.state);
+    const { origin, session } = await openApp(t, fixture);
+    const product = session("product");
+    await product("open", origin + "/");
+    await product("wait", "--text", "Visible commitment");
+    await product("find", "role", "button", "click", "--name", "Edit", "--exact");
+    await product("find", "label", "Jira keys or IDs, comma separated", "fill", "DEMO-999, DEMO-1");
+    denied = true;
+    await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+    await product("wait", "[role=alert]");
+    const refused = await product("snapshot");
+    assert.doesNotMatch(refused, /Visible commitment|Shown before the edit|DEMO-1|DEMO-999/iu);
+    assert.match(refused, /button "Retry"/u);
+    assert.deepEqual(fixture.state, initial);
+    denied = false;
+    await product("find", "role", "button", "click", "--name", "Retry");
+    await product("wait", "--text", item.title);
+    assert.deepEqual(fixture.state, initial);
+  });
+}
