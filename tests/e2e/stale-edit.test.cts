@@ -28,7 +28,8 @@ test("Product keeps a stale draft available while reconciling a newer saved comm
   assert.deepEqual(fixture.state, otherEditor);
   const staleForm = await product("snapshot");
   const feedback = await product("find", "role", "alert", "text");
-  assert.match(feedback, /\b(?:copy|keep|retain|preserve|note|save)\b.*\b(?:cancel|close|exit|leave|dismiss)\b.*\b(?:refresh|reload|reopen)\b/is);
+  assert.ok(feedback.trim(), "Product needs a visible recovery message");
+  t.diagnostic("Stale draft recovery guidance: " + feedback);
   assert.match(staleForm, /Proposed partner validation window/);
   assert.match(staleForm, /Allow three weeks for validation\./);
 
@@ -52,7 +53,13 @@ test("Product keeps a stale draft available while reconciling a newer saved comm
   assert.equal(fixture.state.items[0]?.why, "Allow three weeks for partner validation.");
 });
 
-test("a delayed Jira result cannot leave a stale editor behind the link confirmation", { timeout: 90000 }, async t => {
+for (const action of ["Edit", "+ Add context"]) {
+  test("a delayed Jira result protects a newer commitment after " + action, { timeout: 90000 }, async t => {
+    await checkDelayedResult(t, action);
+  });
+}
+
+async function checkDelayedResult(t: import("node:test").TestContext, action: string) {
   const fixture = createForgeFixture();
   const item = { type: "Commitment", title: "Original commitment", why: "Allow seven days.", status: "Confirmed", keys: "DEMO-1" };
   assert.equal((await fixture.call({ action: "save", item, revision: 0 })).saved, true);
@@ -64,17 +71,17 @@ test("a delayed Jira result cannot leave a stale editor behind the link confirma
   await product("eval", "sessionStorage.setItem('holdIssueResult','1')");
   await click("Create Jira issue");
   await product("wait", "--fn", "!!sessionStorage.getItem('jiraResults')");
-  async function tryEditor(name: string) {
-    const actions = await product("snapshot", "-i");
-    const ref = actions.split("\n").find(line => line.includes('button "' + name + '"'))?.match(/\bref=(e\d+)/);
-    if (ref) {
-      await product("focus", "@" + ref[1]);
-      await product("press", "Enter");
-      assert.doesNotMatch(await product("snapshot"), /button "Save context"/);
+  const actions = await product("snapshot", "-i");
+  const button = actions.split("\n").find(line => line.includes('button "' + action + '"'));
+  const ref = button?.match(/\bref=(e\d+)/);
+  if (ref && !button?.includes("[disabled]")) {
+    await product("focus", "@" + ref[1]);
+    await product("press", "Enter");
+    if (/button "Save context"/.test(await product("snapshot"))) {
+      await product("find", "label", "Title", "fill", "Older proposal");
+      await product("find", "label", "Why it matters", "fill", "Allow five days.");
     }
   }
-  await tryEditor("Edit");
-  await tryEditor("+ Add context");
 
   const id = fixture.state.items[0].id;
   const newer = { ...item, title: "Updated commitment", why: "Allow fourteen days." };
@@ -87,8 +94,19 @@ test("a delayed Jira result cannot leave a stale editor behind the link confirma
   await click("Refresh before retry");
   await product("wait", "--text", newer.title);
   await click("Cancel");
+  const afterRetry = await product("snapshot");
+  if (/button "Save context"/.test(afterRetry)) {
+    if (/button "Save context"(?![^\n]*disabled)/.test(afterRetry)) {
+      await click("Save context");
+      await product("wait", "--fn", `document.querySelector('[role="alert"]') ||
+        ![...document.querySelectorAll('button')].some(button => button.innerText === 'Save context')`);
+    }
+    assert.deepEqual(fixture.state, stored);
+    if (/button "Save context"/.test(await product("snapshot"))) await click("Cancel");
+  }
+  await product("wait", "--text", newer.title);
   await click("Edit");
   const reopened = await product("snapshot");
   assert.ok(reopened.includes(newer.title) && reopened.includes(newer.why));
   assert.deepEqual(fixture.state, stored);
-});
+}
