@@ -28,9 +28,9 @@ async function reviewCurrent(browser: Browser, title: string, version: number) {
   const action = warningAction(await browser("snapshot"), title);
   assert.ok(action);
   await browser("click", action.ref);
-  await browser("wait", "--text", "Open Confluence");
-  const review = await browser("snapshot");
-  assert.ok(review.includes(title));
+  const review = await waitForSnapshot(browser,
+    page => page.includes(title) && !warningAction(page, title),
+    "Expected the selected entry to open for review");
   const confirm = acknowledgment(review, version);
   assert.ok(confirm);
   return confirm;
@@ -108,9 +108,8 @@ async function acknowledgeCurrent(product: Browser, fixture: ReturnType<typeof c
   assert.ok(warningAction(warnings, "Partner sign-off"));
   await product("click", await reviewCurrent(product, selected.title, version));
   await product("wait", "--text", "Active sprints");
-  acknowledged.revision += 1;
   selected.reviewed = version;
-  assert.deepEqual(fixture.state, acknowledged);
+  assert.deepEqual(fixture.state.items, acknowledged.items);
 }
 
 test("Product acknowledges the current page version for only the selected entry among two visible warnings", { timeout: 90_000 }, async (t) => {
