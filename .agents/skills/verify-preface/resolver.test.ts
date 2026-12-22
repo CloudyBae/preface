@@ -1,5 +1,6 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
+const { assertSprintFallback, assertSprintCoverage }: import("../../../tests/support/sprint-notice.cts").NoticeChecks = require("../../../tests/support/sprint-notice.cts");
 const { createForgeFixture, matchesAssociation }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
 
 async function inSequence<T>(cases: readonly T[], check: (value: T) => Promise<void>) {
@@ -43,7 +44,7 @@ test("Jira-only project creates, edits, reloads and removes every context type",
 function projectFixture() {
   const parents = new Map<string, string>([["DEMO-1", ""], ["DEMO-2", "DEMO-1"], ["DEMO-3", "DEMO-1"], ["DEMO-4", "DEMO-3"], ["DEMO-5", ""], ["OTHER-1", ""]]);
   const hidden = new Set<string>();
-  const sprint = { mode: "normal" };
+  const sprint: { count: number; markers: Record<string, unknown> | null } = { count: 1, markers: { isLast: true } };
   function ticket(key: string) {
     const parent = parents.get(key);
     return { key, fields: { project: { id: key.startsWith("OTHER") ? "13" : "12" }, summary: key, status: { name: "Open" }, parent: parent ? { key: parent } : null } };
@@ -51,9 +52,10 @@ function projectFixture() {
   const fixture = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/search/jql")) {
       const { jql } = JSON.parse(options.body);
-      if (jql.includes("openSprints")) {
-        if (sprint.mode === "denied") return { ok: false, status: 403 };
-        return response({ issues: sprint.mode === "empty" ? [] : [ticket("DEMO-2")], isLast: sprint.mode !== "truncated" });
+      if (/\bopenSprints\b/i.test(jql)) {
+        if (sprint.markers === null) return { ok: false, status: 403 };
+        const issues = Array.from({ length: sprint.count }, (_, index) => ticket("DEMO-" + (index + 2)));
+        return response({ issues, ...sprint.markers });
       }
       const candidates = [...parents.keys()].filter(key => !hidden.has(key)).map(ticket);
       return response({ issues: candidates.filter(matchesAssociation(jql)) });
@@ -129,32 +131,84 @@ test("denied writes preserve stored values and hidden issues are absent from cal
   assert.deepEqual((await fixture.call()).items, before.items);
 });
 
-test("sprint resolution distinguishes empty, truncated and unavailable results", async () => {
+test("sprint resolution discloses incomplete pages and preserves only a safe capped list", async () => {
   const { fixture, sprint } = projectFixture();
   await save(fixture, "Epic", { keys: "DEMO-1" });
-  await inSequence(["normal", "truncated", "empty", "denied"], async (mode) => {
-    sprint.mode = mode;
+  async function verifyPage(count: number, markers: typeof sprint.markers, shown: number, outcome: "complete" | "partial" | "empty" | "unavailable") {
+    Object.assign(sprint, { count, markers });
     const view = await fixture.call();
-    const keys = ["normal", "truncated"].includes(mode) ? ["DEMO-2"] : [];
-    assert.deepEqual(view.sprint.map((ticket: { key: string }) => ticket.key), keys);
-    assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, keys);
-    assert.equal(Boolean(view.notice), mode === "truncated" || mode === "denied");
-  });
+    const expected = Array.from({ length: shown }, (_, index) => "DEMO-" + (index + 2));
+    assert.deepEqual(view.sprint.map(ticket => ticket.key), expected);
+    assert.deepEqual(view.items.find(entry => entry.title === "Epic")?.matches, expected.slice(0, 2));
+    if (outcome === "complete") assert.equal(view.notice, "");
+    else if (!shown) assertSprintFallback(view.notice, outcome);
+    else assertSprintCoverage(view.notice, shown);
+  }
+  await verifyPage(1, {}, 1, "complete");
+  await verifyPage(49, { isLast: true }, 49, "complete");
+  await verifyPage(49, { isLast: false }, 49, "partial");
+  await verifyPage(50, { isLast: true, nextPageToken: null }, 50, "complete");
+  await verifyPage(50, { nextPageToken: "next" }, 50, "partial");
+  await verifyPage(1, { isLast: false }, 1, "partial");
+  await verifyPage(51, { isLast: true }, 50, "partial");
+  await verifyPage(51, { nextPageToken: "next" }, 50, "partial");
+  await verifyPage(0, { isLast: true }, 0, "empty");
+  await verifyPage(0, { nextPageToken: "next" }, 0, "partial");
+  await verifyPage(0, { isLast: "false" }, 0, "unavailable");
+  await verifyPage(1, { isLast: 0, nextPageToken: false }, 0, "unavailable");
+  await verifyPage(1, { isLast: true, nextPageToken: "unexpected" }, 0, "unavailable");
+  await verifyPage(1, null, 0, "unavailable");
+  const fields = { summary: "Validate", status: { name: "Open" } };
+  const valid = { key: "DEMO-2", fields };
+  const firstPage = Array.from({ length: 50 }, (_, index) => ({ key: "DEMO-" + (index + 2), fields }));
+  await inSequence([
+    [{ fields: {} }],
+    [valid, { key: "DEMO-3?bad", fields }],
+    [{ key: "DEMO-2", fields: { ...fields, summary: " " } }],
+    [{ key: "DEMO-2", fields: { ...fields, parent: {} } }],
+    [{ key: "DEMO-2", fields: { summary: "Validate" } }],
+    [valid, valid],
+    [...firstPage, valid],
+    [...firstPage, { fields: {} }],
+  ], issues => verifyPage(issues.length, { issues, isLast: true }, 0, "unavailable"));
 });
 
-test("context capacity and oversized inputs reject writes without losing existing items", async () => {
+test("the 25-entry limit blocks creation but permits editing without losing other entries", async () => {
   const fixture = createForgeFixture();
-  await inSequence([
-    draft("Long", { why: "x".repeat(401) }),
-    draft("Excess keys", { keys: "1,2,3,4,5,6,7,8,9" }),
-  ], async item => {
-    assert.ok((await fixture.call({ action: "save", revision: 0, item })).error);
-    assert.deepEqual((await fixture.call()).items, []);
-  });
-  await inSequence(Array.from({ length: 25 }, (_, index) => index), (index) => save(fixture, "Item " + index));
-  const before = await fixture.call();
+  const limit = "x".repeat(400);
+  await save(fixture, "First", { why: limit });
+  const first = fixture.state.items[0];
+  assert.equal(first.why, limit);
+  const original = structuredClone(fixture.state);
+  assert.ok((await fixture.call({ action: "save", id: first.id, revision: 1, item: draft("Long", { why: limit + "x" }) })).error);
+  assert.deepEqual(fixture.state, original);
+  await inSequence(Array.from({ length: 24 }, (_, index) => index), index => save(fixture, "Item " + index));
+  const before = structuredClone(fixture.state);
+  assert.equal(before.items.length, 25);
   assert.ok((await fixture.call({ action: "save", revision: before.revision, item: draft("Overflow") })).error);
-  assert.deepEqual((await fixture.call()).items.map(row => row.id).toSorted(), before.items.map(row => row.id).toSorted());
+  assert.deepEqual(fixture.state, before);
+  assert.equal((await fixture.call({ action: "save", revision: before.revision, id: first.id, item: draft("Corrected") })).saved, true);
+  const remaining = (await fixture.call()).items;
+  assert.equal(remaining.find(entry => entry.id === first.id)?.title, "Corrected");
+  assert.deepEqual(remaining.map(item => item.id).toSorted(), before.items.map(item => item.id).toSorted());
+});
+
+test("a draft can link eight accessible issues and a ninth cannot replace the saved scope", async () => {
+  const fixture = createForgeFixture({ requestJira(path, options, fallback) {
+    const key = path.match(/\/issue\/(DEMO-[1-9])\?/)?.[1];
+    return key ? response({ key, fields: { project: { id: "12" }, summary: key } }) : fallback(path, options);
+  } });
+  const keys = Array.from({ length: 9 }, (_, index) => "DEMO-" + (index + 1));
+  const item = (count: number) => draft("Linked", { keys: keys.slice(0, count).join(", "), workScope: "linked" });
+  await inSequence([7, 8], async count => {
+    const result = await fixture.call({ action: "save", id: fixture.state.items[0]?.id, revision: fixture.state.revision, item: item(count) });
+    assert.equal(result.saved, true);
+    assert.equal(fixture.state.items.length, 1);
+    assert.deepEqual(fixture.state.items[0].keys.toSorted(), keys.slice(0, count));
+  });
+  const before = structuredClone(fixture.state);
+  assert.ok((await fixture.call({ action: "save", id: before.items[0].id, revision: before.revision, item: item(9) })).error);
+  assert.deepEqual(fixture.state, before);
 });
 
 test("invalid calendar dates are rejected without changing a valid leap-day commitment", async () => {

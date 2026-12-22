@@ -20,6 +20,14 @@ async function entryFor(title: string, issue?: {id: string}) {
   assert.ok(entry);
   return entry;
 }
+async function assertDeniedUnchanged(target: ReturnType<typeof createForgeFixture>, payload: Record<string, unknown>, markers: string[], caller = "product") {
+  const before = structuredClone(target.state);
+  const result = await target.call(payload, undefined, caller);
+  assert.ok(result.error);
+  const raw = JSON.stringify(result);
+  for (const marker of markers) assert.ok(!raw.includes(marker));
+  assert.deepEqual(target.state, before);
+}
 
 test("only authorized writes persist, and reviewing an obsolete page version leaves the warning pending", async () => {
   const save = { action: "save", revision: 0, item: sample };
@@ -47,6 +55,70 @@ test("only authorized writes persist, and reviewing an obsolete page version lea
   assert.equal((await entryFor(sample.title)).freshness, "Reviewed");
   fixture.access = false;
   assert.deepEqual((await call()).items, []);
+});
+
+test("handler refuses engineer save, link, review and removal writes without changing state", async () => {
+  assert.equal((await call({ action: "save", revision: 0, item: sample })).saved, true);
+  const entry = fixture.state.items[0];
+  const before = structuredClone(fixture.state);
+  fixture.admin = true;
+  fixture.version = 12;
+  const markers = [entry.id, "Release API", "Allow validation", "DEMO-1", "DEMO-2", "55", "Example"];
+  await assertDeniedUnchanged(fixture, { action: "save", id: entry.id, revision: before.revision, item: { ...sample, title: "Engineer edit" } }, markers, "engineer");
+  await assertDeniedUnchanged(fixture, { action: "linkCreated", id: entry.id, issueIds: ["23"], revision: before.revision }, markers, "engineer");
+  await assertDeniedUnchanged(fixture, { action: "review", id: entry.id, revision: before.revision, version: 12 }, markers, "engineer");
+  await assertDeniedUnchanged(fixture, { action: "remove", id: entry.id, revision: before.revision }, markers, "engineer");
+});
+
+test("writes refuse mutations after losing access to an old issue or page, including detachment", async () => {
+  const linked = createForgeFixture({ requestJira(path, options, fallback) {
+    if (path.includes("/issue/DEMO-1?")) return { ok: false, status: 404 };
+    return fallback(path, options);
+  } });
+  const prior = { id: "stored-linked-commitment-48", revision: 4 };
+  const linkedMarkers = [prior.id, sample.title, sample.why, "DEMO-1", "55", "Example"];
+  linked.state = { revision: prior.revision, items: [{ ...sample, keys: ["DEMO-1"], id: prior.id, reviewed: 10 }] };
+  await assertDeniedUnchanged(linked, { ...prior, action: "save", item: { ...sample, keys: "", workScope: "project", title: "Detached" } }, linkedMarkers);
+  await assertDeniedUnchanged(linked, { ...prior, action: "linkCreated", issueIds: ["23"] }, linkedMarkers);
+  await assertDeniedUnchanged(linked, { ...prior, action: "review", version: 11 }, linkedMarkers);
+
+  const paged = createForgeFixture();
+  paged.state = { revision: 8, items: [{ ...sample, keys: [], page: "", id: "stored-page-commitment-83" }] };
+  paged.version = null;
+  const pageMarkers = ["stored-page-commitment-83", "Release API", "Allow validation", "55", "Example"];
+  await assertDeniedUnchanged(paged, { action: "save", id: "stored-page-commitment-83", revision: 8, item: { ...sample, keys: "", page: "55" } }, pageMarkers);
+  paged.version = 11;
+  assert.equal((await paged.call({ action: "save", id: "stored-page-commitment-83", revision: 8, item: { ...sample, keys: "", page: "55" } })).saved, true);
+  paged.version = null;
+  await assertDeniedUnchanged(paged, { action: "review", id: "stored-page-commitment-83", revision: 9, version: 11 }, pageMarkers);
+  await assertDeniedUnchanged(paged, { action: "save", id: "stored-page-commitment-83", revision: 9, item: { ...sample, page: "" } }, pageMarkers);
+  await assertDeniedUnchanged(paged, { action: "remove", id: "stored-page-commitment-83", revision: 9 }, pageMarkers);
+});
+
+test("cross-project issues are refused for link confirmation and replacement", async () => {
+  const crossProject = createForgeFixture({ requestJira(path, options, fallback) {
+    if (path.includes("/issue/90?")) return { ok: true, json: () => ({
+      key: "PRIVATE-7", fields: { project: { id: "99" }, summary: "Private commitment" },
+    }) };
+    if (path.includes("/issue/91?")) return { ok: true, json: () => ({
+      key: "DEMO-6", fields: { project: { id: "12" }, summary: "Authorized commitment" },
+    }) };
+    return fallback(path, options);
+  } });
+  const record = { ...sample, keys: [], page: "", id: "stored-cross-project-commitment-29", workScope: "unlinked" };
+  crossProject.state = { revision: 3, items: [record] };
+  const markers = ["stored-cross-project-commitment-29", "PRIVATE-7", "Private commitment", "Release API", "Allow validation", "DEMO-1", "55", "Example"];
+  await assertDeniedUnchanged(crossProject, { action: "linkCreated", id: record.id, issueIds: ["90"], revision: 3 }, markers);
+  await assertDeniedUnchanged(crossProject, { action: "save", id: record.id, revision: 3, item: { ...sample, keys: "90", page: "", workScope: "linked" } }, markers);
+
+  crossProject.state = { revision: 3, items: [record] };
+  assert.equal((await crossProject.call({ action: "linkCreated", id: record.id, issueIds: ["91"], revision: 3 })).saved, true);
+  assert.equal(crossProject.state.revision, 4);
+  assert.deepEqual(crossProject.state.items[0].keys, ["DEMO-6"]);
+  crossProject.state = { revision: 3, items: [record] };
+  assert.equal((await crossProject.call({ action: "save", id: record.id, revision: 3, item: { ...sample, keys: "91", page: "", workScope: "linked" } })).saved, true);
+  assert.equal(crossProject.state.revision, 4);
+  assert.deepEqual(crossProject.state.items[0].keys, ["DEMO-6"]);
 });
 
 test("unlinked commitments stay out of ticket results until Product confirms the issue", async () => {

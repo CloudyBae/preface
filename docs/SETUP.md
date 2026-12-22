@@ -39,12 +39,12 @@ Deployment updates the app code. Installation connects an app environment to a s
 
 ## 3. First live walkthrough
 
-1. Use a personal company-managed Scrum project with fictional data. Product needs project administration and Create Issues. The engineer needs Browse Projects and Create Issues without project administration. Keep the engineer out of Preface until the [first client consent check](DEMO.md). Run the setup as Product.
+1. Use a personal company-managed Scrum project with fictional data. Product needs project administration and Create Issues. The engineer needs Browse Projects and Create Issues without project administration. Keep the engineer out of Preface until the [first client consent check](DEMO.md). Run the setup as Product. If **Add context** is missing, check Administer Projects for this specific project. In the personal demo, adding Product to the project’s [Administrators role](https://support.atlassian.com/jira-software-cloud/docs/add-users-to-space-roles-in-your-space/) made the control appear.
 2. Open Preface from project navigation or the overflow menu. In an empty project check that Entire project loads. Add an objective and an HTTPS reference, edit them and reload. Remove them and check again after reload.
 3. Add an API release commitment with a date and reason. Choose **No work linked yet**. From Entire project, check cancellation inside Jira and then after creation. Canceling the association leaves the Jira issue intact. Complete a creation and confirm its link. If linking fails, retry the same issue. Use the actual keys Jira assigns.
 4. Create or reuse the Client A onboarding epic and two child tasks, Add external IDs and Validate API. Start a sprint with those tasks. Keep an unrelated logging task for a negative check.
-5. Add the objective Automate title matching for the entire project with the reason “Client A currently matches every title by hand.” Add a confirmed commitment for January 8, 2027 with the reason “Client A needs seven days to validate before January 15.” Under **Specific Jira work**, enter the epic key. Add the decision to preserve v1 responses and an HTTPS rollout reference.
-6. In Active sprints, check the work items and their reasons. Compare Business context on the two children and the logging ticket. Both children should inherit the epic commitment. Logging should receive only project background.
+5. In the editor choose **Applies to → Entire project**. The page filter only changes what you see. Save the objective **Automate title matching** with the reason “Client A currently matches every title by hand.” Add a confirmed commitment for January 8, 2027 with the reason “Client A needs seven days to validate before January 15.” Under **Specific Jira work**, enter the epic key. Add the decision to preserve v1 responses and an HTTPS rollout reference.
+6. In Active sprints, check the work items and their reasons. Open **Apps → Preface → Why this matters** on the two children and the logging ticket. Refresh an already open panel. Both children should inherit the epic commitment. Logging should receive only project background.
 
 ### Optional Confluence connection
 
