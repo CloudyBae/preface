@@ -100,12 +100,12 @@ function waitForReview(browser: (...args: string[]) => Promise<string>, title: s
 }
 
 function assertReviewComparison(snapshot: string, reviewed: number, current: number) {
-  const labels = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b/giu)];
-  const values = new Map(labels.map(match => [match[1].toLowerCase(), Number(match[2])]));
-  assert.equal(values.get("reviewed"), reviewed,
-    `Expected review to compare version ${reviewed} with version ${current}`);
-  assert.equal(values.get("current"), current,
-    `Expected review to compare version ${reviewed} with version ${current}`);
+  const comparisons = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b|\b(?:v|version\s+)(\d+)\s+(?:is|was)\s+(?:last\s+)?(reviewed|current)\b/giu)]
+    .map(match => ({ role: (match[1] ?? match[4]).toLowerCase(), version: Number(match[2] ?? match[3]) }));
+  const versionsFor = (role: string) => new Set(comparisons.filter(entry => entry.role === role).map(entry => entry.version));
+  const message = `Expected review to compare version ${reviewed} with version ${current}`;
+  assert.deepEqual(versionsFor("reviewed"), new Set([reviewed]), message);
+  assert.deepEqual(versionsFor("current"), new Set([current]), message);
 }
 
 function acknowledgment(snapshot: string, version: number) {
