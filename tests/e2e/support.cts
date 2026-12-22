@@ -74,23 +74,27 @@ function articleActions(snapshot: string, title: string) {
 
 function confirmationText() {
   const nodes = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
+  const results: string[] = [];
   const blocks = new Map<Element, string>();
   while (nodes.nextNode()) {
     const parent = nodes.currentNode.parentElement;
     if (!parent?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
         parent.closest('[aria-hidden="true"], [inert], script, style')) continue;
+    if (parent.closest('output, [role="status"]')) results.push(nodes.currentNode.textContent ?? "");
     let block = parent;
     while (getComputedStyle(block).display.startsWith("inline") && block.parentElement) block = block.parentElement;
     blocks.set(block, (blocks.get(block) ?? "") + nodes.currentNode.textContent);
   }
-  return [...blocks.values()].map(text => text.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const lines = [...blocks.values()].map(text => text.trim().replace(/\s+/g, " ")).filter(Boolean);
+  return { lines, results };
 }
 
 async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
-  const lines: string[] = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
-  const identifiers = lines.join(" ").match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
-  assert.ok(identifiers.some(value => value === id || value.toUpperCase() === key),
-    "Missing visible Jira issue " + id + " or " + key);
+  const { lines, results }: { lines: string[]; results: string[] } = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
+  const identifiers = (results.some(text => /\d/.test(text)) ? results : lines).join(" ").match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
+  const issues = identifiers.filter(value => /^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$/i.test(value));
+  assert.ok(issues.length && issues.every(value => value === id || value.toUpperCase() === key),
+    "Expected an unambiguous visible Jira issue " + id + " or " + key);
   return lines.join(" ");
 }
 
