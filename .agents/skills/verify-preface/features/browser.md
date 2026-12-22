@@ -25,6 +25,9 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Return to a warning during a slow refresh and keep focus on the next control if the user moves. source: ui/src/use-review-focus.ts#useReviewFocus
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Recover safely when access changes before a save, removal or acknowledgment. source: ui/src/main.tsx#App
+- Recheck permissions after a review conflict on either screen. source: ui/src/workspace-request.ts#loadWorkspace
+- Recover from an interrupted change without repeating it. source: ui/src/workspace-request.ts#changeWorkspace
+- Keep a rejected draft only while the caller retains project access and access to the original entry, if any. source: src/index.ts#recheckEditAccess
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -43,7 +46,15 @@ With Confluence unavailable, replace the HTTPS reference and reload Entire proje
 
 Compare the confirmed project objective with the linked sprint objective. Confirm that a customer outside the active sprint appears in Entire project. Open each customer’s source and Jira issue and check both destinations. Undated commitments should follow the dated work.
 
-As Product, open a source review or edit form. Withdraw access to its source in the fixture and try to acknowledge, save or remove it. Check that the protected content disappears and that Retry checks access again. Restore access and confirm that the original entry and pending warning remain. An invalid proposed link or an ordinary edit conflict should still leave the draft available. Recheck links from the view that Product opened when a later edit detaches them. Check a retained Jira issue when access fails during save, even if a newly proposed key also fails. Restore access and use Retry to read the latest entry without writing.
+As Product, open a source review or edit form. Withdraw access to its source in the fixture and try to acknowledge, save or remove it. Check that the protected content disappears and that Retry checks access again. Restore access and confirm that the original entry and pending warning remain. An invalid proposed link or an ordinary edit conflict should still leave the draft available. Recheck links from the view that Product opened when a later edit detaches them. Check a retained Jira issue when access fails during save, even if a newly proposed key also fails. Restore access and use Retry to read the latest entry without writing. Repeat the failed link check with its numeric Jira ID. A new invalid ID alone keeps the draft. Drop a save, removal or acknowledgment response. Check that Retry reads the saved state without repeating the change.
+
+Open a project review with an inherited sprint match. Remove that match from the caller’s sprint results, advance the page version and try to confirm the earlier version. Check that the old child disappears from both the review and the view reached with Back. Repeat with another Product edit before confirmation. Keep a readable child visible. If rechecking fails, only the safe recovery view should remain. In the issue panel, repeat each conflict after withdrawing access to the issue. Retry should only read. With access, check the latest version and visible keyboard focus in Review and after Back. In an open editor, remove the Forge caller before saving. The private draft should disappear without a write.
+
+Replace an entry’s Jira link or Confluence page with one the user cannot read. While the replacement fails, withdraw access to the original entry. The draft should disappear and Retry should only read. Repeat with the original access unchanged. Check that the draft survives and that neither attempt changes storage.
+
+Try adding a new entry. Revoke project access while Jira or Confluence checks a proposed association. Retry should read the latest state without saving. Simulate a failed lookup while Product retains access. Verify that Product can correct the draft and that no change was saved.
+
+Propose a link that another visible entry already uses. Withdraw access to that issue or page and let the save fail. Cancel the draft. Delay the next read and check that the previously visible entry stays hidden. If the read fails, use Retry. Check for other readable entries and verify that no write was repeated.
 
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 
@@ -61,7 +72,7 @@ Start in Entire project and save an objective with the default scope. Check that
 
 Edit a linked commitment. Try an unsafe URL, a malformed issue key and a missing issue. Inspect the feedback, correct only the invalid fields and reload. Check that the same commitment retained its owner, date, status and reason with one corrected issue link. Follow the source from that issue and confirm its full destination. Verify that removal names the saved commitment.
 
-Save a newer version of the same commitment after opening the editor. Submit the older draft. Check that the draft keeps both edits. Read the recovery message in the browser test output. It should explain how to keep a copy, close the editor and then refresh. Reject instructions to refresh while the editor is still open. Refresh, compare the latest entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
+Save a newer version of the same commitment after opening the editor. Submit the older draft. Check that the draft keeps both edits. Read the recovery message in the browser test output. It should explain how to keep a copy and that Cancel refreshes the workspace. Check that Cancel brings back the latest readable commitment. Refresh again, compare the entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
 
 Change only the accessible Confluence version. In Entire project, Active sprints and the child issue, check that the warning identifies the saved entry and both versions. The authored explanation must stay unchanged. Inspect explicitly linked work, distinguish the inherited child and close without acknowledging. Check that unrelated work has no warning for this entry.
 
