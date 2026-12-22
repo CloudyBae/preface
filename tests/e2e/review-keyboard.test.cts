@@ -14,7 +14,7 @@ function scenario() {
   fixture.version = 11;
   fixture.state = { revision: 1, items: [
     { id: "decision-one", type: "Decision", title, why: "Keep the partner validation window.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", reviewed: 10, page: "55" },
-    { id: "decision-two", type: "Decision", title, why: "Keep the second validation window.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", reviewed: 10, page: "55" },
+    { id: "decision-two", type: "Decision", title, why: "Keep the second validation window.", status: "Confirmed", keys: ["DEMO-2"], workScope: "linked", reviewed: 9, page: "55" },
   ] };
   return fixture;
 }
@@ -31,6 +31,24 @@ async function checkFocusIndicator(browser: Browser) {
   assert.ok(!focused.equals(await capture("unfocused")), "The returned focus must be visible at 320px");
 }
 
+async function assertVisibleFocus(browser: Browser) {
+  assert.equal((await browser("eval", `(() => {
+    const target = document.activeElement;
+    if (!target.matches(':focus-visible') || !target.checkVisibility({opacityProperty: true, visibilityProperty: true})) return false;
+    const rect = target.getBoundingClientRect();
+    if (rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) return false;
+    const focused = getComputedStyle(target);
+    const clone = target.cloneNode(false);
+    target.parentElement.append(clone);
+    const unfocused = getComputedStyle(clone);
+    const outline = focused.outlineStyle !== 'none' && parseFloat(focused.outlineWidth) > 0 && !focused.outlineColor.endsWith(', 0)');
+    const changed = [...(outline ? ['outlineStyle', 'outlineWidth', 'outlineColor'] : []), 'boxShadow', 'borderTopStyle', 'borderTopWidth', 'borderTopColor', 'backgroundColor', 'color', 'textDecorationLine']
+      .some(property => focused[property] !== unfocused[property]);
+    clone.remove();
+    return changed;
+  })()`)).trim(), "true");
+}
+
 async function tabTo(browser: Browser, name: RegExp | string, remaining = 1, attempts = 24): Promise<void> {
   assert.ok(attempts, "Unreachable control: " + String(name));
   await browser("press", "Tab");
@@ -41,7 +59,26 @@ async function tabTo(browser: Browser, name: RegExp | string, remaining = 1, att
 }
 
 async function assertNoOverflow(browser: Browser) {
-  assert.equal((await browser("eval", "document.documentElement.clientWidth === 320 && document.documentElement.scrollWidth <= 320")).trim(), "true");
+  assert.equal((await browser("eval", `document.documentElement.clientWidth === 320 && document.documentElement.scrollWidth <= 320 &&
+    [...document.querySelectorAll('main, main *')].every(node => node.scrollWidth <= node.clientWidth + 1 || getComputedStyle(node).overflowX === 'visible')`)).trim(), "true");
+}
+
+function warningControl(reviewed: number) {
+  return `(() => {
+    const target = document.activeElement;
+    const warning = target.closest('section[aria-label], section[aria-labelledby], [role=region]');
+    const versions = warning?.innerText.match(/\\b(?:v|version\\s+)\\d+\\b/giu)?.map(text => Number(text.match(/\\d+/)[0]));
+    return Boolean(target.matches('button:enabled, [role=button]:not([aria-disabled=true])') &&
+      versions?.includes(${reviewed}) && versions.includes(11));
+  })()`;
+}
+
+async function tabToWarning(browser: Browser, reviewed: number, attempts = 32): Promise<void> {
+  assert.ok(attempts, "Could not reach the warning for reviewed version " + reviewed);
+  await browser("press", "Tab");
+  const match = await browser("eval", warningControl(reviewed));
+  if (match.trim() === "true") return;
+  return tabToWarning(browser, reviewed, attempts - 1);
 }
 
 async function openReview(browser: Browser, url: string, position: number) {
@@ -52,17 +89,17 @@ async function openReview(browser: Browser, url: string, position: number) {
   assert.match(issue, /\bDirect\b/);
   assert.doesNotMatch(issue, /button "Active sprints"/);
   await assertNoOverflow(browser);
-  const warning = regionActions(issue, title)[position - 1];
-  assert.ok(warning);
-  await tabTo(browser, warning.name, position);
+  assert.ok(regionActions(issue, title).some(action => !action.disabled));
+  await tabToWarning(browser, position === 2 ? 9 : 10);
   await browser("press", "Enter");
   const review = await waitForReview(browser, title);
-  assertReviewComparison(review, 10, 11);
+  assertReviewComparison(review, position === 2 ? 9 : 10, 11);
   await assertNoOverflow(browser);
   assert.equal((await browser("eval", "document.activeElement.matches('h1, h2, h3, [role=heading]') && document.activeElement.matches(':focus-visible')")).trim(), "true");
+  await assertVisibleFocus(browser);
 }
 
-function holdRequest(fixture: import("../support/forge.cts").ForgeFixture, action: "load" | "review") {
+function holdRequest(fixture: import("../support/forge.cts").ForgeFixture, action: "load" | "review", failure = false) {
   const call = fixture.call;
   const started = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
   let count = 0;
@@ -72,6 +109,7 @@ function holdRequest(fixture: import("../support/forge.cts").ForgeFixture, actio
         count += 1;
         started.resolve();
         await release.promise;
+        if (failure) throw new Error("The project context could not be refreshed.");
       }
       return Reflect.apply(target, thisArg, args);
     },
@@ -103,17 +141,51 @@ test("keyboard users can review a narrow issue panel and return to the originati
     await tabTo(engineer, /\b(?:back|return)\b/i);
     await engineer("press", "Enter");
     await engineer("wait", "--text", "Direct");
+    assert.equal((await engineer("eval", "document.activeElement.matches('h1, h2, h3, [role=heading]') && document.activeElement.matches(':focus-visible')")).trim(), "true");
+    await assertVisibleFocus(engineer);
+    await engineer("press", "Tab");
+    const reached = JSON.parse(await engineer("eval", "document.activeElement.textContent.trim()"));
+    assert.equal((await engineer("eval", "document.activeElement.matches('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')")).trim(), "true");
+    assert.notEqual((await engineer("eval", "document.activeElement.matches('h1, h2, h3, [role=heading]')")).trim(), "true");
+    refresh.resume();
+    await engineer("wait", "--load", "networkidle");
+    assert.equal(JSON.parse(await engineer("eval", "document.activeElement.textContent.trim()")), reached);
   } finally {
     refresh.finish();
   }
-  await engineer("wait", "--load", "networkidle");
-  const restored = regionActions(await engineer("snapshot"), title)[1];
-  assert.ok(restored);
-  const order = await engineer("eval", `Array.from(document.querySelectorAll("button, [role=button], a[href], [role=link]"))
-    .filter(button => (button.getAttribute("aria-label") || button.innerText).trim() === ${JSON.stringify(restored.name)})
-    .indexOf(document.activeElement)`);
-  assert.equal(order.trim(), "1");
+  await openReview(engineer, origin + "/?engineer", 2);
+  const returnRefresh = holdRequest(fixture, "load");
+  try {
+    await tabTo(engineer, /\b(?:refresh|reload)\b/i);
+    await engineer("press", "Enter");
+    await returnRefresh.wait();
+    await tabTo(engineer, /\b(?:back|return)\b/i);
+    await engineer("press", "Enter");
+    await engineer("wait", "--fn", "document.activeElement.matches('h1, h2, h3, [role=heading]') && document.activeElement.matches(':focus-visible')");
+    await assertVisibleFocus(engineer);
+    returnRefresh.resume();
+    await engineer("wait", "--load", "networkidle");
+  } finally {
+    returnRefresh.finish();
+  }
+  assert.equal((await engineer("eval", warningControl(9))).trim(), "true");
+  await assertVisibleFocus(engineer);
   await checkFocusIndicator(engineer);
+  await openReview(engineer, origin + "/?engineer", 2);
+  const failedRefresh = holdRequest(fixture, "load", true);
+  try {
+    await tabTo(engineer, /\b(?:refresh|reload)\b/i);
+    await engineer("press", "Enter");
+    await failedRefresh.wait();
+    await tabTo(engineer, /\b(?:back|return)\b/i);
+    await engineer("press", "Enter");
+    failedRefresh.resume();
+    await engineer("wait", "--fn", "document.querySelector('[role=alert]') && document.querySelector('button:enabled')");
+    assert.equal((await engineer("eval", "document.activeElement.matches('button:enabled') && /retry|try again/iu.test(document.activeElement.innerText)")).trim(), "true");
+    await assertVisibleFocus(engineer);
+  } finally {
+    failedRefresh.finish();
+  }
   const product = session("review-keyboard-product");
   await openReview(product, origin + "/?issue=DEMO-2", 1);
   const confirm = acknowledgment(await product("snapshot"), 11);
@@ -127,9 +199,11 @@ test("keyboard users can review a narrow issue panel and return to the originati
     assert.equal(review.count(), 1);
     review.resume();
     await product("wait", "--fn", "document.activeElement.matches('h1, [role=heading][aria-level=\"1\"]')");
+    assert.equal((await product("eval", "document.activeElement.matches(':focus-visible')")).trim(), "true");
+    await assertVisibleFocus(product);
     assert.equal(review.count(), 1);
     assert.equal(fixture.state.items.find(item => item.id === "decision-one")?.reviewed, 11);
-    assert.equal(fixture.state.items.find(item => item.id === "decision-two")?.reviewed, 10);
+    assert.equal(fixture.state.items.find(item => item.id === "decision-two")?.reviewed, 9);
   } finally {
     review.finish();
   }

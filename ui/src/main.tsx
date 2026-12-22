@@ -5,6 +5,7 @@ import { invoke, router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
 import { Link, Ticket } from "./links.tsx";
 import { SourceReview } from "./source-review.tsx";
+import { useReviewFocus } from "./use-review-focus.ts";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
 import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
 import type { WorkScope } from "../../src/shared/work-scope.ts";
@@ -82,14 +83,8 @@ function App() {
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
     [scope, choose] = useState<Scope>("sprint");
-  const reviewOrigin = useRef<string | null>(null), heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (reviewId) reviewOrigin.current = reviewId;
-    else if (!busy && reviewOrigin.current && heading.current) {
-      (document.getElementById("review-" + reviewOrigin.current) ?? heading.current).focus();
-      reviewOrigin.current = null;
-    }
-  }, [reviewId, busy]);
+  const heading = useRef<HTMLHeadingElement>(null), retry = useRef<HTMLButtonElement>(null);
+  useReviewFocus(reviewId, busy, heading, retry, !data && Boolean(error));
   async function run(change?: Change) {
     wait(true);
     fail("");
@@ -158,7 +153,7 @@ function App() {
         ) : (
           "Loading project context…"
         )}
-        {error && <button onClick={() => run()}>Retry</button>}
+        {error && <button ref={retry} onClick={() => run()}>Retry</button>}
         {pending && <button disabled={busy} onClick={() => confirmLink(null)}>Cancel</button>}
       </main>
     );
