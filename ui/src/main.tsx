@@ -194,7 +194,7 @@ function App() {
     return (
       <main className="form">
         <h1>Confirm new issue link</h1>
-        <p>Jira already created issue {pending.issueIds.join(", ")}.</p>
+        <p>Jira already created issue <output aria-label="Created Jira issue">{pending.issueIds.join(", ")}</output>.</p>
         {entry ? (
           <p>{projectWide ? "Verify that the new work belongs to this project. This context will stay project-wide." : `Link it to ${entry.title}?`}</p>
         ) : (
