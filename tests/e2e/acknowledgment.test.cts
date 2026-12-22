@@ -6,7 +6,7 @@ const { openApp }: import("./support.cts").Tools = require("./support.cts");
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
 function createScenario() {
-  const fixture = createForgeFixture({ sprintKeys: ["DEMO-2"], project: true });
+  const fixture = createForgeFixture({ sprintKeys: ["DEMO-2"] });
   fixture.version = 12;
   fixture.state = { revision: 1, items: [
     { id: "partner", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", reviewed: 10, page: "55" },

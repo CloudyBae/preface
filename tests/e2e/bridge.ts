@@ -1,14 +1,15 @@
 Object.assign(window, { __bridge: {
   async callBridge(name: string, args: { payload?: unknown; url?: string; data?: { context?: Record<string, unknown>; onClose: (result: {payload: {issueId: string}[]}) => void } }) {
+    const query = new URLSearchParams(location.search);
+    const workspace = query.has("workspace");
+    const engineer = workspace || query.has("engineer");
     if (name === "navigate") {
-      history.pushState({}, "", args.url);
+      const destination = document.getElementById("bridge-destination") ?? document.body.appendChild(Object.assign(document.createElement("output"), { id: "bridge-destination" }));
+      destination.textContent = args.url ?? "";
       return null;
     }
-    const params = new URLSearchParams(location.search);
-    const workspace = params.has("workspace");
-    const engineer = params.has("engineer");
-    const issue = params.get("issue") ?? (engineer ? "23" : null);
-    if (name === "openIssueCreateModal") {
+    const issue = query.get("issue") ?? (engineer ? "23" : null);
+    if (name === "openIssueCreateModal" && !engineer) {
       Object.assign(window, { __createdIssueContext: args });
       const payload = sessionStorage.getItem("cancelNextIssue") ? [] : [{ issueId: "23" }];
       sessionStorage.removeItem("cancelNextIssue");

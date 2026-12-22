@@ -84,7 +84,7 @@ function App() {
     [reviewId, inspect] = useState<string | null>(null),
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
-    [scope, choose] = useState("auto");
+    [scope, choose] = useState<"all" | "sprint">("sprint");
   const reviewOrigin = useRef<string | null>(null), heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (reviewId) reviewOrigin.current = reviewId;
@@ -157,7 +157,7 @@ function App() {
       </main>
     );
   const { items, current, admin, sprint, notice, project } = data;
-  const active = scope === "auto" ? !!sprint.length : scope === "sprint";
+  const active = scope === "sprint" && sprint.length > 0;
   const list = items.filter((x) =>
     current ? x.origin : !active || workScopeOf(x) === "project" || x.matches.length,
   );
@@ -383,7 +383,7 @@ function App() {
     ) : null;
   }
   return (
-    <main className={current ? "panel" : active ? "sprint-view" : "project-view"}>
+    <main className={current ? "panel" : active ? undefined : "project-view"}>
       <header>
         <h1 ref={heading} tabIndex={-1}>{current ? "Why this matters" : "Project context"}</h1>
         {!current && (
@@ -406,9 +406,9 @@ function App() {
         </button>
       </header>
       {alerts}
-      {notice && <p>{notice}</p>}
+      {notice && (active || !sprint.length) && <output aria-label="Sprint results">{notice}</output>}
       {current && onlyBackground && data.associationStatus === "complete" && (
-        <p>No ticket-specific rationale is visible for this issue.</p>
+        <output aria-label="Project background only">No ticket-specific rationale is visible for this issue.</output>
       )}
       {current && data.sourceStatus === "partial" && (
         <output>Some source pages could not be checked. Refresh to try again.</output>
@@ -430,7 +430,7 @@ function App() {
       ))}
       {hero && <div className="hero">{card(hero)}</div>}
       {entireProject && list.length > 0 && !hero && (
-        <p className="objective-state">No confirmed project-wide objective yet.</p>
+        <output className="objective-state">No confirmed project objective is visible.</output>
       )}
       {!list.length && data.associationStatus !== "partial" && (
         <p className="notice">
@@ -446,7 +446,6 @@ function App() {
           {!current && active && (
             <section>
               <h2>Sprint work</h2>
-              {!sprint.length && <p>No visible active sprint issues.</p>}
               {sprint.map((i) => {
                 const relevant = list.filter((x) => x.keys.length && x.matches.includes(i.key));
                 const reasons = relevant.filter((x) => !x.restricted);

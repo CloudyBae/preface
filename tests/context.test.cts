@@ -75,8 +75,12 @@ test("writes refuse mutations after losing access to an old issue or page, inclu
     if (path.includes("/issue/DEMO-1?")) return { ok: false, status: 404 };
     return fallback(path, options);
   } });
-  linked.state = { revision: 4, items: [{ ...sample, keys: ["DEMO-1"], id: "stored-linked-commitment-48" }] };
-  await assertDeniedUnchanged(linked, { action: "save", id: "stored-linked-commitment-48", revision: 4, item: { ...sample, keys: "", workScope: "project", title: "Detached" } }, ["stored-linked-commitment-48", "Release API", "Allow validation", "DEMO-1", "55", "Example"]);
+  const prior = { id: "stored-linked-commitment-48", revision: 4 };
+  const linkedMarkers = [prior.id, sample.title, sample.why, "DEMO-1", "55", "Example"];
+  linked.state = { revision: prior.revision, items: [{ ...sample, keys: ["DEMO-1"], id: prior.id, reviewed: 10 }] };
+  await assertDeniedUnchanged(linked, { ...prior, action: "save", item: { ...sample, keys: "", workScope: "project", title: "Detached" } }, linkedMarkers);
+  await assertDeniedUnchanged(linked, { ...prior, action: "linkCreated", issueIds: ["23"] }, linkedMarkers);
+  await assertDeniedUnchanged(linked, { ...prior, action: "review", version: 11 }, linkedMarkers);
 
   const paged = createForgeFixture();
   paged.state = { revision: 8, items: [{ ...sample, keys: [], page: "", id: "stored-page-commitment-83" }] };
