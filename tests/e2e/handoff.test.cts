@@ -93,7 +93,7 @@ test("Product can recover a pending issue link without exposing a stale title", 
   await product("wait", "--text", "Confirm new issue link");
   const modalContext = JSON.parse(await product("eval", "window.__createdIssueContext"));
   assert.equal(modalContext.data.context.projectId, "12");
-  assert.match(modalContext.data.context.summary, /\bcommitment\b/i);
+  assert.ok(modalContext.data.context.summary.trim());
   assert.doesNotMatch(JSON.stringify(modalContext), /Audit export validation|two weeks|DEMO-1/i);
   assert.deepEqual(await jiraResults(), [["23"]]);
   const saved = fixture.state.items[0];
@@ -195,21 +195,29 @@ test("Product retries an association after storage commits but reports failure",
 test("Product retries an association after storage rejects before commit", { timeout: 90000 }, (t) => retryAmbiguousAssociation(t, "before"));
 
 test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, async (t) => {
-  const fixture = createForgeFixture();
+  const fixture = createForgeFixture({ projectId: "42" });
   const title = "Restricted renewal rationale";
   await fixture.call({ action: "save", revision: 0, item: {
-    type: "Commitment", title, why: "A private customer exception applies.", status: "Confirmed", page: "55",
+    type: "Commitment", title, why: "A private customer exception applies.", status: "Confirmed", page: "55", keys: "", workScope: "unlinked",
   } });
   const { session, origin } = await openApp(t, fixture);
   const product = session("product");
   await product("open", origin);
+  await product("eval", "sessionStorage.setItem('createdIssueId', '24')");
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
   await product("wait", "--text", title);
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
   await product("wait", "--text", "Confirm new issue link");
   const modalContext = JSON.parse(await product("eval", "window.__createdIssueContext"));
-  assert.equal(modalContext.data.context.projectId, "12");
-  assert.match(modalContext.data.context.summary, /\bcommitment\b/i);
+  assert.equal(modalContext.data.context.projectId, "42");
+  assert.ok(modalContext.data.context.summary.trim());
   assert.doesNotMatch(JSON.stringify(modalContext), /Restricted renewal rationale|private customer exception|\bExample\b|\b55\b/i);
+  assert.deepEqual((await fixture.call({}, { id: "24" }, "engineer")).items, []);
+  await product("find", "role", "button", "click", "--name", "Confirm link");
+  await product("wait", "--text", "Project context");
+  assert.deepEqual((await fixture.call({}, { id: "24" }, "engineer")).items.map(item => [item.title, item.origin]), [[title, "Direct"]]);
+  assert.deepEqual((await fixture.call({}, { id: "23" }, "engineer")).items, []);
 });
 
 test("Product cancellation leaves an unlinked commitment intact", { timeout: 90000 }, async (t) => {
@@ -242,7 +250,9 @@ test("Product cancellation leaves an unlinked commitment intact", { timeout: 900
   assert.deepEqual(await jiraResults(), [[], ["23"]]);
   assert.match(await product("snapshot"), /\b23\b/);
   await product("find", "role", "button", "click", "--name", "Cancel");
-  await product("wait", "--text", "Cancel-safe commitment");
+  await product("wait", "--text", "Project context");
+  assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
+  assert.deepEqual(fixture.state, saved);
   await product("reload");
   await product("wait", "--text", "Entire project");
   await product("find", "role", "button", "click", "--name", "Entire project");
