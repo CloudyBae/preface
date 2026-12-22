@@ -87,6 +87,7 @@ function App() {
   async function run(change?: Change) {
     wait(true);
     fail("");
+    if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
         const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean }>("workspace", {
@@ -112,9 +113,10 @@ function App() {
         throw new Error(result.error);
       }
       if (pending && !change) {
-        const entry = result.items.find((item) => item.id === pending.id);
-        const denied = entry ? "restricted" in entry && entry.restricted : result.associationStatus === "complete";
-        confirmLink(result.admin && !denied ? { ...pending, verified: !!entry } : null);
+        const verified = result.items.some(
+          (item) => item.id === pending.id && !("restricted" in item && item.restricted),
+        );
+        confirmLink(result.admin ? { ...pending, verified } : null);
       }
       set(result);
     } catch (e) {
