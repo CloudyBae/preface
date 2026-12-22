@@ -4,7 +4,7 @@
 
 ## What inspired it
 
-An engineer opens a ticket that says “Add external IDs.” The customer is going live on January 15, so January 8 looks like a flexible deadline. What the ticket leaves out is that the customer needs all seven days to validate the API.
+An engineer picks up a Jira ticket called “Validate catalog import batches.” The customer is going live on January 15, so January 8 looks like a flexible deadline. What the ticket leaves out is that the customer needs all seven days to validate the API.
 
 Product knows the reason. The engineer is working from the sprint board. Their coding agent may have even less context.
 
@@ -22,7 +22,9 @@ Preface uses TypeScript, React and Forge Custom UI for a Jira project page and i
 
 Preface exposes **Get work context** through `rovo:mcp`. A coding agent supplies one issue key and receives structured facts, their origins and source review states. The tool uses the same resolution rules and caller permissions as the Jira issue panel.
 
-In a development installation, a non-admin engineer's Codex client retrieved seven entries for one fictional ticket. It surfaced the validation window and v1 compatibility constraint, and raised a question about whether an import without an external ID should still succeed.
+In the recorded demo, a non-admin engineer asks Codex CLI to plan TITLE-6. A standing project instruction tells Codex when to use Preface. With one read, it explains why the customer needs a week to validate imports, identifies a v1 compatibility decision inherited from the epic and flags a requirement that needs Product review.
+
+The engineer then asks for the first regression test. Codex proposes a TypeScript test that gives a title an external ID and compares the complete v1 response with the existing fixture. It leaves a business question open for Product. Should imports without IDs still succeed? The demo shows a proposed test, with no file changes or test execution.
 
 ## How Rovo agents use Preface
 
