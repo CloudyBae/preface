@@ -19,7 +19,7 @@ const registry = {
   resolver: 'workspace resolver and context rules',
   'agent-context': 'Read-only issue context action',
   'live-forge': 'Personal development site > Jira and Confluence',
-  'live-agent': 'VS Code > Codex > Preface context tool',
+  'live-agent': 'Codex desktop or VS Code extension > Preface context tool',
 };
 const env = { ...process.env, PATH: join(root, 'node_modules/.bin') + delimiter + process.env.PATH };
 const run = (cmd: string, args: string[], cwd = root) => spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });

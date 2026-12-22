@@ -11,7 +11,7 @@
 - **Takes over:** None.
 - **Owner:** Preface repository. The package implementer owns its vertical slice; the maintainer owns integration and release evidence.
 - **Status:** Implementation in progress. The [acceptance checklist](../../ACCEPTANCE_CRITERIA.md#local-verification) records local results separately from hosted qualification.
-- **Hosted progress:** The owner’s personal Jira screenshots show sprint work in Preface and the issue panel. The owner also reported seeing **Add context**. Hosted editing, the second-account walkthrough, Confluence checks and a real Codex read in VS Code still need evidence.
+- **Hosted progress:** The owner’s personal Jira screenshots show sprint work in Preface and the issue panel. The owner also reported seeing **Add context**. Product used the project page, confirmed a Jira link and reviewed a changed Confluence page. The owner selected Codex desktop for the agent checks wherever this revision names VS Code. The second-account walkthrough and successful retrieval still need evidence.
 - **Authority:** The owner approved implementation and one PR per verified package. Use fictional personal data. Exclude paid services, overage consent and production deployment.
 
 ## Package Order
@@ -1291,7 +1291,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate c0663aa50a09. Only the manifest and bundled action have local evidence. The required VS Code retrieval remains unverified.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 562cebf01d47. Local checks cover the hosted request shape and refusal before reads. For this and subsequent client checks the owner selected Codex desktop. The VS Code extension remains an alternative. The engineer’s live result and the marker change still need evidence.
 
 </details>
 

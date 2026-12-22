@@ -12,10 +12,33 @@ function validIssueKey(value: unknown): value is string {
   return typeof value === "string" && /^[A-Z][A-Z0-9_]*-[1-9]\d*$/u.test(value);
 }
 
-function validPayload(value: unknown): value is { issue_key: string } {
+const WORK_CONTEXT_MODULE_KEY = "get-work-context";
+
+function hasExactOwnKeys(value: unknown, expected: readonly string[]): value is Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return false;
-  const keys = Object.keys(value);
-  return keys.length === 1 && keys[0] === "issue_key" && Object.hasOwn(value, "issue_key") && validIssueKey(Reflect.get(value, "issue_key"));
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== expected.length || keys.some(key => typeof key !== "string" || !expected.includes(key))) return false;
+  return expected.every(key => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor !== undefined && descriptor.enumerable === true && Object.hasOwn(descriptor, "value");
+  });
+}
+
+function validHostedContext(value: unknown, runtimeModuleKey: string): boolean {
+  if (!hasExactOwnKeys(value, ["moduleKey", "cloudId", "userAccess"])) return false;
+  if (value.moduleKey !== WORK_CONTEXT_MODULE_KEY || value.moduleKey !== runtimeModuleKey) return false;
+  if (typeof value.cloudId !== "string" || value.cloudId.trim().length === 0) return false;
+  if (!hasExactOwnKeys(value.userAccess, ["enabled", "hasAccess"])) return false;
+  return typeof value.userAccess.enabled === "boolean" && value.userAccess.hasAccess === true;
+}
+
+function issueKeyFromPayload(value: unknown, runtimeModuleKey: string): string | undefined {
+  if (hasExactOwnKeys(value, ["issue_key"])) {
+    return validIssueKey(value.issue_key) ? value.issue_key : undefined;
+  }
+  if (!hasExactOwnKeys(value, ["issue_key", "context"])) return undefined;
+  if (!validIssueKey(value.issue_key) || !validHostedContext(value.context, runtimeModuleKey)) return undefined;
+  return value.issue_key;
 }
 
 function hasSource(item: WorkspaceItem): item is Extract<WorkspaceItem, { source: unknown }> {
@@ -55,27 +78,29 @@ function projectEntry(item: WorkspaceItem): Entry | undefined {
 async function readIssueContext(
   payload: unknown,
   context: unknown,
-  getAppContext: () => { installationAri: { installationId: string } },
+  getAppContext: () => { installationAri: { installationId: string }; moduleKey: string },
   load: WorkspaceLoader,
 ): Promise<ReadResult> {
   const unavailable: ReadResult = { lookup: "unavailable", entries: [] };
-  if (!validPayload(payload) || context === null || typeof context !== "object") return unavailable;
+  if (context === null || typeof context !== "object") return unavailable;
   const trusted = context as TrustedContext;
   const accountId = trusted.principal?.accountId;
   const installationId = trusted.installation?.ari?.installationId;
   if (typeof accountId !== "string" || !accountId.trim() || typeof installationId !== "string" || !installationId.trim()) return unavailable;
   try {
-    if (installationId !== getAppContext().installationAri.installationId) return unavailable;
-    const workspace = await load(accountId, payload.issue_key);
+    const appContext = getAppContext();
+    if (installationId !== appContext.installationAri.installationId) return unavailable;
+    const issueKey = issueKeyFromPayload(payload, appContext.moduleKey);
+    if (issueKey === undefined) return unavailable;
+    const workspace = await load(accountId, issueKey);
     if (!workspace) return unavailable;
     const entries = workspace.items.flatMap((item) => {
       const entry = projectEntry(item);
       return entry ? [entry] : [];
     });
     const partial = workspace.sourceStatus === "partial" || workspace.associationStatus === "partial";
-    return { issue_key: payload.issue_key, lookup: partial ? "partial" : "ok", entries };
+    return { issue_key: issueKey, lookup: partial ? "partial" : "ok", entries };
   } catch { return unavailable; }
 }
-
 export type Reader = { readIssueContext: typeof readIssueContext };
 module.exports = { readIssueContext };

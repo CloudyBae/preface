@@ -126,7 +126,7 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
     return allowed ? ok({ title: "Example", version: { number: fixture.version ?? 11 } }) : { ok: false, status: 403 };
   }
   const api = {
-    getAppContext: () => ({ installationAri: { installationId } }),
+    getAppContext: () => ({ installationAri: { installationId }, moduleKey: "get-work-context" }),
     asUser: (...requested: unknown[]) => {
       operations.push({ kind: "as-user", accountId: caller.getStore(), asUserArgumentCount: requested.length });
       return {

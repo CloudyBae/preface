@@ -7,14 +7,14 @@ entry_point: getWorkContext with one issue_key and a simulated Forge invocation
 
 ## Sub-features
 
-- Require one issue key and reject caller-supplied identity. source: src/read-issue-context.ts#validPayload
+- Require one issue key and reject caller-supplied identity. source: src/read-issue-context.ts#issueKeyFromPayload
 - Validate the caller and installation before loading the workspace. source: src/read-issue-context.ts#readIssueContext
 - Read Jira, storage and Confluence through the same workspace path as the panel. source: src/index.ts#execute
 - Return permitted facts, their origin and available source evidence. source: src/read-issue-context.ts#projectEntry
 
 ## How to get to it (user POV)
 
-The action is available to the local test harness. The [client procedure](live-agent.md) covers asking Codex in VS Code for the business context of a ticket once the tool is enabled.
+The action is available to the local test harness. The [client procedure](live-agent.md) covers asking Codex desktop or its VS Code extension for the business context of a ticket once the tool is enabled.
 
 ## Driving it with Preface verification
 
@@ -31,6 +31,8 @@ Try a mismatched installation and compare these results on an authorized ticket.
 A disconnected client produces no tool result. Check that separately in the [live client](live-agent.md).
 
 Use one caller across two project keys and two synthetic installations. The installations deliberately share a Jira issue key and project ID. Compare each result with the independently seeded fact for that project and site. Check that a reader authorized only for the second project cannot read the first.
+
+Compare the one-key request with the same request delivered by Forge with its module, site and access metadata. Both should resolve for the same authorized caller. A malformed envelope or a mismatch with the trusted module must return no facts. Remove the trusted principal or change the installation while leaving the payload intact. Require refusal before any provider call.
 
 Submit a valid key, then try a numeric issue ID, multiple keys, an identity or site override, a URL, JQL and a mutation. Each invalid request should return no facts and cause no Jira, Confluence or storage operation.
 

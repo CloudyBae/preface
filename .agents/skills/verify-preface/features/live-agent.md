@@ -1,9 +1,9 @@
-# Codex retrieval in VS Code
+# Retrieve business context from Codex
 
 Codex discovers Preface and obtains the same permitted business context as the issue panel using one real issue key.
 
 proof: observable
-entry_point: Fresh Codex VS Code thread in a separate personal workspace
+entry_point: Fresh Codex desktop or VS Code extension thread in a separate personal workspace
 
 ## Sub-features
 
@@ -17,7 +17,7 @@ Use the personal test app and data from the [hosted Jira procedure](live-forge.m
 
 Preconditions: Use the private registration for the designated personal development installation. The public manifest has a placeholder. Follow the [setup guide](../../../../docs/SETUP.md) in a separate trusted workspace. Keep external exposure off initially. Preserve an engineer account that has never granted Preface access.
 
-Run `.agents/skills/verify-preface/verify.mts drive live-agent` to identify the manual gate. Only a real Codex invocation in VS Code verifies this client. Capture the build, role, discovered tool name, sanitized input and machine-readable result separately from generated prose. Compare trusted identities transiently. Retain only role labels and match results for those comparisons. Omit credentials, account IDs, installation IDs and protected source details.
+Run `.agents/skills/verify-preface/verify.mts drive live-agent` to identify the manual gate. Use Codex desktop by default. A real invocation from its VS Code extension also qualifies. Record the client and distinguish a call through the bundled client from an interaction with its graphical interface. Capture the build, role, discovered tool name, sanitized input and machine-readable result separately from generated prose. Compare trusted identities transiently. Retain only role labels and match results for those comparisons. Omit credentials, account IDs, installation IDs and protected source details.
 
 ### First connection
 
@@ -28,7 +28,7 @@ Run `.agents/skills/verify-preface/verify.mts drive live-agent` to identify the 
 
 ### Acceptance scenarios
 
-1. **AT15 Actual retrieval.** Store a harmless marker only in Preface. In a fresh Codex thread in VS Code, ask for work on the confirmed ticket by key. Use the standing instruction without supplying the answer. Verify the actual invocation and the exact marker in its structured result. Keep it out of prompts, repository files and other sources. Change the reason only in Preface, then repeat in a fresh thread and check for the new marker.
+1. **AT15 Actual retrieval.** Store a harmless marker only in Preface. In a fresh Codex thread, ask for work on the confirmed ticket by key. Use the standing instruction without supplying the answer. Verify the actual invocation and the exact marker in its structured result. Keep it out of prompts, repository files and other sources. Change the reason only in Preface, then repeat in a fresh thread and check for the new marker.
 2. **AT16 Scope parity.** As the same caller compare entries, origin and source in the raw result and issue panel for the child, sibling, grandchild and unrelated issue. Verify direct precedence, one-hop inheritance, deduplication and background. Include unlinked, newly confirmed and unrelated-client controls.
 3. **AT17 Freshness.** Record reviewed/current versions, publish a typo-only edit, then retrieve twice. Require both versions and neutral uncertainty. Check both reads leave the baseline intact. Acknowledge in Preface, then retrieve again.
 4. **AT18 Isolation.** Compare permitted non-admin, inaccessible issue and nonexistent issue results. Revoke page access and repeat. Test missing user consent, separate project and separate authorized personal installation. Require equivalent safe denials and absence of private data, hidden counts and cross-installation facts. Use a distinct test phrase for each site. Check the full result on both installations for its own phrase and the absence of the other. Keep unavailable extra sites or identities blocked.
