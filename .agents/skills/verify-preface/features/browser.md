@@ -13,6 +13,8 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Check the updated epic reason on two children. Distinguish project background from a ticket-specific reason. source: ui/src/main.tsx#App
 - Open a child whose commitment also links to its epic. Check for one copy marked Direct. source: ui/src/main.tsx#App
 - Move a ticket to a different parent. Refresh the open panel and check that neither the previous parent nor the shared grandparent contributes a reason. source: ui/src/main.tsx#App
+- Disclose partial sprint coverage and the 50-issue limit before the first task. source: ui/src/main.tsx#App
+- Fall back to Entire project when the sprint is empty or unavailable, including after refresh. source: ui/src/main.tsx#App
 - Read each active task’s direct and inherited reasons. Keep unrelated plans out of Active sprints. source: ui/src/main.tsx#App
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata. source: ui/src/main.tsx#Source
@@ -28,15 +30,21 @@ Preconditions: Installed browser and dependencies, with a passing doctor.
 
 Run `.agents/skills/verify-preface/verify.mts drive browser`. Read the browser log for the specific interactions and assertions executed. For confirmation across roles also run `.agents/skills/verify-preface/verify.mts drive issue-handoff`.
 
-Edit the epic commitment once. In both child panels, look for the updated reason and the parent key. Open an unrelated ticket and confirm that the project background remains visible alongside the message explaining that no ticket-specific reason is linked.
+Edit the epic commitment once. Both child panels should show the updated reason and parent key. Only the first should show the direct requirement. On unrelated work, check for the project background and an explanation that no ticket-specific reason is visible.
 
 With Confluence unavailable, replace the HTTPS reference and reload Entire project. Check that only the new destination appears. After removal, reload and confirm that both the entry and its link are gone.
 
-In Entire project, compare the project objective with the linked sprint objective. Check each customer’s date, reason, evidence and Jira links together. Undated commitments should follow the dated work.
+Compare the confirmed project objective with the linked sprint objective. Confirm that a customer outside the active sprint appears in Entire project. Open each customer’s source and Jira issue and check both destinations. Undated commitments should follow the dated work.
+
+Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. While Jira checks the links, Product cannot open Edit or Review on the previous results. If the lookup fails, refresh after recovery and confirm that the linked reason returns and the warning clears.
 
-Open Active sprints as an engineer. Check a task with a direct commitment and an epic requirement against a sibling that shares only the requirement. Follow each task to its Jira destination. With a relevant source unavailable, confirm the other reason stays readable and the task explains what it could not load.
+As an engineer, check the selected scope with one open sprint. Refresh after the fixture adds a second sprint. Active sprints should stay selected. Compare a task with a direct commitment and an epic requirement to a sibling that shares only the requirement. Follow each task to its Jira destination. With a source unavailable, check that only affected tasks flag the problem and other reasons stay readable.
+
+Compare a short page with a continuation token against an oversized response. The notice should precede the tasks and give the number displayed. Only the first 50 can appear. Check that the sprint count disappears in Entire project and returns with the sprint list.
+
+Try a search with no visible sprint work, then a failed search. Confirm the explanation distinguishes the two and a future commitment stays visible. Restore the sprint and refresh. An explicit Entire project selection should persist until you choose Active sprints.
 
 A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
 
