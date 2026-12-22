@@ -1,7 +1,6 @@
 import type { ContextDraft, RuleFunctions } from "./rules.ts";
 
 interface JiraIssue {
-  id?: string | number;
   key: string;
   fields: { project: { id: string | number }; summary: string; parent?: { key: string }; status?: { name: string } };
 }
@@ -57,7 +56,7 @@ function compact(i: JiraIssue) {
   };
 }
 async function resolveWorkContext(id: string, expectedProject?: string) {
-  const result = await jira<Omit<JiraIssue, "key"> & { key?: unknown }>(
+  const result = await jira<Omit<JiraIssue, "key"> & { id?: unknown; key?: unknown }>(
     route`/rest/api/3/issue/${id}?fields=project,parent,summary,status`,
   );
   check(typeof result?.key === "string" && ISSUE_KEY.test(result.key), "Invalid Jira issue key.");
@@ -68,9 +67,19 @@ async function resolveWorkContext(id: string, expectedProject?: string) {
     "Invalid Jira project ID.",
   );
   const project = String(projectId);
-  const issueId = typeof result.id === "string" ? result.id : typeof result.id === "number" && Number.isSafeInteger(result.id) ? String(result.id) : "";
   check(expectedProject === undefined || project === expectedProject, "Choose an issue in this project.");
-  return { id: POSITIVE_DECIMAL_ID.test(issueId) ? issueId : undefined, project, ...compact({ key: result.key, fields: result.fields }) };
+  let issueId: string | undefined;
+  if ("id" in result) {
+    const returnedId = result.id;
+    check(
+      typeof returnedId === "string" ? POSITIVE_DECIMAL_ID.test(returnedId) :
+        typeof returnedId === "number" && Number.isSafeInteger(returnedId) && returnedId > 0,
+      "Invalid Jira issue ID.",
+    );
+    issueId = String(returnedId);
+    check(!/^\d+$/.test(id) || issueId === id, "Jira returned a different issue ID.");
+  }
+  return { id: issueId, project, ...compact({ key: result.key, fields: result.fields }) };
 }
 type SourceResult =
   | { status: "available"; page: { title: string; version: number } }
