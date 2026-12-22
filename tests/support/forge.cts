@@ -12,14 +12,18 @@ type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
-export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; operations: Operation[]; call: Call; action: (payload: unknown, context?: ActionContext) => Promise<unknown>};
+export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; failNextWrite?: "before" | "after"; operations: Operation[]; call: Call; action: (payload: unknown, context?: ActionContext) => Promise<unknown>};
 export type Tools = {createForgeFixture: typeof createForgeFixture; matchesAssociation: typeof matchesAssociation};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
 const ok = (value: unknown) => ({ ok: true, status: 200, json: () => structuredClone(value) });
 
+function projectId(jql: string) {
+  return jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+}
+
 function matchesAssociation(jql: string) {
-  const project = jql.match(/\bproject\s*=\s*"?(\d+)"?/i)?.[1];
+  const project = projectId(jql);
   const keys = jql.match(/\bkey\s+in\s*\(([^)]+)\)/i)?.[1].split(",").map(key => key.trim().replaceAll('"', ""));
   if (!project || !keys) throw new Error("Expected a project and issue keys");
   return (issue: { key: string; fields: { project: { id: string } } }) =>
@@ -28,6 +32,7 @@ function matchesAssociation(jql: string) {
 
 interface FixtureOptions {
   requestJira?: Override;
+  sprintKeys?: string[] | string[][];
   installationId?: string;
   sharedStorage?: Map<string, State>;
   extraIssues?: { id: string; key: string; projectId: string }[];
@@ -50,8 +55,8 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
     project: { id: "12" }, parent: parent ? { key: parent } : undefined,
     summary, status: { name: "Open" },
   } }));
-  for (const { id, key, projectId } of overrides.extraIssues ?? []) {
-    tickets.push({ id, key, fields: { project: { id: projectId }, summary: key, parent: undefined, status: { name: "Open" } } });
+  for (const { id, key, projectId: issueProject } of overrides.extraIssues ?? []) {
+    tickets.push({ id, key, fields: { project: { id: issueProject }, summary: key, parent: undefined, status: { name: "Open" } } });
   }
   const byId = (id: string) => tickets.find((ticket) => ticket.id === id || ticket.key === id);
   function requestJira(path: string, options: RequestOptions) {
@@ -64,8 +69,16 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
       } });
     }
     if (path.includes("/search/jql")) {
-      const { jql }: { jql: string } = JSON.parse(options.body);
-      if (jql.includes("openSprints")) return ok({ issues: [tickets[1]] });
+      const { jql, maxResults = 50 }: { jql: string; maxResults?: number } = JSON.parse(options.body);
+      if (/\bopenSprints\b/i.test(jql)) {
+        const filters = jql.replace(/\s+order\s+by\s+key(?:\s+(?:asc|desc))?\s*$/i, "").trim().split(/\s+and\s+/i);
+        if (filters.length !== 2 || !filters.some(term => /^project\s*=\s*(?:\d+|"\d+")$/i.test(term)) ||
+            !filters.some(term => /^sprint\s+in\s+openSprints\s*\(\s*\)$/i.test(term)))
+          throw new Error("Expected only a project and membership in open sprints");
+        const active = overrides.sprintKeys?.flat() ?? ["DEMO-2"];
+        const issues = tickets.filter(issue => issue.fields.project.id === projectId(jql) && active.includes(issue.key));
+        return ok({ issues: issues.slice(0, maxResults), isLast: issues.length <= maxResults });
+      }
       return ok({ issues: fixture.access ? tickets.filter(matchesAssociation(jql)) : [] });
     }
     const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];
@@ -85,7 +98,15 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
     set(key: string, value: State) {
       operations.push({ kind: "storage-set", path: key });
       if (key !== "brief:12" && !stored.has(`${installationId}:${key}`)) throw new Error("Unexpected storage key: " + key);
+      if (fixture.failNextWrite === "before") {
+        fixture.failNextWrite = undefined;
+        throw new Error("simulated storage response failure");
+      }
       stored.set(`${installationId}:${key}`, structuredClone(value));
+      if (fixture.failNextWrite === "after") {
+        fixture.failNextWrite = undefined;
+        throw new Error("simulated storage response failure");
+      }
     },
   };
   const api = {
