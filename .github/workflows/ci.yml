@@ -33,7 +33,8 @@ jobs:
         run: bun run test:unit
       - name: Resolver integration tests
         run: bun run test:integration
-      - name: Install Chrome for Testing
-        run: bun run agent-browser install --with-deps
       - name: Build the UI and run all browser journeys in Chrome
-        run: bun run test:e2e
+        run: |
+          chrome="$(command -v google-chrome)"
+          "$chrome" --version
+          AGENT_BROWSER_EXECUTABLE_PATH="$chrome" bun run test:e2e
