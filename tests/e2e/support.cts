@@ -50,6 +50,18 @@ async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
   return server;
 }
 
+async function waitForSnapshot(
+  browser: (...args: string[]) => Promise<string>,
+  ready: (snapshot: string) => boolean,
+  message: string,
+  deadline = Date.now() + 10000,
+): Promise<string> {
+  const snapshot = await browser("snapshot");
+  if (ready(snapshot)) return snapshot;
+  assert.ok(Date.now() < deadline, message);
+  return waitForSnapshot(browser, ready, message, deadline);
+}
+
 function articles(snapshot: string) {
   const lines = snapshot.split("\n");
   return lines.flatMap((line, index) => {
@@ -138,7 +150,7 @@ async function assertCreatedIssue(product: (...args: string[]) => Promise<string
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {waitForSnapshot: typeof waitForSnapshot; inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -157,4 +169,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
+module.exports = { waitForSnapshot, openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };

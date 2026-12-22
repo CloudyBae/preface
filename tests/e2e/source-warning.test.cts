@@ -23,11 +23,24 @@ async function openSurface(browser: Browser, origin: string, route: string, read
 
 async function refresh(browser: Browser) {
   await browser("find", "role", "button", "click", "--name", "Refresh");
+  return readWarning(browser);
+}
+
+async function readWarning(browser: Browser) {
   await browser("wait", "--text", "v11");
   const alert = await browser("find", "role", "region", "text", "--name", "Partner sign-off", "--exact");
   assert.match(alert, /Source updated.*Review needed/i);
   assert.match(alert, /\bv10\b.*\bv11\b/);
   return browser("snapshot");
+}
+
+async function followReviewLink(browser: Browser, label: RegExp, destination: string) {
+  const actions = await browser("snapshot", "-i");
+  const link = actions.split("\n").find(line => /- (?:button|link) "/.test(line) && label.test(line));
+  const ref = link?.match(/\bref=(e\d+)/);
+  assert.ok(ref, "Missing a review action for " + destination);
+  await browser("click", "@" + ref[1]);
+  assert.equal((await browser("get", "text", "#bridge-destination")).trim(), destination);
 }
 
 function assertReviewed(text: string) {
@@ -69,8 +82,13 @@ test("a changed source stays visibly pending on project, sprint and issue views"
   assert.match(inherited, /DEMO-2/);
   assert.doesNotMatch(inherited, /DEMO-[13]\b/);
   assert.match(review, /other tickets|example|additional|only.*view/i);
+  await followReviewLink(projectBrowser, /\bDEMO-1\b/, "/browse/DEMO-1");
+  await followReviewLink(projectBrowser, /\bDEMO-3\b/, "/browse/DEMO-3");
+  await followReviewLink(projectBrowser, /\bDEMO-2\b/, "/browse/DEMO-2");
+  await followReviewLink(projectBrowser, /Confluence/i, "/wiki/pages/viewpage.action?pageId=55");
   await projectBrowser("find", "role", "button", "click", "--name", "Back", "--exact");
-  assertPending(await refresh(projectBrowser));
+  await projectBrowser("reload");
+  assertPending(await readWarning(projectBrowser));
   assert.deepEqual(fixture.state, before);
 
   const unrelated = await openSurface(session("unrelated-issue"), origin, "/?engineer&issue=DEMO-5", "Service resilience");
