@@ -51,7 +51,7 @@ function doctor() {
 }
 function snapshot(dir: string) {
   const identity = createHash('sha256');
-  const paths = ['src', 'ui', 'tests', skill, 'manifest.yml', 'package.json', 'bun.lock', 'tsconfig.json'];
+  const paths = ['src', 'ui', 'tests', skill, 'scripts/complete-tests.mts', 'manifest.yml', 'package.json', 'bun.lock', 'tsconfig.json'];
   const pending = output('git', ['ls-files', '--others', '--exclude-standard', '--', ...paths]);
   if (pending) throw new Error('Stage the new verification inputs before running: ' + pending);
   const tracked = output('git', ['ls-files', '-z', '--', ...paths]);
