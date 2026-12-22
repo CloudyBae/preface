@@ -10,7 +10,7 @@ type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
-export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; call: Call};
+export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; failNextWrite?: "before" | "after"; readonly writeAttempts: number; call: Call};
 export type Tools = {createForgeFixture: typeof createForgeFixture; matchesAssociation: typeof matchesAssociation};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
@@ -32,8 +32,10 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
   const project = overrides.projectId ?? "12";
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
+  let writeAttempts = 0;
   const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
-    set state(next: State) { stored = next; }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
+    set state(next: State) { stored = next; }, get writeAttempts() { return writeAttempts; },
+    admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
   const tickets = [
     { id: "21", key: "DEMO-1", parent: "", summary: "Epic" },
     { id: "23", key: "DEMO-2", parent: "DEMO-1", summary: "Validate" },
@@ -78,7 +80,16 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
     },
     set(key: string, value: State) {
       if (key !== "brief:" + project) throw new Error("Unexpected storage key: " + key);
+      writeAttempts++;
+      if (fixture.failNextWrite === "before") {
+        fixture.failNextWrite = undefined;
+        throw new Error("simulated storage response failure");
+      }
       fixture.state = structuredClone(value);
+      if (fixture.failNextWrite === "after") {
+        fixture.failNextWrite = undefined;
+        throw new Error("simulated storage response failure");
+      }
     },
   };
   const api = { asUser: () => ({

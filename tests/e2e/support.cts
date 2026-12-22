@@ -1,3 +1,4 @@
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { execFile }: typeof import("node:child_process") = require("node:child_process");
 const { once }: typeof import("node:events") = require("node:events");
 const { readFile, readdir }: typeof import("node:fs/promises") = require("node:fs/promises");
@@ -71,8 +72,30 @@ function articleActions(snapshot: string, title: string) {
   return article.actions;
 }
 
+function confirmationText() {
+  const nodes = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
+  const blocks = new Map<Element, string>();
+  while (nodes.nextNode()) {
+    const parent = nodes.currentNode.parentElement;
+    if (!parent?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+        parent.closest('[aria-hidden="true"], [inert], script, style')) continue;
+    let block = parent;
+    while (getComputedStyle(block).display.startsWith("inline") && block.parentElement) block = block.parentElement;
+    blocks.set(block, (blocks.get(block) ?? "") + nodes.currentNode.textContent);
+  }
+  return [...blocks.values()].map(text => text.trim().replace(/\s+/g, " ")).filter(Boolean);
+}
+
+async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
+  const lines: string[] = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
+  const identifiers = lines.join(" ").match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
+  assert.ok(identifiers.some(value => value === id || value.toUpperCase() === key),
+    "Missing visible Jira issue " + id + " or " + key);
+  return lines.join(" ");
+}
+
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -91,4 +114,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, backgroundOnly, articles, articleActions };
+module.exports = { openApp, backgroundOnly, articles, articleActions, assertCreatedIssue };
