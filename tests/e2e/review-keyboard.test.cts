@@ -1,3 +1,6 @@
+const { mkdtempDisposableSync, readFileSync }: typeof import("node:fs") = require("node:fs");
+const { tmpdir }: typeof import("node:os") = require("node:os");
+const { join }: typeof import("node:path") = require("node:path");
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
@@ -16,17 +19,23 @@ function scenario() {
   return fixture;
 }
 
-async function focusedText(browser: Browser) {
-  const parsed: unknown = JSON.parse(await browser("eval", "document.activeElement?.textContent || ''"));
-  if (typeof parsed !== "string") throw new Error("Expected focused text");
-  return parsed;
+async function checkFocusIndicator(browser: Browser) {
+  using images = mkdtempDisposableSync(join(tmpdir(), "preface-focus-"));
+  const capture = async (name: string) => {
+    const file = join(images.path, name + ".png");
+    await browser("screenshot", file);
+    return readFileSync(file);
+  };
+  const focused = await capture("returned");
+  await browser("eval", "document.activeElement.blur()");
+  assert.ok(!focused.equals(await capture("unfocused")), "The returned focus must be visible at 320px");
 }
 
 async function tabTo(browser: Browser, name: RegExp | string, remaining = 1, attempts = 24): Promise<void> {
   assert.ok(attempts, "Unreachable control: " + String(name));
   await browser("press", "Tab");
-  const focused = (await focusedText(browser)).trim();
-  const matched = typeof name === "string" ? name === focused : name.test(focused);
+  const labels: string[] = JSON.parse(await browser("eval", "[document.activeElement.getAttribute('aria-label') || '', document.activeElement.textContent || '']"));
+  const matched = labels.some(label => typeof name === "string" ? name === label.trim() : name.test(label.trim()));
   if (matched && remaining === 1) return;
   return tabTo(browser, name, matched ? remaining - 1 : remaining, attempts - 1);
 }
@@ -88,10 +97,10 @@ test("keyboard users can review a narrow issue panel and return to the originati
   await openReview(engineer, origin + "/?engineer", 2);
   const refresh = holdRequest(fixture, "load");
   try {
-    await tabTo(engineer, /^Refresh$/i);
+    await tabTo(engineer, /\b(?:refresh|reload)\b/i);
     await engineer("press", "Enter");
     await refresh.wait();
-    await tabTo(engineer, /^Back$/i);
+    await tabTo(engineer, /\b(?:back|return)\b/i);
     await engineer("press", "Enter");
     await engineer("wait", "--text", "Direct");
   } finally {
@@ -104,6 +113,7 @@ test("keyboard users can review a narrow issue panel and return to the originati
     .filter(button => (button.getAttribute("aria-label") || button.innerText).trim() === ${JSON.stringify(restored.name)})
     .indexOf(document.activeElement)`);
   assert.equal(order.trim(), "1");
+  await checkFocusIndicator(engineer);
   const product = session("review-keyboard-product");
   await openReview(product, origin + "/?issue=DEMO-2", 1);
   const confirm = acknowledgment(await product("snapshot"), 11);
