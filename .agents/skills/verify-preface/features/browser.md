@@ -16,12 +16,13 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Disclose partial sprint coverage and the 50-issue limit before the first task. source: ui/src/main.tsx#App
 - Fall back to Entire project when the sprint is empty or unavailable, including after refresh. source: ui/src/main.tsx#App
 - Read each active task’s direct and inherited reasons. Keep unrelated plans out of Active sprints. source: ui/src/main.tsx#App
-- Follow work and evidence links. source: ui/src/main.tsx#Ticket
+- Follow work and evidence links. source: ui/src/links.tsx#Ticket
 - Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
 - Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
 - Create a Jira follow-up as Product and leave the page update pending. source: ui/src/source-review.tsx#SourceReview
 - Navigate the narrow review by keyboard and return to the trigger. source: ui/src/source-review.tsx#SourceReview
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
+- Recover safely when access changes before a save, removal or acknowledgment. source: ui/src/main.tsx#App
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -39,6 +40,8 @@ Edit the epic commitment once. Both child panels should show the updated reason 
 With Confluence unavailable, replace the HTTPS reference and reload Entire project. Check that only the new destination appears. After removal, reload and confirm that both the entry and its link are gone.
 
 Compare the confirmed project objective with the linked sprint objective. Confirm that a customer outside the active sprint appears in Entire project. Open each customer’s source and Jira issue and check both destinations. Undated commitments should follow the dated work.
+
+As Product, open a source review or edit form. Withdraw access to its source in the fixture and try to acknowledge, save or remove it. Check that the protected content disappears and that Retry checks access again. Restore access and confirm that the original entry and pending warning remain. An invalid proposed link or an ordinary edit conflict should still leave the draft available.
 
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 

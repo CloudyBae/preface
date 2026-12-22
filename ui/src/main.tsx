@@ -1,8 +1,9 @@
-import type { ChangeEvent, ReactNode } from "react";
+import type { ChangeEvent } from "react";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
+import { Link, Ticket } from "./links.tsx";
 import { SourceReview } from "./source-review.tsx";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
 import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
@@ -62,21 +63,6 @@ const showDate = (s?: string) =>
     day: "numeric",
     year: "numeric",
   });
-function Link({ url, children }: { url: string; children: ReactNode }) {
-  return (
-    <button
-      className="link"
-      onClick={() =>
-        url.startsWith("/") ? router.navigate(url) : router.open(url)
-      }
-    >
-      {children} ↗
-    </button>
-  );
-}
-function Ticket({ k }: { k: string }) {
-  return <Link url={"/browse/" + k}>{k}</Link>;
-}
 function Source({ x }: { x: Item }) {
   return x.page && x.source ? (
     <Link url={"/wiki/pages/viewpage.action?pageId=" + x.page}>
@@ -111,12 +97,17 @@ function App() {
     if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
-        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean }>("workspace", {
+        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean; accessRefused?: boolean }>("workspace", {
           ...change,
           revision: data.revision,
         });
         const result = "body" in response ? response.body : response;
         if ("error" in result) {
+          if (result.accessRefused && change.action !== "linkCreated") {
+            edit(null);
+            inspect(null);
+            set(undefined);
+          }
           if (change.action === "linkCreated" && result.retryLink) {
             fail(result.error);
             return;
