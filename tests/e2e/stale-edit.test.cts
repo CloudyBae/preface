@@ -34,6 +34,8 @@ test("Product keeps a stale draft available while reconciling a newer saved comm
   assert.match(staleForm, /Allow three weeks for validation\./);
 
   await product("find", "role", "button", "click", "--name", "Cancel", "--exact");
+  await waitForSnapshot(product, page => /button "Refresh"(?![^\n]*disabled)/u.test(page) && page.includes("Partner release validation"),
+    "Cancel should restore the latest readable commitment before Product refreshes again");
   await product("find", "role", "button", "click", "--name", "Refresh", "--exact");
   await product("wait", "--text", "Partner release validation");
   const refreshed = await product("snapshot");

@@ -193,3 +193,37 @@ test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, 
   assert.deepEqual((await fixture.call({}, { id: "24" }, "engineer")).items.map(item => [item.title, item.origin]), [[title, "Direct"]]);
   assert.deepEqual((await fixture.call({}, { id: "23" }, "engineer")).items, []);
 });
+
+test("a failed pending-link recheck keeps retry usable and cancel exits the dialog", { timeout: 90000 }, async t => {
+  const fixture = createForgeFixture();
+  assert.equal((await fixture.call({ action: "save", revision: 0, item: {
+    type: "Commitment", title: "Recheck commitment", why: "Keep the handoff clear.", status: "Confirmed", keys: "", workScope: "unlinked",
+  } })).saved, true);
+  const { session, origin } = await openApp(t, fixture);
+  const product = session("product");
+  await product("open", origin);
+  await product("wait", "--text", "Entire project");
+  await product("find", "role", "button", "click", "--name", "Entire project");
+  await product("wait", "--text", "Recheck commitment");
+  await product("find", "role", "button", "click", "--name", "Create Jira issue");
+  await product("wait", "--text", "Confirm new issue link");
+  fixture.failNextWrite = "before";
+  await product("find", "role", "button", "click", "--name", "Confirm link");
+  await product("wait", "[role=alert]");
+  const connected = fixture.call;
+  fixture.call = () => { throw new Error("Connection lost while verifying the created issue"); };
+  await product("find", "role", "button", "click", "--name", "Refresh before retry");
+  const unavailable = await waitForSnapshot(product,
+    page => /button "Retry"(?![^\n]*disabled)/.test(page) && /button "Cancel"/.test(page),
+    "Created issue retry and cancel controls stay available during a failed recheck");
+  await assertCreatedIssue(product, "23", "DEMO-2");
+  assert.doesNotMatch(unavailable, /Recheck commitment/);
+  assert.doesNotMatch(unavailable, confirmAction);
+  await product("find", "role", "button", "click", "--name", "Cancel", "--exact");
+  fixture.call = connected;
+  await product("find", "role", "button", "click", "--name", "Retry", "--exact");
+  await waitForSnapshot(product, page => articles(page).some(card => card.name === "Recheck commitment"),
+    "Cancel leaves a usable retry that returns to the project");
+  assert.deepEqual(await jiraResults(product), [["23"]]);
+  assert.deepEqual(fixture.state.items[0].keys, []);
+});
