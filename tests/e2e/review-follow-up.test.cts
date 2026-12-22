@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, inspectEngineerActions, jiraResults }: import("./support.cts").Tools = require("./support.cts");
+const { warningAction, openApp, inspectEngineerActions, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -25,9 +25,17 @@ async function openReview(browser: Browser, origin: string, route: string, works
     assert.match(placement, /Direct/u);
     assert.doesNotMatch(placement, /Entire project|Active sprints|Add context/u);
   }
-  await browser("find", "role", "button", "click", "--name", "Review");
+  await inspectWarning(browser);
+}
+
+async function inspectWarning(browser: Browser) {
+  const action = warningAction(await browser("snapshot"), "Private page record");
+  assert.ok(action);
+  await browser("click", action.ref);
   await browser("wait", "--text", "Open Confluence");
-  assert.match(await browser("snapshot"), /v10.*v11/u);
+  const review = await browser("snapshot");
+  assert.match(review, /v10.*v11/u);
+  return review;
 }
 
 async function productFlow(t: import("node:test").TestContext, route: string, workspace: boolean) {
@@ -51,10 +59,7 @@ async function productFlow(t: import("node:test").TestContext, route: string, wo
   assert.deepEqual(linked?.keys.toSorted(), [...initial.items[0].keys, "DEMO-2"].toSorted());
   assert.equal(linked?.reviewed, initial.items[0].reviewed);
   assert.equal(fixture.state.revision, initial.revision + 1);
-  await product("find", "role", "button", "click", "--name", "Review");
-  await product("wait", "--text", "Open Confluence");
-  const reopened = await product("snapshot");
-  assert.match(reopened, /v10.*v11/u);
+  const reopened = await inspectWarning(product);
   assert.match(reopened, /DEMO-2\b/u);
   assert.equal(fixture.state.items.find(item => item.id === "decision")?.reviewed, initial.items[0].reviewed);
 }

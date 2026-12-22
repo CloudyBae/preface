@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { acknowledgment, regionActions, openApp }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 const title = "Partner compatibility requirement with a very long unbroken marker abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -22,10 +22,11 @@ async function focusedText(browser: Browser) {
   return parsed;
 }
 
-async function tabTo(browser: Browser, name: RegExp, remaining = 1, attempts = 24): Promise<void> {
-  assert.ok(attempts, "Unreachable control: " + name.source);
+async function tabTo(browser: Browser, name: RegExp | string, remaining = 1, attempts = 24): Promise<void> {
+  assert.ok(attempts, "Unreachable control: " + String(name));
   await browser("press", "Tab");
-  const matched = name.test((await focusedText(browser)).trim());
+  const focused = (await focusedText(browser)).trim();
+  const matched = typeof name === "string" ? name === focused : name.test(focused);
   if (matched && remaining === 1) return;
   return tabTo(browser, name, matched ? remaining - 1 : remaining, attempts - 1);
 }
@@ -42,7 +43,9 @@ async function openReview(browser: Browser, url: string, position: number) {
   assert.match(issue, /\bDirect\b/);
   assert.doesNotMatch(issue, /button "Active sprints"/);
   await assertNoOverflow(browser);
-  await tabTo(browser, /^Review$/i, position);
+  const warning = regionActions(issue, title)[position - 1];
+  assert.ok(warning);
+  await tabTo(browser, warning.name, position);
   await browser("press", "Enter");
   await browser("wait", "--text", "Open Confluence");
   await assertNoOverflow(browser);
@@ -95,13 +98,17 @@ test("keyboard users can review a narrow issue panel and return to the originati
     refresh.finish();
   }
   await engineer("wait", "--load", "networkidle");
-  const order = await engineer("eval", `Array.from(document.querySelectorAll("button, [role=button]"))
-    .filter(button => (button.getAttribute("aria-label") || button.innerText).trim() === "Review")
+  const restored = regionActions(await engineer("snapshot"), title)[1];
+  assert.ok(restored);
+  const order = await engineer("eval", `Array.from(document.querySelectorAll("button, [role=button], a[href], [role=link]"))
+    .filter(button => (button.getAttribute("aria-label") || button.innerText).trim() === ${JSON.stringify(restored.name)})
     .indexOf(document.activeElement)`);
   assert.equal(order.trim(), "1");
   const product = session("review-keyboard-product");
   await openReview(product, origin + "/?issue=DEMO-2", 1);
-  await tabTo(product, /mark.*11.*reviewed/i);
+  const confirm = acknowledgment(await product("snapshot"), 11);
+  assert.ok(confirm);
+  await tabTo(product, (await product("get", "text", confirm)).trim());
   const review = holdRequest(fixture, "review");
   try {
     await product("press", "Enter");
