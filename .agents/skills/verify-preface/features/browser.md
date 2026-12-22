@@ -55,7 +55,7 @@ Try adding a new entry. Revoke project access while Jira or Confluence checks a 
 
 Propose a link that another visible entry already uses. Withdraw access to that issue or page and let the save fail. Cancel the draft. Delay the next read and check that the previously visible entry stays hidden. If the read fails, use Retry. Check for other readable entries and verify that no write was repeated.
 
-After a refused acknowledgment, fail the next read with a bridge diagnostic containing the protected title. Confirm that the alert hides the diagnostic and Retry still reads without saving. Interrupt link confirmation and check for the same protection. A normal resolver refusal should still explain the next step.
+After a refused acknowledgment, fail the next read with a bridge diagnostic containing the protected title. Confirm that the alert hides the diagnostic and Retry still reads without saving. Repeat with an error array containing the same title. Interrupt link confirmation, then try a malformed reply with a diagnostic in its body. Both should hide the details and let Product recover the existing link. A normal resolver refusal should still explain the next step.
 
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 

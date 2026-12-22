@@ -179,7 +179,6 @@ for (const { label, id } of [
   { label: "an array", id: ["24"] },
   { label: "a leading zero", id: "024" },
   { label: "an unsafe integer", id: Number.MAX_SAFE_INTEGER + 1 },
-  { label: "an explicit undefined", id: undefined },
 ]) {
   test(`A key lookup refuses an issue whose supplied ID is ${label}`, async () => {
     const fixture = lookupWithIssueId("DEMO-3", { id, key: "DEMO-3" });

@@ -5,9 +5,16 @@ const {
   acknowledgment, jiraResults, openApp, warningAction, waitForReview,
 }: import("./support.cts").Tools = require("./support.cts");
 
-function dropWorkspaceResponse(
+type Failure = (diagnostic: string) => unknown;
+
+function rejectCall(diagnostic: string): never {
+  throw new Error(diagnostic);
+}
+
+function interruptResponse(
   fixture: import("../support/forge.cts").ForgeFixture,
   shouldDrop: (action: unknown) => boolean,
+  failure: Failure,
   diagnostic: string,
 ) {
   const actions: unknown[] = [];
@@ -16,14 +23,19 @@ function dropWorkspaceResponse(
       const action = args[0]?.action ?? "load";
       actions.push(action);
       const result = await Reflect.apply(handler, receiver, args);
-      if (shouldDrop(action)) throw new Error(diagnostic);
+      if (shouldDrop(action)) return failure(diagnostic);
       return result;
     },
   });
   return actions;
 }
 
-test("Retry after a refused review hides bridge diagnostics and reads restored access", { timeout: 90_000 }, async t => {
+test("Retry after a refused review hides bridge diagnostics and reads restored access", { timeout: 90_000 },
+  t => retryReview(t, rejectCall));
+test("Retry hides a protected title returned in a malformed error", { timeout: 90_000 },
+  t => retryReview(t, diagnostic => ({ error: [diagnostic] })));
+
+async function retryReview(t: import("node:test").TestContext, failure: Failure) {
   const fixture = createForgeFixture();
   fixture.version = 12;
   fixture.state = { revision: 1, items: [
@@ -42,7 +54,7 @@ test("Retry after a refused review hides bridge diagnostics and reads restored a
   assert.ok(confirm);
 
   let dropLoad = true;
-  const actions = dropWorkspaceResponse(fixture, action => dropLoad && action === "load",
+  const actions = interruptResponse(fixture, action => dropLoad && action === "load", failure,
     "Bridge routing trace for Private release decision");
   fixture.version = null;
   await product("click", confirm);
@@ -69,9 +81,14 @@ test("Retry after a refused review hides bridge diagnostics and reads restored a
   assert.deepEqual(actions.filter(kind => kind !== "load"), ["review"]);
   assert.equal(fixture.writeAttempts, 0);
   assert.deepEqual(fixture.state, initial);
-});
+}
 
-test("A dropped link confirmation hides bridge diagnostics and recovers the existing Jira issue", { timeout: 90_000 }, async t => {
+test("A dropped link confirmation hides bridge diagnostics and recovers the existing Jira issue", { timeout: 90_000 },
+  t => retryLink(t, rejectCall));
+test("A malformed confirmation body stays private while Product recovers the saved link", { timeout: 90_000 },
+  t => retryLink(t, diagnostic => ({ body: diagnostic })));
+
+async function retryLink(t: import("node:test").TestContext, failure: Failure) {
   const fixture = createForgeFixture();
   fixture.state = { revision: 1, items: [
     { id: "decision", type: "Decision", title: "Private rollout decision", why: "Keep the rollout in stages.",
@@ -87,7 +104,7 @@ test("A dropped link confirmation hides bridge diagnostics and recovers the exis
   assert.deepEqual(await jiraResults(product), [["23"]]);
 
   let dropConfirmation = true;
-  const actions = dropWorkspaceResponse(fixture, action => dropConfirmation && action === "linkCreated",
+  const actions = interruptResponse(fixture, action => dropConfirmation && action === "linkCreated", failure,
     "Bridge routing trace for Private rollout decision");
   await click("Confirm link");
   await product("wait", "[role=alert]");
@@ -113,4 +130,4 @@ test("A dropped link confirmation hides bridge diagnostics and recovers the exis
   assert.deepEqual(await jiraResults(product), [["23"]]);
   assert.deepEqual(fixture.state, persisted);
   assert.equal(fixture.writeAttempts, 1);
-});
+}

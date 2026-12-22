@@ -8,10 +8,20 @@ interface ResolverError {
 }
 type ChangeResult = { saved: true } | { error: string; retryLink?: boolean; discardWorkspace?: boolean };
 
+function isPublicError(result: Partial<ResolverError>) {
+  if (typeof result.error !== "string" || !result.error.trim()) return false;
+  const fields = Object.keys(result).length;
+  return fields === 1 || (fields === 2 && (result.accessRefused === true || typeof result.retryLink === "boolean"));
+}
+
 async function workspaceRequest(payload: Record<string, unknown>) {
   try {
     const response = await invoke<Workspace | ResolverError | { saved: boolean }>("workspace", payload);
-    return "body" in response ? response.body : response;
+    const result = "body" in response ? response.body : response;
+    if (!result || typeof result !== "object" || Array.isArray(result) || ("error" in result && !isPublicError(result))) {
+      throw new Error("Invalid workspace response.");
+    }
+    return result;
   } catch {
     throw new Error("Preface could not confirm the request. Check access and try again.");
   }
@@ -45,7 +55,7 @@ async function changeWorkspace(payload: Record<string, unknown>): Promise<Change
 async function loadWorkspace(recheckingReview: boolean): Promise<Workspace> {
   try {
     const result = await workspaceRequest({ action: "load" });
-    if ("items" in result) {
+    if ("items" in result && Array.isArray(result.items) && Array.isArray(result.sprint)) {
       return result;
     }
     throw new Error("error" in result ? result.error : "Unexpected response from Preface.");
