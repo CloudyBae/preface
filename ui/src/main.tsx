@@ -108,7 +108,6 @@ function App() {
       const response = await invoke<ResolverWorkspace | { error: string }>("workspace", { action: "load" });
       const result = "body" in response ? response.body : response;
       if ("error" in result) {
-        confirmLink(null);
         set(undefined);
         throw new Error(result.error);
       }

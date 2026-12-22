@@ -1,3 +1,4 @@
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { execFile }: typeof import("node:child_process") = require("node:child_process");
 const { once }: typeof import("node:events") = require("node:events");
 const { readFile, readdir }: typeof import("node:fs/promises") = require("node:fs/promises");
@@ -71,8 +72,20 @@ function articleActions(snapshot: string, title: string) {
   return article.actions;
 }
 
+async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
+  const confirmation = await product("snapshot");
+  const statusNames = [...confirmation.matchAll(/status "([^"]+)"/g)].map((match) => match[1]);
+  const statuses = await Promise.all(statusNames.map((name) => product("find", "role", "status", "text", "--name", name)));
+  assert.ok(statuses.some((status) => {
+    const displayed = status.trim();
+    return displayed === id || displayed.toUpperCase() === key;
+  }), `Created issue identity was not visible: ${id} or ${key}`);
+  assert.match(await product("get", "text", "main"),
+    /\b(?:Jira (?:has )?(?:already )?created|Jira completed issue creation|(?:issue|work item) (?:was |has been )?(?:already )?(?:created|exists))\b/i);
+}
+
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -91,4 +104,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, backgroundOnly, articles, articleActions };
+module.exports = { openApp, backgroundOnly, articles, articleActions, assertCreatedIssue };
