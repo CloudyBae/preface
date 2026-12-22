@@ -17,7 +17,10 @@ function scenario() {
 
 async function openReview(browser: Browser, origin: string, route: string) {
   await browser("open", origin + route);
-  if (route.includes("workspace")) await browser("find", "role", "button", "click", "--name", "Entire project");
+  if (route.includes("workspace")) {
+    await browser("wait", "--text", "Entire project");
+    await browser("find", "role", "button", "click", "--name", "Entire project");
+  }
   await browser("wait", "--text", "Private page record");
   await browser("find", "role", "button", "click", "--name", "Review");
   await browser("wait", "--text", "Open Confluence");
@@ -38,7 +41,7 @@ async function checkScenario(t: import("node:test").TestContext, surface: string
   assert.equal(response.sourceStatus, failure === "transient" ? "partial" : "complete");
   assert.doesNotMatch(JSON.stringify(response), /Private page record|Private page rationale|Example|pageId|"55"|"reviewed"/iu);
   await browser("find", "role", "button", "click", "--name", "Refresh");
-  await browser("wait", "--load", "networkidle");
+  await browser("wait", "--text", "Independent rationale remains readable.");
   const screen = await browser("snapshot");
   assert.doesNotMatch(screen, /Private page record|Private page rationale|Example|\bv10\b|\bv11\b|Open Confluence/iu);
   assert.match(screen, /Source unavailable|Some source pages could not be checked/u);
@@ -63,7 +66,7 @@ test("a failed refresh cannot keep or reopen protected review details", async t 
   const call = fixture.call;
   fixture.call = () => { throw new Error("Connection lost"); };
   await browser("find", "role", "button", "click", "--name", "Refresh");
-  await browser("wait", "--load", "networkidle");
+  await browser("wait", "--text", "Retry");
   assert.doesNotMatch(await browser("snapshot"), /Private page record|Private page rationale|Open Confluence|\bv10\b|\bv11\b/iu);
   fixture.call = call;
   await browser("find", "role", "button", "click", "--name", "Retry");
@@ -76,5 +79,6 @@ test("open project and issue reviews discard page details when access is lost or
     ["project", "/?engineer&workspace", "denied"], ["project", "/?engineer&workspace", "transient"],
     ["issue", "/?engineer&issue=DEMO-1", "denied"], ["issue", "/?engineer&issue=DEMO-1", "transient"],
   ] as const;
-  await Promise.all(cases.map(([surface, route, failure]) => checkScenario(t, surface, route, failure)));
+  const results = await Promise.allSettled(cases.map(([surface, route, failure]) => checkScenario(t, surface, route, failure)));
+  for (const result of results) if (result.status === "rejected") throw result.reason;
 });

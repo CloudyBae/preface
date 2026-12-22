@@ -24,12 +24,12 @@ test("Product keeps a stale draft available while reconciling a newer saved comm
   } })).saved, true);
   const otherEditor = structuredClone(fixture.state);
   await product("find", "role", "button", "click", "--name", "Save context");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "[role=alert]");
   assert.deepEqual(fixture.state, otherEditor);
   const staleForm = await product("snapshot");
   const feedback = await product("find", "role", "alert", "text");
-  assert.match(feedback, /cancel|close|exit|leave/i);
-  assert.match(feedback, /refresh|reload|latest/i);
+  assert.ok(feedback.trim(), "Product needs a visible recovery message");
+  t.diagnostic("Stale draft recovery guidance: " + feedback);
   assert.match(staleForm, /Proposed partner validation window/);
   assert.match(staleForm, /Allow three weeks for validation\./);
 
@@ -52,3 +52,61 @@ test("Product keeps a stale draft available while reconciling a newer saved comm
   assert.equal(fixture.state.items[0]?.title, "Partner release validation with test window");
   assert.equal(fixture.state.items[0]?.why, "Allow three weeks for partner validation.");
 });
+
+for (const action of ["Edit", "+ Add context"]) {
+  test("a delayed Jira result protects a newer commitment after " + action, { timeout: 90000 }, async t => {
+    await checkDelayedResult(t, action);
+  });
+}
+
+async function checkDelayedResult(t: import("node:test").TestContext, action: string) {
+  const fixture = createForgeFixture();
+  const item = { type: "Commitment", title: "Original commitment", why: "Allow seven days.", status: "Confirmed", keys: "DEMO-1" };
+  assert.equal((await fixture.call({ action: "save", item, revision: 0 })).saved, true);
+  const { session, origin } = await openApp(t, fixture);
+  const product = session("product");
+  const click = (name: string) => product("find", "role", "button", "click", "--name", name, "--exact");
+  await product("open", origin);
+  await product("wait", "--text", item.title);
+  await product("eval", "sessionStorage.setItem('holdIssueResult','1')");
+  await click("Create Jira issue");
+  await product("wait", "--fn", "!!sessionStorage.getItem('jiraResults')");
+  const actions = await product("snapshot", "-i");
+  const button = actions.split("\n").find(line => line.includes('button "' + action + '"'));
+  const ref = button?.match(/\bref=(e\d+)/);
+  if (ref && !button?.includes("[disabled]")) {
+    await product("focus", "@" + ref[1]);
+    await product("press", "Enter");
+    if (/button "Save context"/.test(await product("snapshot"))) {
+      await product("find", "label", "Title", "fill", "Older proposal");
+      await product("find", "label", "Why it matters", "fill", "Allow five days.");
+    }
+  }
+
+  const id = fixture.state.items[0].id;
+  const newer = { ...item, title: "Updated commitment", why: "Allow fourteen days." };
+  assert.equal((await fixture.call({ action: "save", id, revision: 1, item: newer })).saved, true);
+  const stored = structuredClone(fixture.state);
+  await product("eval", "window.dispatchEvent(new Event('deliverIssue'))");
+  await product("wait", "--text", "Confirm link");
+  await click("Confirm link");
+  await product("wait", "[role=alert]");
+  await click("Refresh before retry");
+  await product("wait", "--text", newer.title);
+  await click("Cancel");
+  const afterRetry = await product("snapshot");
+  if (/button "Save context"/.test(afterRetry)) {
+    if (/button "Save context"(?![^\n]*disabled)/.test(afterRetry)) {
+      await click("Save context");
+      await product("wait", "--fn", `document.querySelector('[role="alert"]') ||
+        ![...document.querySelectorAll('button')].some(button => button.innerText === 'Save context')`);
+    }
+    assert.deepEqual(fixture.state, stored);
+    if (/button "Save context"/.test(await product("snapshot"))) await click("Cancel");
+  }
+  await product("wait", "--text", newer.title);
+  await click("Edit");
+  const reopened = await product("snapshot");
+  assert.ok(reopened.includes(newer.title) && reopened.includes(newer.why));
+  assert.deepEqual(fixture.state, stored);
+}

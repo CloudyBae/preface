@@ -77,34 +77,68 @@ async function jiraResults(product: (...args: string[]) => Promise<string>) {
   return JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
 }
 
+async function inspectEngineerActions(browser: (...args: string[]) => Promise<string>, surface: string) {
+  const actions: {article?: string; name: string; destination: string}[] = [];
+  const visited = new Set<string>();
+  await browser("eval", `window.addEventListener('click', event => {
+    const href = event.target.closest('a[href]')?.getAttribute('href');
+    if (event.defaultPrevented || !href) return;
+    event.preventDefault();
+    document.getElementById('bridge-destination').textContent = href;
+  })`);
+  async function visit() {
+    const screen = await browser("snapshot");
+    const next = screen.split("\n").flatMap(line => {
+      const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
+      if (!control || line.includes("[disabled") || ["Back", "Refresh", "Entire project", "Active sprints"].includes(control[1])) return [];
+      return [{name: control[1], ref: "@" + control[2]}];
+    }).find(control => !visited.has(control.ref));
+    if (!next) return;
+    visited.add(next.ref);
+    const article = articles(screen).find(card => card.actions.some(action => action.ref === next.ref))?.name;
+    await browser("eval", `(document.getElementById("bridge-destination") ??
+      document.body.appendChild(Object.assign(document.createElement("output"), {id:"bridge-destination"}))).textContent = ""`);
+    await browser("click", next.ref);
+    assert.equal(await jiraResults(browser), null, surface + " offered native Jira creation");
+    const destination = (await browser("get", "text", "#bridge-destination")).trim();
+    actions.push({ article, name: next.name, destination });
+    await visit();
+  }
+  await visit();
+  return actions;
+}
+
 function confirmationText() {
-  const nodes = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
-  const results: string[] = [];
-  const blocks = new Map<Element, string>();
+  const root = document.querySelector("main") ?? document.body;
+  const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const plain: string[] = [];
+  const notice: string[] = [];
   while (nodes.nextNode()) {
     const parent = nodes.currentNode.parentElement;
     if (!parent?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
         parent.closest('[aria-hidden="true"], [inert], script, style')) continue;
-    if (parent.closest('output, [role="status"]')) results.push(nodes.currentNode.textContent ?? "");
-    let block = parent;
-    while (getComputedStyle(block).display.startsWith("inline") && block.parentElement) block = block.parentElement;
-    blocks.set(block, (blocks.get(block) ?? "") + nodes.currentNode.textContent);
+    const text = nodes.currentNode.textContent ?? "";
+    notice.push(text);
+    if (!parent.closest('output, [role="status"], [role="alert"]')) plain.push(text);
   }
-  const lines = [...blocks.values()].map(text => text.trim().replace(/\s+/g, " ")).filter(Boolean);
-  return { lines, results };
+  return { notice: notice.join(" "), plain: plain.join(" ") };
 }
 
 async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
-  const { lines, results }: { lines: string[]; results: string[] } = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
-  const identifiers = (results.some(text => /\d/.test(text)) ? results : lines).join(" ").match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
-  const issues = identifiers.filter(value => /^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$/i.test(value));
-  assert.ok(issues.length && issues.every(value => value === id || value.toUpperCase() === key),
-    "Expected an unambiguous visible Jira issue " + id + " or " + key);
-  return lines.join(" ");
+  const { notice, plain }: ReturnType<typeof confirmationText> = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
+  const snapshot = await product("snapshot");
+  const result = /status "Created Jira issue"/.test(snapshot)
+    ? await product("find", "role", "status", "text", "--name", "Created Jira issue", "--exact")
+    : /\d/.test(plain) ? plain : notice;
+  const words = result.match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
+  const identifiers = words.filter(value => /^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$/i.test(value));
+  assert.ok(identifiers.length && identifiers.every(value => value === id || value.toUpperCase() === key),
+    "Expected the visible Jira result to identify " + id + " or " + key);
+  return notice;
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -123,4 +157,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
+module.exports = { openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };

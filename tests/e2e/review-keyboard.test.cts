@@ -109,11 +109,10 @@ test("keyboard users can review a narrow issue panel and return to the originati
     await product("press", "Enter");
     assert.equal(review.count(), 1);
     review.resume();
-    await product("wait", "--load", "networkidle");
+    await product("wait", "--fn", "document.activeElement.matches('h1, [role=heading][aria-level=\"1\"]')");
     assert.equal(review.count(), 1);
     assert.equal(fixture.state.items.find(item => item.id === "decision-one")?.reviewed, 11);
     assert.equal(fixture.state.items.find(item => item.id === "decision-two")?.reviewed, 10);
-    assert.equal((await product("eval", `document.activeElement.matches('h1, [role=heading][aria-level="1"]')`)).trim(), "true");
   } finally {
     review.finish();
   }
