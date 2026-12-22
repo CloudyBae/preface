@@ -2,7 +2,7 @@
 
 ## Baseline
 
-Use the checkout and tool versions described in the [verifier guide](../SKILL.md). The manifest registers a Jira project page and an issue context panel backed by the workspace resolver. Preface's five human experiences share these two placements. The read-only issue context action can be exercised locally. The checked-in manifest contains a placeholder app ID and no MCP registration.
+Use the checkout and tool versions described in the [verifier guide](../SKILL.md). The manifest contains Jira project and issue placements backed by the workspace resolver, a locally testable read-only issue context action, and a local Rovo MCP candidate for that action. The checked-in app ID is a placeholder; neither that value nor the candidate proves registration, installation or live client discovery. Preface's five human experiences share the Jira placements.
 
 ## Running and reading results
 

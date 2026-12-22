@@ -15,6 +15,25 @@ modules:
   function:
     - key: backend
       handler: index.handler
+    - key: context-read
+      handler: index.getWorkContext
+  action:
+    - key: get-work-context
+      name: Get work context
+      function: context-read
+      actionVerb: GET
+      description: Read authorized business context for a Jira issue.
+      inputs:
+        issue_key:
+          title: Issue key
+          type: string
+          required: true
+          description: A Jira issue key.
+  rovo:mcp:
+    - key: preface-context
+      name: Preface
+      tools:
+        - get-work-context
 resources:
   - key: workspace
     path: ui/dist
@@ -25,6 +44,14 @@ permissions:
     - storage:app
 app:
   id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  rovo:
+    tag: preface
+    description: Read the business context, commitments and source status for one Jira issue.
+    keywords:
+      - jira
+      - business-context
+      - commitments
+      - decisions
   runtime:
     name: nodejs24.x
   compatibility:
