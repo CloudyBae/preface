@@ -52,10 +52,10 @@ test("malformed keys and scope leave the saved entry and revision unchanged", as
   assert.equal((await fixture.call({ action: "save", revision: 0, item: sample })).saved, true);
   await Promise.all([
     { ...sample, title: "Cleared keys", keys: "" },
-    { ...sample, title: "Null keys", keys: null },
-    { ...sample, title: "False keys", keys: false },
-    { ...sample, title: "Null scope", keys: "", workScope: null },
-    { ...sample, title: "False scope", keys: "", workScope: false },
+    { ...sample, title: "Null keys", keys: null, workScope: "project" },
+    { ...sample, title: "False keys", keys: false, workScope: "project" },
+    { ...sample, title: "Null scope", keys: "DEMO-1", workScope: null },
+    { ...sample, title: "False scope", keys: "DEMO-1", workScope: false },
   ].map(item => rejectsWithoutChanging(fixture, item)));
 });
 
