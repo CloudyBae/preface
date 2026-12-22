@@ -131,7 +131,8 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   await assertCreatedIssue(product, "26", "DEMO-5");
   const revisionBeforeRetry = fixture.state.revision;
   await product("find", "role", "button", "click", "--name", "Confirm link");
-  await product("wait", "--text", "DEMO-5");
+  await product("wait", "--fn", `[...document.querySelectorAll('article, [role="article"]')].some(card =>
+    card.innerText.includes('Retry-safe commitment') && card.innerText.includes('DEMO-5'))`);
   const project = await product("snapshot");
   assert.equal(fixture.state.revision, revisionBeforeRetry + (failure === "before" ? 1 : 0));
   assert.equal(fixture.writeAttempts - writesBeforeRetry, failure === "before" ? 1 : 0);
