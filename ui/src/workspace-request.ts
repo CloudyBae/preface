@@ -9,8 +9,12 @@ interface ResolverError {
 type ChangeResult = { saved: true } | { error: string; retryLink?: boolean; discardWorkspace?: boolean };
 
 async function workspaceRequest(payload: Record<string, unknown>) {
-  const response = await invoke<Workspace | ResolverError | { saved: boolean }>("workspace", payload);
-  return "body" in response ? response.body : response;
+  try {
+    const response = await invoke<Workspace | ResolverError | { saved: boolean }>("workspace", payload);
+    return "body" in response ? response.body : response;
+  } catch {
+    throw new Error("Preface could not confirm the request. Check access and try again.");
+  }
 }
 
 async function changeWorkspace(payload: Record<string, unknown>): Promise<ChangeResult> {
