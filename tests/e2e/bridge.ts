@@ -14,6 +14,9 @@ Object.assign(window, { __bridge: {
       sessionStorage.removeItem("cancelNextIssue");
       const creations = JSON.parse(sessionStorage.getItem("jiraResults") ?? "[]");
       sessionStorage.setItem("jiraResults", JSON.stringify([...creations, payload.map(issue => issue.issueId)]));
+      if (sessionStorage.getItem("holdIssueResult")) {
+        await new Promise<void>(resolve => window.addEventListener("deliverIssue", () => resolve(), { once: true }));
+      }
       args.data?.onClose({ payload });
       return null;
     }
