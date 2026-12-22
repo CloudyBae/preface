@@ -53,6 +53,8 @@ Replace an entry’s Jira link or Confluence page with one the user cannot read.
 
 Try adding a new entry. Revoke project access while Jira or Confluence checks a proposed association. Retry should read the latest state without saving. Simulate a failed lookup while Product retains access. Verify that Product can correct the draft and that no change was saved.
 
+Propose a link that another visible entry already uses. Withdraw access to that issue or page and let the save fail. Cancel the draft. Delay the next read and check that the previously visible entry stays hidden. If the read fails, use Retry. Check for other readable entries and verify that no write was repeated.
+
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 
 In the engineer panel, check that an outage shows a retry message alongside the independent reason. The unavailable source must reveal no protected title, rationale or link. While Jira checks the links, Product cannot open Edit or Review on the previous results. If the lookup fails, refresh after recovery and confirm that the linked reason returns and the warning clears.
@@ -69,7 +71,7 @@ Start in Entire project and save an objective with the default scope. Check that
 
 Edit a linked commitment. Try an unsafe URL, a malformed issue key and a missing issue. Inspect the feedback, correct only the invalid fields and reload. Check that the same commitment retained its owner, date, status and reason with one corrected issue link. Follow the source from that issue and confirm its full destination. Verify that removal names the saved commitment.
 
-Save a newer version of the same commitment after opening the editor. Submit the older draft. Check that the draft keeps both edits. Read the recovery message in the browser test output. It should explain how to keep a copy, close the editor and then refresh. Reject instructions to refresh while the editor is still open. Refresh, compare the latest entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
+Save a newer version of the same commitment after opening the editor. Submit the older draft. Check that the draft keeps both edits. Read the recovery message in the browser test output. It should explain how to keep a copy and that Cancel refreshes the workspace. Check that Cancel brings back the latest readable commitment. Refresh again, compare the entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
 
 Change only the accessible Confluence version. In Entire project, Active sprints and the child issue, check that the warning identifies the saved entry and both versions. The authored explanation must stay unchanged. Inspect explicitly linked work, distinguish the inherited child and close without acknowledging. Check that unrelated work has no warning for this entry.
 

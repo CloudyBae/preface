@@ -142,6 +142,15 @@ function App() {
   useEffect(() => {
     run();
   }, []);
+  function dismiss(recheck: boolean) {
+    edit(null);
+    confirmLink(null);
+    fail("");
+    if (recheck) {
+      set(undefined);
+      void run();
+    }
+  }
   if (!data)
     return (
       <main className={pending ? "form" : undefined}>
@@ -222,14 +231,7 @@ function App() {
           {projectWide ? "Verify project" : "Confirm link"}
         </button>
         {(!entry || error) && <button disabled={busy} onClick={() => run()}>Refresh before retry</button>}
-        <button disabled={busy} onClick={() => {
-          confirmLink(null);
-          fail("");
-          if (!entry) {
-            set(undefined);
-            void run();
-          }
-        }}>Cancel</button>
+        <button disabled={busy} onClick={() => dismiss(!entry || Boolean(error))}>Cancel</button>
       </main>
     );
   }
@@ -313,10 +315,7 @@ function App() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => {
-                edit(null);
-                fail("");
-              }}
+              onClick={() => dismiss(Boolean(error))}
             >
               Cancel
             </button>
