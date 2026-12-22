@@ -12,7 +12,7 @@ type Call = {
   (payload?: {action?: never}, issue?: {id: string}, role?: string): Promise<View & Mutation>;
   (payload: Record<string, unknown>, issue?: {id: string}, role?: string): Promise<Mutation>;
 };
-export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; failNextWrite?: "before" | "after"; operations: Operation[]; appRead: (path: string) => Response; appReadPage: (id: string) => Response; call: Call; action: (payload: unknown, context?: ActionContext) => Promise<unknown>};
+export type ForgeFixture = {state: State; admin: boolean; browse: boolean; access: boolean; version: number | null; sourceFailure: "none" | "throw" | "server" | "malformed"; failNextWrite?: "before" | "after"; operations: Operation[]; readonly writeAttempts: number; appRead: (path: string) => Response; appReadPage: (id: string) => Response; call: Call; action: (payload: unknown, context?: ActionContext) => Promise<unknown>};
 export type Tools = {createForgeFixture: typeof createForgeFixture; matchesAssociation: typeof matchesAssociation};
 const { AsyncLocalStorage }: typeof import("node:async_hooks") = require("node:async_hooks");
 
@@ -33,6 +33,7 @@ function matchesAssociation(jql: string) {
 interface FixtureOptions {
   requestJira?: Override;
   sprintKeys?: string[] | string[][];
+  projectId?: string;
   installationId?: string;
   sharedStorage?: Map<string, State>;
   extraIssues?: { id: string; key: string; projectId: string }[];
@@ -42,19 +43,22 @@ interface FixtureOptions {
 }
 
 function createForgeFixture(overrides: FixtureOptions = {}) {
+  const project = overrides.projectId ?? "12";
   const caller = new AsyncLocalStorage<string>();
   const installationId = overrides.installationId ?? "installation-12";
   const stored = overrides.sharedStorage ?? new Map<string, State>();
   const operations: Operation[] = [];
-  const fixture: ForgeFixture = { operations, appRead: () => { throw new Error("App fixture not initialized"); }, appReadPage: () => { throw new Error("App fixture not initialized"); }, action: async () => { throw new Error("Action fixture not initialized"); }, call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored.get(`${installationId}:brief:12`) ?? {revision: 0, items: []}; },
-    set state(next: State) { stored.set(`${installationId}:brief:12`, next); }, admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
+  const fixture: ForgeFixture = { operations, appRead: () => { throw new Error("App fixture not initialized"); }, appReadPage: () => { throw new Error("App fixture not initialized"); }, action: async () => { throw new Error("Action fixture not initialized"); }, call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored.get(`${installationId}:brief:${project}`) ?? {revision: 0, items: []}; },
+    set state(next: State) { stored.set(`${installationId}:brief:${project}`, next); },
+    get writeAttempts() { return operations.filter(operation => operation.kind === "storage-set").length; },
+    admin: true, browse: true, access: true, version: 11, sourceFailure: "none" };
   const tickets = [
     { id: "21", key: "DEMO-1", parent: "", summary: "Epic" },
     { id: "23", key: "DEMO-2", parent: "DEMO-1", summary: "Validate" },
     { id: "24", key: "DEMO-3", parent: "DEMO-1", summary: "Ship" },
     { id: "26", key: "DEMO-5", parent: "", summary: "Logging" },
   ].map(({ id, key, parent, summary }) => ({ id, key, fields: {
-    project: { id: "12" }, parent: parent ? { key: parent } : undefined,
+    project: { id: project }, parent: parent ? { key: parent } : undefined,
     summary, status: { name: "Open" },
   } }));
   for (const { id, key, projectId: issueProject } of overrides.extraIssues ?? []) {
@@ -63,8 +67,8 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
   const byId = (id: string) => tickets.find((ticket) => ticket.id === id || ticket.key === id);
   function requestJira(path: string, options: RequestOptions) {
     if (path.includes("/mypermissions")) {
-      const project = new URLSearchParams(path.split("?")[1]).get("projectId") ?? "";
-      const permission = overrides.permissions?.[`${installationId}:${caller.getStore()}:${project}`];
+      const requestedProject = new URLSearchParams(path.split("?")[1]).get("projectId") ?? "";
+      const permission = overrides.permissions?.[`${installationId}:${caller.getStore()}:${requestedProject}`];
       return ok({ permissions: {
         BROWSE_PROJECTS: { havePermission: permission?.browse ?? (overrides.permissions ? false : fixture.browse) },
         ADMINISTER_PROJECTS: { havePermission: permission?.admin ?? (!overrides.permissions && fixture.admin && caller.getStore() === "product") },
@@ -94,12 +98,12 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
     get(key: string) {
       operations.push({ kind: "storage-get", path: key });
       const value = stored.get(`${installationId}:${key}`);
-      if (!value && key !== "brief:12") throw new Error("Unexpected storage key: " + key);
+      if (!value && key !== "brief:" + project) throw new Error("Unexpected storage key: " + key);
       return structuredClone(value);
     },
     set(key: string, value: State) {
       operations.push({ kind: "storage-set", path: key });
-      if (key !== "brief:12" && !stored.has(`${installationId}:${key}`)) throw new Error("Unexpected storage key: " + key);
+      if (key !== "brief:" + project && !stored.has(`${installationId}:${key}`)) throw new Error("Unexpected storage key: " + key);
       if (fixture.failNextWrite === "before") {
         fixture.failNextWrite = undefined;
         throw new Error("simulated storage response failure");
@@ -168,7 +172,7 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
     fixture.appReadPage = id => api.asApp().requestConfluence(`/wiki/api/v2/pages/${id}`);
     fixture.action = (payload, context = { principal: { accountId: "viewer" }, installation: { ari: { installationId } } }) => caller.run(context.principal?.accountId ?? "", () => getWorkContext(payload, context));
     fixture.call = (payload = {}, issue?: {id: string}, role = "product") => caller.run(role, () => handler({
-      context: { extension: { project: { id: "12" }, issue } },
+      context: { extension: { project: { id: project }, issue } },
       call: { functionKey: "workspace", payload },
     }, { principal: { accountId: role } }));
   } finally {
