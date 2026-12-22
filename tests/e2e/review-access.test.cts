@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { warningAction, openApp }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -22,7 +22,9 @@ async function openReview(browser: Browser, origin: string, route: string) {
     await browser("find", "role", "button", "click", "--name", "Entire project");
   }
   await browser("wait", "--text", "Private page record");
-  await browser("find", "role", "button", "click", "--name", "Review");
+  const action = warningAction(await browser("snapshot"), "Private page record");
+  assert.ok(action);
+  await browser("click", action.ref);
   await browser("wait", "--text", "Open Confluence");
   assert.match(await browser("snapshot"), /\bv10\b.*\bv11\b/u);
 }

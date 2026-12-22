@@ -30,13 +30,17 @@ export function SourceReview({ review, admin, busy, renderTicket, onOpen, onRefr
       <p className="notice">Reviewed v{review.reviewed} → current v{review.source.version}</p>
       <p>Open the page history and compare these versions. A page edit may leave the requirement unchanged.</p>
       <button onClick={onOpen}>Open Confluence ↗</button>
-      <h3>Explicit links</h3>
-      {review.keys.length ? review.keys.map(k => <React.Fragment key={k}>{renderTicket(k)}</React.Fragment>) : review.workScope === "unlinked" ? "No work linked yet" : "Entire project"}
-      {inherited.length > 0 && <>
-        <h3>Inherited matches in this view</h3>
-        {inherited.map(k => <React.Fragment key={k}>{renderTicket(k)}</React.Fragment>)}
-        <p>Other tickets may also inherit this context.</p>
-      </>}
+      <section aria-labelledby="explicit-work">
+        <h3 id="explicit-work">Explicit links</h3>
+        {review.keys.length ? review.keys.map(k => <React.Fragment key={k}>{renderTicket(k)}</React.Fragment>) : review.workScope === "unlinked" ? "No work linked yet" : "Entire project"}
+      </section>
+      {inherited.length > 0 && (
+        <section aria-labelledby="inherited-work">
+          <h3 id="inherited-work">Inherited matches in this view</h3>
+          {inherited.map(k => <React.Fragment key={k}>{renderTicket(k)}</React.Fragment>)}
+        </section>
+      )}
+      {review.keys.length > 0 && <p>Other tickets may also inherit this context.</p>}
       <p>Marking this context item reviewed applies to everyone. It leaves Jira tickets unchanged.</p>
       {admin && <button disabled={busy || review.keys.length >= 8} onClick={onCreate}>Create Jira issue</button>}
       {admin && review.keys.length >= 8 && <small>All eight issue links are in use.</small>}

@@ -62,21 +62,35 @@ async function waitForSnapshot(
   return waitForSnapshot(browser, ready, message, deadline);
 }
 
-function articles(snapshot: string) {
+function sections(snapshot: string, role: "article" | "region") {
   const lines = snapshot.split("\n");
   return lines.flatMap((line, index) => {
-    const card = line.match(/- article(?: "([^"]*)")?.*?\bref=(e\d+)/);
-    if (!card) return [];
+    const card = line.match(/- (article|region)(?: "([^"]*)")?.*?\bref=(e\d+)/);
+    if (!card || card[1] !== role) return [];
     const indent = line.search(/\S/);
     const children = lines.slice(index + 1);
     const end = children.findIndex(child => child.search(/\S/) <= indent);
     const body = end < 0 ? children : children.slice(0, end);
     const actions = body.flatMap(child => {
       const match = child.match(/- (?:link|button) "([^"]+)".*?\bref=(e\d+)/);
-      return match ? [{ name: match[1], ref: "@" + match[2] }] : [];
+      return match ? [{ name: match[1], ref: "@" + match[2], disabled: /\bdisabled\b/.test(child.slice(child.lastIndexOf('"') + 1)) }] : [];
     });
-    return [{ name: card[1], ref: "@" + card[2], content: body.join("\n"), actions }];
+    return [{ name: card[2], ref: "@" + card[3], content: body.join("\n"), actions }];
   });
+}
+
+function articles(snapshot: string) {
+  return sections(snapshot, "article");
+}
+
+function regionActions(snapshot: string, title: string | RegExp) {
+  return sections(snapshot, "region")
+    .filter(region => typeof title === "string" ? region.name === title : title.test(region.name))
+    .flatMap(region => region.actions);
+}
+
+function warningAction(snapshot: string, title: string) {
+  return regionActions(snapshot, title).find(action => !action.disabled);
 }
 
 function articleActions(snapshot: string, title: string) {
@@ -150,7 +164,7 @@ async function assertCreatedIssue(product: (...args: string[]) => Promise<string
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {waitForSnapshot: typeof waitForSnapshot; inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -169,4 +183,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { waitForSnapshot, openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
+module.exports = { regionActions, warningAction, waitForSnapshot, openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };

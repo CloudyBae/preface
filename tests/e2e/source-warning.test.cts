@@ -1,12 +1,12 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, regionActions, warningAction }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
-function createScenario() {
-  const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3"] });
+function createScenario(sprintKeys = ["DEMO-2", "DEMO-3"]) {
+  const fixture = createForgeFixture({ sprintKeys });
   fixture.version = 10;
   fixture.state = { revision: 1, items: [
     { id: "epic-source", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1", "DEMO-3"], workScope: "linked", reviewed: 10, page: "55" },
@@ -26,13 +26,29 @@ async function refresh(browser: Browser) {
   return readWarning(browser);
 }
 
-const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu);
-
-async function readWarning(browser: Browser) {
+async function readWarning(browser: Browser, title = "Partner sign-off") {
   await browser("wait", "--text", "v11");
-  const alert = await browser("find", "role", "region", "text", "--name", "Partner sign-off", "--exact");
-  assert.deepEqual(words(alert), words("Source updated Review needed Partner sign-off v10 v11 Review"));
-  return browser("snapshot");
+  const snapshot = await browser("snapshot");
+  const alert = await browser("find", "role", "region", "text", "--name", title, "--exact");
+  assert.ok(warningAction(snapshot, title));
+  assert.match(alert, /Source updated\W+Review needed/i);
+  assert.ok(alert.includes(title));
+  assert.match(alert, /\bv10\b.*\bv11\b/is);
+  assert.doesNotMatch(alert, /\b(?:current\s+v10|reviewed\s+v11|requires?|must|bans?|mandates?|prohibits?|(?:is|are)\s+(?:now\s+)?(?:required|mandatory|optional))\b/i);
+  return snapshot;
+}
+
+async function inspectWarning(browser: Browser, title = "Partner sign-off") {
+  const action = warningAction(await browser("snapshot"), title);
+  assert.ok(action);
+  await browser("click", action.ref);
+  await browser("wait", "--text", "Reviewed v10");
+  const review = await browser("snapshot");
+  assert.ok(review.includes(title));
+  assert.match(review, /\breviewed\s+v10\b/i);
+  assert.match(review, /\bcurrent\s+v11\b/i);
+  assert.match(review, /\b(?:tickets|children|issues|work items)\s+(?:may|can|might|could)\s+(?:also\s+)?inherit\b/i);
+  return review;
 }
 
 async function followReviewLink(browser: Browser, label: RegExp, destination: string) {
@@ -79,20 +95,14 @@ test("a changed source stays visibly pending on project, sprint and issue views"
   assert.match(inheritedIssue, /Source updated[\s\S]+Service resilience/);
   assertPending(await refresh(direct));
 
-  await projectBrowser("find", "role", "button", "click", "--name", "Review");
-  await projectBrowser("wait", "--text", "Reviewed v10");
-  const review = await projectBrowser("snapshot");
-  const groups = review.split(/\n(?=\s*- heading )/u);
-  const linkedKeys = (label: RegExp) => {
-    const group = groups.find(block => label.test(block.split("\n")[0]));
-    assert.ok(group);
-    return Array.from(group.matchAll(/- (?:button|link) "[^"]*\b(DEMO-\d+)\b[^"]*"/g), match => match[1]).toSorted((left, right) => left.localeCompare(right));
-  };
+  const review = await inspectWarning(projectBrowser);
+  const linkedKeys = (label: RegExp) => regionActions(review, label)
+    .flatMap(action => action.name.match(/\bDEMO-\d+\b/g) ?? [])
+    .toSorted((left, right) => left.localeCompare(right));
   assert.deepEqual(linkedKeys(/explicit/i), ["DEMO-1", "DEMO-3"]);
   assert.deepEqual(linkedKeys(/inherited/i), ["DEMO-2"]);
   assert.match(review, /compare|check the differences/i);
   assert.match(review, /may .*unchanged|might not .*change/i);
-  assert.match(review, /other tickets|example|additional|only.*view/i);
   await followReviewLink(projectBrowser, /\bDEMO-1\b/, "/browse/DEMO-1");
   await followReviewLink(projectBrowser, /\bDEMO-3\b/, "/browse/DEMO-3");
   await followReviewLink(projectBrowser, /\bDEMO-2\b/, "/browse/DEMO-2");
@@ -120,8 +130,18 @@ test("source warnings for work outside the sprint stay in Entire project", async
   const sprint = await refresh(browser);
   assert.doesNotMatch(sprint, /Next quarter audit/);
   await browser("find", "role", "button", "click", "--name", "Entire project");
-  const warning = await browser("find", "role", "region", "text", "--name", "Next quarter audit", "--exact");
-  assert.match(warning, /Review needed.*v10.*v11/is);
+  await readWarning(browser, "Next quarter audit");
+  await inspectWarning(browser, "Next quarter audit");
+});
+
+test("review explains possible child impact even without sprint examples", async t => {
+  const fixture = createScenario([]);
+  fixture.version = 11;
+  const { origin, session } = await openApp(t, fixture);
+  const browser = session("no-sprint-review");
+  await openSurface(browser, origin, "/?engineer&workspace");
+  const review = await inspectWarning(browser);
+  assert.doesNotMatch(review, /DEMO-2/);
 });
 
 test("a readable page without a saved baseline makes no review claim", async t => {
