@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
-const { openApp, backgroundOnly, warningAction, waitForReview, acknowledgment }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
+const { openApp, backgroundOnly, warningAction, waitForReview, assertReviewComparison, acknowledgment }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
 
 async function workspace(t: import("node:test").TestContext, fixture = createForgeFixture()) {
   const { origin, session } = await openApp(t, fixture);
@@ -136,7 +136,7 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
     assert.ok(action);
     await browser("click", action.ref);
     const review = await waitForReview(browser, title);
-    assert.match(review, /\bv11\b.*\bv12\b/iu);
+    assertReviewComparison(review, 11, 12);
     return review;
   }
   assert.equal(acknowledgment(panel, 12), undefined);
