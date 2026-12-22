@@ -97,6 +97,7 @@ function App() {
   async function run(change?: Change) {
     wait(true);
     fail("");
+    let loading = false;
     if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
@@ -116,6 +117,7 @@ function App() {
         inspect(null);
         confirmLink(null);
       }
+      loading = true;
       const response = await invoke<ResolverWorkspace | { error: string }>("workspace", { action: "load" });
       const result = "body" in response ? response.body : response;
       if ("error" in result) {
@@ -131,7 +133,7 @@ function App() {
       if (reviewId && !change && !result.items.some((item) => item.id === reviewId && "source" in item && item.freshness === "Review needed")) inspect(null);
       set(result);
     } catch (e) {
-      if (!change) {
+      if (!change || loading) {
         inspect(null);
         set(undefined);
       }
@@ -146,15 +148,18 @@ function App() {
   }, []);
   if (!data)
     return (
-      <main>
+      <main className={pending ? "form" : undefined}>
+        {pending && <>
+          <h1>Confirm new issue link</h1>
+          <p>Jira already created issue <output aria-label="Created Jira issue">{pending.issueIds.join(", ")}</output>.</p>
+        </>}
         {error ? (
-          <>
-            <p role="alert">{error}</p>
-            <button onClick={() => run()}>Retry</button>
-          </>
+          <p role="alert">{error}</p>
         ) : (
           "Loading project context…"
         )}
+        {error && <button onClick={() => run()}>Retry</button>}
+        {pending && <button disabled={busy} onClick={() => confirmLink(null)}>Cancel</button>}
       </main>
     );
   const { items, current, admin, sprint, notice, project } = data;

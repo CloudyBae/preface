@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { waitForReview, warningAction, openApp }: import("./support.cts").Tools = require("./support.cts");
+const { waitForReview, assertReviewComparison, captureNextLoad, capturedLoad, acknowledgment, warningAction, openApp }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -17,7 +17,7 @@ function scenario() {
 
 async function openReview(browser: Browser, origin: string, route: string) {
   await browser("open", origin + route);
-  if (route.includes("workspace")) {
+  if (route === "/" || route.includes("workspace")) {
     await browser("wait", "--text", "Entire project");
     await browser("find", "role", "button", "click", "--name", "Entire project");
   }
@@ -26,7 +26,7 @@ async function openReview(browser: Browser, origin: string, route: string) {
   assert.ok(action);
   await browser("click", action.ref);
   const review = await waitForReview(browser, "Private page record");
-  assert.match(review, /\bv10\b.*\bv11\b/u);
+  assertReviewComparison(review, 10, 11);
 }
 
 async function checkScenario(t: import("node:test").TestContext, surface: string, route: string, failure: "denied" | "transient") {
@@ -37,16 +37,16 @@ async function checkScenario(t: import("node:test").TestContext, surface: string
   await openReview(browser, origin, route);
   if (failure === "denied") { fixture.version = null; }
   else { fixture.sourceFailure = "server"; }
-  const response = route.includes("workspace")
-    ? await fixture.call({}, undefined, "engineer")
-    : await fixture.call({}, { id: "DEMO-1" }, "engineer");
-  assert.equal(response.sourceStatus, failure === "transient" ? "partial" : "complete");
-  assert.doesNotMatch(JSON.stringify(response), /Private page record|Private page rationale|Example|pageId|"55"|"reviewed"/iu);
+  await captureNextLoad(browser);
   await browser("find", "role", "button", "click", "--name", "Refresh");
   await browser("wait", "--text", "Independent rationale remains readable.");
+  const delivered = await capturedLoad(browser);
+  assert.equal(delivered.request.action, "load");
+  assert.equal(delivered.response.sourceStatus, failure === "transient" ? "partial" : "complete");
+  assert.doesNotMatch(JSON.stringify(delivered.response), /Private page record|Private page rationale|Example|pageId|"55"|"reviewed"/iu);
   const screen = await browser("snapshot");
-  assert.doesNotMatch(screen, /Private page record|Private page rationale|Example|\bv10\b|\bv11\b/iu);
-  assert.match(screen, /Source unavailable|Some source pages could not be checked/u);
+  assert.doesNotMatch(screen, /Private page record|Private page rationale|Example|\b(?:v|version\s+)(?:10|11)\b/iu);
+  assert.match(screen, /Source unavailable|source .* could not be checked|could not check this source/iu);
   assert.match(screen, /Independent rationale remains readable\./u);
   assert.deepEqual(fixture.state, baseline);
   fixture.version = 12;
@@ -69,11 +69,31 @@ test("a failed refresh cannot keep or reopen protected review details", async t 
   fixture.call = () => { throw new Error("Connection lost"); };
   await browser("find", "role", "button", "click", "--name", "Refresh");
   await browser("wait", "--text", "Retry");
-  assert.doesNotMatch(await browser("snapshot"), /Private page record|Private page rationale|\bv10\b|\bv11\b/iu);
+  assert.doesNotMatch(await browser("snapshot"), /Private page record|Private page rationale|Example|\b(?:v|version\s+)(?:10|11)\b/iu);
   fixture.call = call;
   await browser("find", "role", "button", "click", "--name", "Retry");
   await browser("wait", "--text", "Private page record");
   assert.match(await browser("snapshot"), /Independent rationale remains readable\./u);
+});
+
+test("a failed workspace read after acknowledgment closes the protected review", async t => {
+  const fixture = scenario();
+  const { origin, session } = await openApp(t, fixture);
+  const browser = session("product");
+  await openReview(browser, origin, "/");
+  fixture.call = new Proxy(fixture.call, {
+    apply(target, receiver, args: Parameters<typeof fixture.call>) {
+      if (args[0]?.action === "load") throw new Error("Connection lost after review was saved");
+      return Reflect.apply(target, receiver, args);
+    },
+  });
+  const confirm = acknowledgment(await browser("snapshot"), 11);
+  assert.ok(confirm);
+  await browser("click", confirm);
+  await browser("wait", "--text", "Retry");
+  const screen = await browser("snapshot");
+  assert.doesNotMatch(screen, /Private page record|Private page rationale|Example|\b(?:v|version\s+)(?:10|11)\b/iu);
+  assert.deepEqual(fixture.state.items.find(item => item.id === "protected")?.reviewed, 11);
 });
 
 test("open project and issue reviews discard page details when access is lost or unavailable", { timeout: 120_000 }, async t => {
