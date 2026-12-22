@@ -28,7 +28,8 @@ function matchesAssociation(jql: string) {
     issue.fields.project.id === project && keys.includes(issue.key);
 }
 
-function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: string[] | string[][]} = {}) {
+function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: string[] | string[][]; projectId?: string} = {}) {
+  const project = overrides.projectId ?? "12";
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
   const fixture: ForgeFixture = { call: () => { throw new Error("Fixture not initialized"); }, get state() { return stored ?? {revision: 0, items: []}; },
@@ -39,7 +40,7 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
     { id: "24", key: "DEMO-3", parent: "DEMO-1", summary: "Ship" },
     { id: "26", key: "DEMO-5", parent: "", summary: "Logging" },
   ].map(({ id, key, parent, summary }) => ({ id, key, fields: {
-    project: { id: "12" }, parent: parent ? { key: parent } : undefined,
+    project: { id: project }, parent: parent ? { key: parent } : undefined,
     summary, status: { name: "Open" },
   } }));
   const byId = (id: string) => tickets.find((ticket) => ticket.id === id || ticket.key === id);
@@ -72,11 +73,11 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
   }
   const kvs = {
     get(key: string) {
-      if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
+      if (key !== "brief:" + project) throw new Error("Unexpected storage key: " + key);
       return structuredClone(stored);
     },
     set(key: string, value: State) {
-      if (key !== "brief:12") throw new Error("Unexpected storage key: " + key);
+      if (key !== "brief:" + project) throw new Error("Unexpected storage key: " + key);
       fixture.state = structuredClone(value);
     },
   };
@@ -102,7 +103,7 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
     delete require.cache[entry];
     const { handler } = require(entry);
     fixture.call = (payload = {}, issue?: {id: string}, role = "product") => caller.run(role, () => handler({
-      context: { extension: { project: { id: "12" }, issue } },
+      context: { extension: { project: { id: project }, issue } },
       call: { functionKey: "workspace", payload },
     }, { principal: { accountId: role } }));
   } finally {
