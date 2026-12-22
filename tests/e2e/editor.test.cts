@@ -25,7 +25,7 @@ test("Product recovers a linked draft after validation failures without widening
   await product("find", "label", "Or external HTTPS link", "fill", "http://unsafe.example/release");
   async function checkFailure(subject: RegExp) {
     await product("find", "role", "button", "click", "--name", "Save context", "--exact");
-    await product("wait", "--load", "networkidle");
+    await product("wait", "[role=alert]");
     assert.deepEqual(fixture.state, before);
     assert.match(await product("find", "role", "alert", "text"), subject);
     const retained = await product("snapshot");
@@ -40,7 +40,7 @@ test("Product recovers a linked draft after validation failures without widening
   await checkFailure(/404|not found|access|unavailable/i);
   await product("find", "label", "Jira keys or IDs, comma separated", "fill", "DEMO-2, DEMO-2");
   await product("find", "role", "button", "click", "--name", "Save context", "--exact");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "Refresh");
   await product("wait", "--text", "Keep a full customer review window");
   await product("reload");
   await product("wait", "--text", "Keep a full customer review window");
@@ -72,10 +72,10 @@ test("Product recovers a linked draft after validation failures without widening
   assert.match(editor, /Updated release validation/);
   assert.deepEqual(fixture.state.items.map(entry => entry.title), ["Updated release validation"]);
   await product("find", "role", "button", "click", "--name", "Confirm removal", "--exact");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "Refresh");
   assert.equal(fixture.state.items.length, 0);
   await product("reload");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "Refresh");
   await product("find", "role", "button", "click", "--name", "Entire project", "--exact");
   assert.doesNotMatch(await product("snapshot"), /Updated release validation/);
 });
@@ -95,7 +95,7 @@ test("Product can widen a recovered unlinked objective after fixing invalid inpu
   await product("find", "label", "Title", "fill", title);
   await product("find", "label", "Why it matters", "fill", why);
   await product("find", "role", "button", "click", "--name", "Save context", "--exact");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "Refresh");
   await product("wait", "--text", title);
   await product("wait", "--text", "Edit");
   assert.equal(fixture.state.items.length, 1);
@@ -117,7 +117,7 @@ test("Product can widen a recovered unlinked objective after fixing invalid inpu
   await product("select", ":focus", "--by", "label", "Entire project");
   await product("find", "label", "Or external HTTPS link", "fill", "http://unsafe.example/setup");
   await product("find", "role", "button", "click", "--name", "Save context", "--exact");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "[role=alert]");
   assert.deepEqual(fixture.state, beforeRejectedSave);
   assert.match(await product("find", "role", "alert", "text"), /https|url/i);
   assert.ok((await product("snapshot")).includes(title));
@@ -127,7 +127,7 @@ test("Product can widen a recovered unlinked objective after fixing invalid inpu
 
   await product("find", "label", "Or external HTTPS link", "fill", "https://example.com/setup");
   await product("find", "role", "button", "click", "--name", "Save context", "--exact");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "Refresh");
   await product("wait", "--text", title);
   await product("wait", "--text", "Edit");
   assert.deepEqual(fixture.state.items.map((item) => item.id), [savedId]);
