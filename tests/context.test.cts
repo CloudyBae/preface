@@ -36,6 +36,28 @@ async function assertDeniedUnchanged(target: ReturnType<typeof createForgeFixtur
   assert.equal(target.writeAttempts, attempts);
 }
 
+for (const permission of ["BROWSE_PROJECTS", "ADMINISTER_PROJECTS"]) {
+  test(`a malformed ${permission} grant gives no access beyond the verified permissions`, async () => {
+    const target = createForgeFixture({
+      requestJira: (path, options, fallback) => path.includes("/mypermissions")
+        ? { ok: true, json: () => ({ permissions: {
+          BROWSE_PROJECTS: { havePermission: true },
+          ADMINISTER_PROJECTS: { havePermission: true },
+          [permission]: { havePermission: "false" },
+        } }) }
+        : fallback(path, options),
+    });
+    await assertDeniedUnchanged(target, { action: "save", revision: 0, item: sample }, [sample.title]);
+    const view = await target.call();
+    if (permission === "BROWSE_PROJECTS") {
+      assert.ok(view.error);
+      assert.equal(view.items, undefined);
+    } else {
+      assert.deepEqual(view.items, []);
+    }
+  });
+}
+
 test("only authorized writes persist, and reviewing an obsolete page version leaves the warning pending", async () => {
   const save = { action: "save", revision: 0, item: sample };
   fixture.admin = false;
@@ -116,10 +138,10 @@ test("cross-project issues are refused for link confirmation and replacement", a
   let secondProject = "99";
   const crossProject = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/issue/90?")) return { ok: true, json: () => ({
-      key: "DEMO-7", fields: { project: { id: secondProject }, summary: "Private commitment" },
+      id: "90", key: "DEMO-7", fields: { project: { id: secondProject }, summary: "Private commitment" },
     }) };
     if (path.includes("/issue/91?")) return { ok: true, json: () => ({
-      key: "DEMO-6", fields: { project: { id: "12" }, summary: "Authorized commitment" },
+      id: "91", key: "DEMO-6", fields: { project: { id: "12" }, summary: "Authorized commitment" },
     }) };
     return fallback(path, options);
   } });

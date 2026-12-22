@@ -28,7 +28,7 @@ function matchesAssociation(jql: string) {
     issue.fields.project.id === project && keys.includes(issue.key);
 }
 
-function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: string[] | string[][]; projectId?: string} = {}) {
+function createForgeFixture(overrides: {requestJira?: Override; requestConfluence?: (path: string, fallback: (path: string) => Response) => Response; sprintKeys?: string[] | string[][]; projectId?: string} = {}) {
   const project = overrides.projectId ?? "12";
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
@@ -70,7 +70,7 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
     const issueId = path.match(/\/issue\/([^?]+)\?/)?.[1];
     if (issueId) {
       const ticket = byId(issueId);
-      return ticket ? ok({ key: ticket.key, fields: ticket.fields }) : { ok: false, status: 404 };
+      return ticket ? ok({ id: ticket.id, key: ticket.key, fields: ticket.fields }) : { ok: false, status: 404 };
     }
     throw new Error("Unexpected test Jira request: " + path);
   }
@@ -93,15 +93,16 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
       }
     },
   };
+  function requestConfluence(path: string) {
+    if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
+    if (fixture.sourceFailure === "throw") throw new Error("temporary outage");
+    if (fixture.sourceFailure === "server") return { ok: false, status: 503 };
+    if (fixture.sourceFailure === "malformed") return { ok: true, status: 200, json: () => ({ title: "Example", version: {} }) };
+    return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
+  }
   const api = { asUser: () => ({
     requestJira: overrides.requestJira ? (path: string, options: RequestOptions) => overrides.requestJira?.(path, options, requestJira) : requestJira,
-    requestConfluence(path: string) {
-      if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
-      if (fixture.sourceFailure === "throw") throw new Error("temporary outage");
-      if (fixture.sourceFailure === "server") return { ok: false, status: 503 };
-      if (fixture.sourceFailure === "malformed") return { ok: true, status: 200, json: () => ({ title: "Example", version: {} }) };
-      return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
-    },
+    requestConfluence: overrides.requestConfluence ? (path: string) => overrides.requestConfluence?.(path, requestConfluence) : requestConfluence,
   }) };
   const NodeModule: typeof import("node:module") = require("node:module");
   const injected = new Map<string, unknown>([

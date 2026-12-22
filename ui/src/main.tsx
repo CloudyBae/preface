@@ -1,13 +1,14 @@
-import type { ChangeEvent, ReactNode } from "react";
+import type { ChangeEvent } from "react";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { invoke, router } from "@forge/bridge";
+import { router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
+import { Link, Ticket } from "./links.tsx";
 import { SourceReview } from "./source-review.tsx";
 import { useReviewFocus } from "./use-review-focus.ts";
+import { changeWorkspace, loadWorkspace } from "./workspace-request.ts";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
-import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
-import type { WorkScope } from "../../src/shared/work-scope.ts";
+import type { Workspace, WorkspaceItem as Item } from "./workspace-response.mts";
 import "./style.css";
 
 const blank = {
@@ -23,21 +24,6 @@ const blank = {
   url: "",
 };
 type Draft = typeof blank & { id?: string; confirm?: boolean };
-interface Item extends Partial<Omit<Draft, "keys" | "workScope">> {
-  id: string;
-  title: string;
-  why: string;
-  type: string;
-  keys: string[];
-  workScope?: WorkScope;
-  origin: string;
-  matches: string[];
-  restricted?: boolean;
-  source?: { title: string; version: number };
-  freshness?: string;
-  reviewed?: number;
-}
-type Workspace = Omit<ResolverWorkspace, "items"> & { items: Item[] };
 interface Pending { id: string; issueIds: string[]; verified: boolean }
 type Change =
   | { action: "save"; item: Draft; id?: string }
@@ -63,21 +49,6 @@ const showDate = (s?: string) =>
     day: "numeric",
     year: "numeric",
   });
-function Link({ url, children }: { url: string; children: ReactNode }) {
-  return (
-    <button
-      className="link"
-      onClick={() =>
-        url.startsWith("/") ? router.navigate(url) : router.open(url)
-      }
-    >
-      {children} ↗
-    </button>
-  );
-}
-function Ticket({ k }: { k: string }) {
-  return <Link url={"/browse/" + k}>{k}</Link>;
-}
 function Source({ x }: { x: Item }) {
   return x.page && x.source ? (
     <Link url={"/wiki/pages/viewpage.action?pageId=" + x.page}>
@@ -102,42 +73,45 @@ function App() {
   async function run(change?: Change) {
     wait(true);
     fail("");
-    let loading = false;
+    let discardWorkspace = false, reviewError = "";
     if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
-        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean }>("workspace", {
+        const shown = change.action !== "linkCreated" && data.items.find((item) => item.id === change.id);
+        const result = await changeWorkspace({
           ...change,
           revision: data.revision,
+          priorView: shown ? { keys: shown.keys, page: shown.page } : undefined,
         });
-        const result = "body" in response ? response.body : response;
         if ("error" in result) {
           if (change.action === "linkCreated" && result.retryLink) {
             fail(result.error);
             return;
           }
-          throw new Error(result.error);
+          discardWorkspace = result.discardWorkspace === true;
+          if (discardWorkspace || change.action !== "review") throw new Error(result.error);
+          reviewError = result.error;
+          set(undefined);
+        } else {
+          edit(null);
+          inspect(null);
+          confirmLink(null);
         }
-        edit(null);
-        inspect(null);
-        confirmLink(null);
       }
-      loading = true;
-      const response = await invoke<ResolverWorkspace | { error: string }>("workspace", { action: "load" });
-      const result = "body" in response ? response.body : response;
-      if ("error" in result) throw new Error(result.error);
+      discardWorkspace = true;
+      const result = await loadWorkspace(Boolean(reviewError));
       if (pending && !change) {
-        const verified = result.items.some(
-          (item) => item.id === pending.id && !("restricted" in item && item.restricted),
-        );
-        confirmLink((open) => open && result.admin ? { ...open, verified } : null);
+        const verified = result.admin && result.items.some((item) => item.id === pending.id && !item.restricted);
+        confirmLink((open) => open && { ...open, verified });
       }
-      if (!change) {
+      if (!change || reviewError) {
         inspect((open) => open && workspaceView(result, scope).changed.some((item) => item.id === open) ? open : null);
       }
       set(result);
+      if (reviewError) fail(reviewError);
     } catch (e) {
-      if (loading) {
+      if (discardWorkspace) {
+        edit(null);
         inspect(null);
         set(undefined);
       }
@@ -150,6 +124,15 @@ function App() {
   useEffect(() => {
     run();
   }, []);
+  function dismiss(recheck: boolean) {
+    edit(null);
+    confirmLink(null);
+    fail("");
+    if (recheck) {
+      set(undefined);
+      void run();
+    }
+  }
   if (!data)
     return (
       <main className={pending ? "form" : undefined}>
@@ -230,14 +213,7 @@ function App() {
           {projectWide ? "Verify project" : "Confirm link"}
         </button>
         {(!entry || error) && <button disabled={busy} onClick={() => run()}>Refresh before retry</button>}
-        <button disabled={busy} onClick={() => {
-          confirmLink(null);
-          fail("");
-          if (!entry) {
-            set(undefined);
-            void run();
-          }
-        }}>Cancel</button>
+        <button disabled={busy} onClick={() => dismiss(!entry || Boolean(error))}>Cancel</button>
       </main>
     );
   }
@@ -321,10 +297,7 @@ function App() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => {
-                edit(null);
-                fail("");
-              }}
+              onClick={() => dismiss(Boolean(error))}
             >
               Cancel
             </button>
