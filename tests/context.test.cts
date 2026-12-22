@@ -22,11 +22,18 @@ async function entryFor(title: string, issue?: {id: string}) {
 }
 async function assertDeniedUnchanged(target: ReturnType<typeof createForgeFixture>, payload: Record<string, unknown>, markers: string[], caller = "product") {
   const before = structuredClone(target.state);
+  const attempts = target.writeAttempts;
   const result = await target.call(payload, undefined, caller);
   assert.ok(result.error);
   const raw = JSON.stringify(result);
-  for (const marker of markers) assert.ok(!raw.includes(marker));
+  const protectedFields = before.items.flatMap(entry => [
+    entry.id, entry.title, entry.why, entry.owner, entry.date, entry.page, entry.reviewed, ...entry.keys,
+  ]);
+  for (const value of [...protectedFields, ...markers]) {
+    if (value !== undefined && value !== "") assert.ok(!raw.includes(String(value)), "Denied response disclosed protected data");
+  }
   assert.deepEqual(target.state, before);
+  assert.equal(target.writeAttempts, attempts);
 }
 
 test("only authorized writes persist, and reviewing an obsolete page version leaves the warning pending", async () => {
@@ -58,15 +65,16 @@ test("only authorized writes persist, and reviewing an obsolete page version lea
 });
 
 test("handler refuses engineer save, link, review and removal writes without changing state", async () => {
+  fixture.version = 2681;
   assert.equal((await call({ action: "save", revision: 0, item: sample })).saved, true);
   const entry = fixture.state.items[0];
   const before = structuredClone(fixture.state);
   fixture.admin = true;
-  fixture.version = 12;
-  const markers = [entry.id, "Release API", "Allow validation", "DEMO-1", "DEMO-2", "55", "Example"];
+  fixture.version = 2682;
+  const markers = ["DEMO-2", "Example", String(fixture.version)];
   await assertDeniedUnchanged(fixture, { action: "save", id: entry.id, revision: before.revision, item: { ...sample, title: "Engineer edit" } }, markers, "engineer");
   await assertDeniedUnchanged(fixture, { action: "linkCreated", id: entry.id, issueIds: ["23"], revision: before.revision }, markers, "engineer");
-  await assertDeniedUnchanged(fixture, { action: "review", id: entry.id, revision: before.revision, version: 12 }, markers, "engineer");
+  await assertDeniedUnchanged(fixture, { action: "review", id: entry.id, revision: before.revision, version: fixture.version }, markers, "engineer");
   await assertDeniedUnchanged(fixture, { action: "remove", id: entry.id, revision: before.revision }, markers, "engineer");
 });
 
@@ -76,29 +84,39 @@ test("writes refuse mutations after losing access to an old issue or page, inclu
     return fallback(path, options);
   } });
   const prior = { id: "stored-linked-commitment-48", revision: 4 };
-  const linkedMarkers = [prior.id, sample.title, sample.why, "DEMO-1", "55", "Example"];
-  linked.state = { revision: prior.revision, items: [{ ...sample, keys: ["DEMO-1"], id: prior.id, reviewed: 10 }] };
+  linked.version = 720;
+  const linkedMarkers = ["DEMO-2", "Example"];
+  linked.state = { revision: prior.revision, items: [{ ...sample, keys: ["DEMO-3", "DEMO-1"], id: prior.id, reviewed: 719 }] };
   await assertDeniedUnchanged(linked, { ...prior, action: "save", item: { ...sample, keys: "", workScope: "project", title: "Detached" } }, linkedMarkers);
   await assertDeniedUnchanged(linked, { ...prior, action: "linkCreated", issueIds: ["23"] }, linkedMarkers);
-  await assertDeniedUnchanged(linked, { ...prior, action: "review", version: 11 }, linkedMarkers);
+  await assertDeniedUnchanged(linked, { ...prior, action: "review", version: linked.version }, linkedMarkers);
+  await assertDeniedUnchanged(linked, { ...prior, action: "remove" }, linkedMarkers);
 
   const paged = createForgeFixture();
-  paged.state = { revision: 8, items: [{ ...sample, keys: [], page: "", id: "stored-page-commitment-83" }] };
+  const id = "stored-page-commitment-83";
+  const item = { ...sample, keys: "", page: "55", owner: "Mina Park", date: "2027-01-08" };
+  const version = 847;
+  paged.state = { revision: 8, items: [{ ...sample, keys: [], page: "", id }] };
   paged.version = null;
-  const pageMarkers = ["stored-page-commitment-83", "Release API", "Allow validation", "55", "Example"];
-  await assertDeniedUnchanged(paged, { action: "save", id: "stored-page-commitment-83", revision: 8, item: { ...sample, keys: "", page: "55" } }, pageMarkers);
-  paged.version = 11;
-  assert.equal((await paged.call({ action: "save", id: "stored-page-commitment-83", revision: 8, item: { ...sample, keys: "", page: "55" } })).saved, true);
+  const pageMarkers = [item.owner, item.date, item.page, "Example"];
+  const attach = { action: "save", id, revision: 8, item };
+  await assertDeniedUnchanged(paged, attach, pageMarkers);
+  paged.version = version;
+  assert.equal((await paged.call(attach)).saved, true);
+  assert.equal(paged.state.items[0].reviewed, version);
   paged.version = null;
-  await assertDeniedUnchanged(paged, { action: "review", id: "stored-page-commitment-83", revision: 9, version: 11 }, pageMarkers);
-  await assertDeniedUnchanged(paged, { action: "save", id: "stored-page-commitment-83", revision: 9, item: { ...sample, page: "" } }, pageMarkers);
-  await assertDeniedUnchanged(paged, { action: "remove", id: "stored-page-commitment-83", revision: 9 }, pageMarkers);
+  const saved = { id, revision: 9 };
+  await assertDeniedUnchanged(paged, { ...saved, action: "review", version }, pageMarkers);
+  await assertDeniedUnchanged(paged, { ...saved, action: "save", item: { ...sample, page: "" } }, pageMarkers);
+  await assertDeniedUnchanged(paged, { ...saved, action: "linkCreated", issueIds: ["23"] }, pageMarkers);
+  await assertDeniedUnchanged(paged, { ...saved, action: "remove" }, pageMarkers);
 });
 
 test("cross-project issues are refused for link confirmation and replacement", async () => {
+  let secondProject = "99";
   const crossProject = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/issue/90?")) return { ok: true, json: () => ({
-      key: "PRIVATE-7", fields: { project: { id: "99" }, summary: "Private commitment" },
+      key: "DEMO-7", fields: { project: { id: secondProject }, summary: "Private commitment" },
     }) };
     if (path.includes("/issue/91?")) return { ok: true, json: () => ({
       key: "DEMO-6", fields: { project: { id: "12" }, summary: "Authorized commitment" },
@@ -107,18 +125,18 @@ test("cross-project issues are refused for link confirmation and replacement", a
   } });
   const record = { ...sample, keys: [], page: "", id: "stored-cross-project-commitment-29", workScope: "unlinked" };
   crossProject.state = { revision: 3, items: [record] };
-  const markers = ["stored-cross-project-commitment-29", "PRIVATE-7", "Private commitment", "Release API", "Allow validation", "DEMO-1", "55", "Example"];
+  const markers = ["DEMO-6", "DEMO-7", "Private commitment", "Authorized commitment"];
   await assertDeniedUnchanged(crossProject, { action: "linkCreated", id: record.id, issueIds: ["91", "90"], revision: 3 }, markers);
   await assertDeniedUnchanged(crossProject, { action: "save", id: record.id, revision: 3, item: { ...sample, keys: "90", page: "", workScope: "linked" } }, markers);
 
-  crossProject.state = { revision: 3, items: [record] };
-  assert.equal((await crossProject.call({ action: "linkCreated", id: record.id, issueIds: ["91"], revision: 3 })).saved, true);
+  secondProject = "12";
+  assert.equal((await crossProject.call({ action: "linkCreated", id: record.id, issueIds: ["91", "90"], revision: 3 })).saved, true);
   assert.equal(crossProject.state.revision, 4);
-  assert.deepEqual(crossProject.state.items[0].keys, ["DEMO-6"]);
+  assert.deepEqual(crossProject.state.items[0].keys.toSorted(), ["DEMO-6", "DEMO-7"]);
   crossProject.state = { revision: 3, items: [record] };
-  assert.equal((await crossProject.call({ action: "save", id: record.id, revision: 3, item: { ...sample, keys: "91", page: "", workScope: "linked" } })).saved, true);
+  assert.equal((await crossProject.call({ action: "save", id: record.id, revision: 3, item: { ...sample, keys: "90", page: "", workScope: "linked" } })).saved, true);
   assert.equal(crossProject.state.revision, 4);
-  assert.deepEqual(crossProject.state.items[0].keys, ["DEMO-6"]);
+  assert.deepEqual(crossProject.state.items[0].keys, ["DEMO-7"]);
 });
 
 test("unlinked commitments stay out of ticket results until Product confirms the issue", async () => {
