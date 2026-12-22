@@ -27,7 +27,7 @@ test("Product recovers a linked draft after validation failures without widening
   assert.equal((await product("get", "value", ":focus")).trim(), overlong);
   await product("find", "label", "Why it matters", "fill", "Keep a full customer review window.");
   await product("find", "label", "Or external HTTPS link", "fill", "http://unsafe.example/release");
-  async function checkFailure(subject: RegExp) {
+  async function checkFailure(subject: RegExp, keys = "DEMO-1") {
     await product("find", "role", "button", "click", "--name", "Save context", "--exact");
     await product("wait", "[role=alert]");
     assert.deepEqual(fixture.state, before);
@@ -35,13 +35,15 @@ test("Product recovers a linked draft after validation failures without widening
     const retained = await product("snapshot");
     assert.match(retained, /Updated release validation/);
     assert.match(retained, /Keep a full customer review window/);
+    await product("find", "label", "Jira keys or IDs, comma separated", "click");
+    assert.equal((await product("get", "value", ":focus")).trim(), keys);
   }
   await checkFailure(/https|url/i);
   await product("find", "label", "Or external HTTPS link", "fill", "https://release.example/review");
   await product("find", "label", "Jira keys or IDs, comma separated", "fill", "not-a-key");
-  await checkFailure(/key|issue id/i);
+  await checkFailure(/key|issue id/i, "not-a-key");
   await product("find", "label", "Jira keys or IDs, comma separated", "fill", "DEMO-404");
-  await checkFailure(/404|not found|access|unavailable/i);
+  await checkFailure(/404|not found|access|unavailable/i, "DEMO-404");
   await product("find", "label", "Jira keys or IDs, comma separated", "fill", "DEMO-2, DEMO-2");
   const save = fixture.call;
   const hold = Promise.withResolvers<void>();
@@ -58,6 +60,13 @@ test("Product recovers a linked draft after validation failures without widening
     await product("focus", field);
     await product("keyboard", "inserttext", "Extra detail during the save.");
     assert.equal((await product("get", "value", field)).trim(), "Keep a full customer review window.");
+    const scope = pending.match(/- combobox "Applies to"[^\n]*\bref=(e\d+)/);
+    assert.ok(scope, pending);
+    const selector = "@" + scope[1];
+    const submitted = await product("get", "value", selector);
+    await product("focus", selector);
+    await product("press", "e");
+    assert.equal(await product("get", "value", selector), submitted);
   } finally {
     hold.resolve();
   }
