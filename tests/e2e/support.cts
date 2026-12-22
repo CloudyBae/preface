@@ -77,29 +77,59 @@ async function jiraResults(product: (...args: string[]) => Promise<string>) {
 }
 
 function confirmationText() {
-  const nodes = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
-  const results: string[] = [];
+  const root = document.querySelector("main") ?? document.body;
+  const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const blocks = new Map<Element, string>();
+  const outputs = new Map<Element, { text: string; block: Element }>();
   while (nodes.nextNode()) {
     const parent = nodes.currentNode.parentElement;
     if (!parent?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
         parent.closest('[aria-hidden="true"], [inert], script, style')) continue;
-    if (parent.closest('output, [role="status"]')) results.push(nodes.currentNode.textContent ?? "");
-    let block = parent;
-    while (getComputedStyle(block).display.startsWith("inline") && block.parentElement) block = block.parentElement;
-    blocks.set(block, (blocks.get(block) ?? "") + nodes.currentNode.textContent);
+    const text = nodes.currentNode.textContent ?? "";
+    const output = parent.closest('output, [role="status"]');
+    let block: Element = parent;
+    while (block !== root && getComputedStyle(block).display.startsWith("inline") && block.parentElement) {
+      block = block.parentElement;
+    }
+    if (block === root && output && root.contains(output)) block = output;
+    blocks.set(block, (blocks.get(block) ?? "") + text);
+    if (output) outputs.set(output, { text: (outputs.get(output)?.text ?? "") + text, block });
   }
-  const lines = [...blocks.values()].map(text => text.trim().replace(/\s+/g, " ")).filter(Boolean);
-  return { lines, results };
+
+  const standalone = new Set([...outputs.values()].filter(({ text, block }) =>
+    text.trim() === blocks.get(block)?.trim()).map(({ block }) => block));
+  return {
+    blocks: [...blocks].map(([element, text]) => ({
+      text: text.trim().replace(/\s+/g, " "),
+      announcement: standalone.has(element) || Boolean(element.closest('output, [role="status"], [role="alert"]')),
+    })).filter(({ text }) => text),
+    outputs: [...outputs.values()].map(({ text, block }) => ({ value: text, notice: blocks.get(block) ?? text })),
+  };
 }
 
 async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
-  const { lines, results }: { lines: string[]; results: string[] } = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
-  const identifiers = (results.some(text => /\d/.test(text)) ? results : lines).join(" ").match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
-  const issues = identifiers.filter(value => /^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$/i.test(value));
+  const { blocks, outputs }: ReturnType<typeof confirmationText> = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
+  const wordPattern = /[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu;
+  const issuePattern = /^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$/i;
+  const issueTokens = (text: string) => (text.match(wordPattern) ?? []).filter(value => issuePattern.test(value));
+  const result = outputs.find(({ value, notice }) => {
+    const words = value.match(wordPattern);
+    return value.trim() !== notice.trim() && words?.every(word => issuePattern.test(word));
+  });
+  let issues: string[];
+  if (result) {
+    issues = issueTokens(result.value + " " + result.notice);
+  } else {
+    const notices = blocks.map(({ text, announcement }) => ({ issues: issueTokens(text), announcement }))
+      .filter(notice => notice.issues.length);
+    const plainNotices = notices.filter(notice => !notice.announcement);
+    const keyedNotice = plainNotices.find(notice => notice.issues.some(value => value.includes("-")));
+    issues = keyedNotice?.issues ?? plainNotices.flatMap(notice => notice.issues);
+    if (!issues.length && notices.length === 1) issues = notices[0].issues;
+  }
   assert.ok(issues.length && issues.every(value => value === id || value.toUpperCase() === key),
     "Expected an unambiguous visible Jira issue " + id + " or " + key);
-  return lines.join(" ");
+  return blocks.map(({ text }) => text).join(" ");
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
