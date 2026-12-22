@@ -55,7 +55,7 @@ Start in Entire project and save an objective with the default scope. Check that
 
 Edit a linked commitment. Try an unsafe URL, a malformed issue key and a missing issue. Inspect the feedback, correct only the invalid fields and reload. Check that the same commitment retained its owner, date, status and reason with one corrected issue link. Follow the source from that issue and confirm its full destination. Verify that removal names the saved commitment.
 
-Save a newer version of the same commitment after opening the editor. Submit the older draft. Check the draft and recovery message before canceling. Refresh, compare the latest entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
+Save a newer version of the same commitment after opening the editor. Submit the older draft. Check that the draft keeps both edits. Read the recovery message in the browser test output. It should explain how to keep a copy, close the editor and then refresh. Reject instructions to refresh while the editor is still open. Refresh, compare the latest entry, save a reconciled change and reload. This checks obsolete revisions. Simultaneous writes remain unverified.
 
 Change only the accessible Confluence version. In Entire project, Active sprints and the child issue, check that the warning identifies the saved entry and both versions. The authored explanation must stay unchanged. Inspect explicitly linked work, distinguish the inherited child and close without acknowledging. Check that unrelated work has no warning for this entry.
 

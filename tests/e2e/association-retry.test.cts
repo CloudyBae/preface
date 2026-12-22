@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, articleActions, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, articles, articleActions, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 const confirmAction = /button "(?:Confirm link|Verify project)"(?![^\n]*disabled)/;
 
@@ -131,13 +131,18 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   await assertCreatedIssue(product, "26", "DEMO-5");
   const revisionBeforeRetry = fixture.state.revision;
   await product("find", "role", "button", "click", "--name", "Confirm link");
-  await product("wait", "--fn", `[...document.querySelectorAll('article, [role="article"]')].some(card =>
-    card.innerText.includes('Retry-safe commitment') && card.innerText.includes('DEMO-5'))`);
-  const project = await product("snapshot");
+  const deadline = Date.now() + 10000;
+  async function waitForLink(): Promise<void> {
+    const page = await product("snapshot");
+    const linked = articles(page).some(card => card.name === "Retry-safe commitment" &&
+      card.actions.some(action => /\bDEMO-5\b/.test(action.name)));
+    if (linked && !/Confirm new issue link/.test(page)) return;
+    assert.ok(Date.now() < deadline, "The saved commitment must offer its Jira issue after confirmation closes");
+    return waitForLink();
+  }
+  await waitForLink();
   assert.equal(fixture.state.revision, revisionBeforeRetry + (failure === "before" ? 1 : 0));
   assert.equal(fixture.writeAttempts - writesBeforeRetry, failure === "before" ? 1 : 0);
-  assert.doesNotMatch(project, /Confirm new issue link/);
-  assert.ok(articleActions(project, "Retry-safe commitment").some(action => /\bDEMO-5\b/.test(action.name)));
   assert.deepEqual(await jiraResults(product), [["26"]]);
   const separateAfterRetry = fixture.state.items.find((item) => item.id === separate.id);
   assert.deepEqual(separateAfterRetry, separateBeforeRetry);
