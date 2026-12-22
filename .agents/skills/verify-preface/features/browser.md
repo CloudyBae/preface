@@ -60,6 +60,8 @@ Change only the accessible Confluence version. In Entire project, Active sprints
 
 Use two entries with the same page and different reviewed versions. Cancel a review, then change only the owner. Neither action should advance either baseline. Publish another version before acknowledging. Expect a stale review warning and no change. Reload the current version, acknowledge it and reopen both issues as an engineer. Only the chosen entry should show the new version as reviewed.
 
+After acknowledging a version, interrupt the next workspace read. Confirm the new baseline was saved and the failed read shows Retry without the previous source details.
+
 Open the review from Entire project and from a ticket. Revoke page access or interrupt the page lookup, then refresh within the review. Check that the protected details disappear from the response and screen. Other reasons should remain visible. Restore access and refresh. The update should still need review, with the original baseline and no review open.
 
 ## Gotchas

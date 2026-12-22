@@ -98,6 +98,15 @@ function waitForReview(browser: (...args: string[]) => Promise<string>, title: s
     "Expected the selected entry to open for review");
 }
 
+function assertReviewComparison(snapshot: string, reviewed: number, current: number) {
+  const labels = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b/giu)];
+  const values = new Map(labels.map(match => [match[1].toLowerCase(), Number(match[2])]));
+  assert.equal(values.get("reviewed"), reviewed,
+    `Expected review to compare version ${reviewed} with version ${current}`);
+  assert.equal(values.get("current"), current,
+    `Expected review to compare version ${reviewed} with version ${current}`);
+}
+
 function acknowledgment(snapshot: string, version: number) {
   for (const line of snapshot.split("\n")) {
     const button = line.match(/- button "([^"]+)".*?\bref=(e\d+)/);
@@ -108,6 +117,22 @@ function acknowledgment(snapshot: string, version: number) {
     if (/^(?:acknowledge|accept|confirm|(?:mark|record|confirm) (?:as )?reviewed)$/iu.test(action)) return "@" + button[2];
   }
   return undefined;
+}
+
+async function captureNextLoad(browser: (...args: string[]) => Promise<string>) {
+  await browser("eval", `{
+    const original = window.fetch;
+    window.fetch = async (input, init) => {
+      window.fetch = original;
+      const response = await original(input, init);
+      window.__prefaceLoadCapture = { request: JSON.parse(init.body), response: await response.clone().json() };
+      return response;
+    };
+  }`);
+}
+
+async function capturedLoad(browser: (...args: string[]) => Promise<string>) {
+  return JSON.parse(await browser("eval", "window.__prefaceLoadCapture"));
 }
 
 function articleActions(snapshot: string, title: string) {
@@ -150,7 +175,7 @@ async function assertCreatedIssue(product: (...args: string[]) => Promise<string
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {waitForReview: typeof waitForReview; acknowledgment: typeof acknowledgment; regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {waitForReview: typeof waitForReview; assertReviewComparison: typeof assertReviewComparison; captureNextLoad: typeof captureNextLoad; capturedLoad: typeof capturedLoad; acknowledgment: typeof acknowledgment; regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -169,4 +194,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { waitForReview, acknowledgment, regionActions, warningAction, waitForSnapshot, openApp, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
+module.exports = { waitForReview, assertReviewComparison, acknowledgment, captureNextLoad, capturedLoad, regionActions, warningAction, waitForSnapshot, openApp, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
