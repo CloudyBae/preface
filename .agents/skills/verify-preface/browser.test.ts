@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
-const { openApp, backgroundOnly, warningAction, acknowledgment }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
+const { openApp, backgroundOnly, warningAction, waitForReview, acknowledgment }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
 
 async function workspace(t: import("node:test").TestContext, fixture = createForgeFixture()) {
   const { origin, session } = await openApp(t, fixture);
@@ -130,22 +130,24 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
   assert.match(panel, /From DEMO-1/);
   assert.match(panel, /Source updated/);
   assert.doesNotMatch(panel, /Create Jira issue/);
+  async function inspect(browser: typeof product) {
+    const title = "Validate identifiers";
+    const action = warningAction(await browser("snapshot"), title);
+    assert.ok(action);
+    await browser("click", action.ref);
+    const review = await waitForReview(browser, title);
+    assert.match(review, /\bv11\b.*\bv12\b/iu);
+    return review;
+  }
   assert.equal(acknowledgment(panel, 12), undefined);
+  assert.equal(acknowledgment(await inspect(engineer), 12), undefined);
   await click("Refresh");
   await wait("Source updated");
-  async function inspect() {
-    const action = warningAction(await product("snapshot"), "Validate identifiers");
-    assert.ok(action);
-    await product("click", action.ref);
-    await wait("Reviewed v11");
-    assert.match(await product("snapshot"), /current\s+v12\b/i);
-  }
-  await inspect();
+  await inspect(product);
   await click("Back");
   await product("reload");
   await wait("Source updated");
-  await inspect();
-  const confirm = acknowledgment(await product("snapshot"), 12);
+  const confirm = acknowledgment(await inspect(product), 12);
   assert.ok(confirm);
   await product("click", confirm);
   await wait("Entire project");

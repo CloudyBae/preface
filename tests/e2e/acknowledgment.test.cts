@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { acknowledgment, warningAction, openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
+const { acknowledgment, waitForReview, warningAction, openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -28,9 +28,7 @@ async function reviewCurrent(browser: Browser, title: string, version: number) {
   const action = warningAction(await browser("snapshot"), title);
   assert.ok(action);
   await browser("click", action.ref);
-  const review = await waitForSnapshot(browser,
-    page => page.includes(title) && !warningAction(page, title),
-    "Expected the selected entry to open for review");
+  const review = await waitForReview(browser, title);
   const confirm = acknowledgment(review, version);
   assert.ok(confirm);
   return confirm;
