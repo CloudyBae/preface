@@ -10,7 +10,11 @@ Object.assign(window, { __bridge: {
     }
     if (name === "openIssueCreateModal" && !engineer) {
       Object.assign(window, { __createdIssueContext: args });
-      args.data?.onClose({ payload: [{ issueId: sessionStorage.getItem("createdIssueId") ?? "23" }] });
+      const payload = sessionStorage.getItem("cancelNextIssue") ? [] : [{ issueId: sessionStorage.getItem("createdIssueId") ?? "23" }];
+      sessionStorage.removeItem("cancelNextIssue");
+      const creations = JSON.parse(sessionStorage.getItem("jiraResults") ?? "[]");
+      sessionStorage.setItem("jiraResults", JSON.stringify([...creations, payload.map(issue => issue.issueId)]));
+      args.data?.onClose({ payload });
       return null;
     }
     if (name !== "invoke") throw new Error("Unexpected Forge bridge call: " + name);
