@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, articleActions }: import("./support.cts").Tools = require("./support.cts");
 
 const byTitle = ([left]: string[], [right]: string[]) => left.localeCompare(right);
 
@@ -56,20 +56,12 @@ test("an engineer sees a new commitment only after Product confirms its issue li
   await product("wait", "--text", "Entire project");
   await product("find", "role", "button", "click", "--name", "Entire project");
   await product("wait", "--text", title);
-  const projectView = (await product("snapshot")).split("\n");
-  const commitmentCard = projectView.findIndex((line) => line.includes(`article "${title}"`));
-  assert.ok(commitmentCard >= 0);
-  const indentation = projectView[commitmentCard].search(/\S/u);
-  const children = projectView.slice(commitmentCard + 1);
-  const end = children.findIndex(line => line.search(/\S/u) <= indentation);
-  const create = (end < 0 ? children : children.slice(0, end))
-    .find(line => line.includes('button "Create Jira issue"'))?.match(/ref=(e\d+)/u);
+  const create = articleActions(await product("snapshot"), title).find(action => action.name === "Create Jira issue");
   assert.ok(create);
-  await product("click", "@" + create[1]);
+  await product("click", create.ref);
   await product("wait", "--text", "Confirm link");
-  const pending = await product("snapshot");
-  assert.match(pending, /\b(?:23|DEMO-2)\b/u);
-  assert.ok(pending.includes(title));
+  const jiraResults = async () => JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
+  assert.deepEqual(await jiraResults(), [["23"]]);
 
   const projectFact = ["Migration objective", background, "project"];
   const before = await readTicket("DEMO-2");
@@ -77,7 +69,8 @@ test("an engineer sees a new commitment only after Product confirms its issue li
   assert.deepEqual(facts(before), [projectFact]);
 
   await product("find", "role", "button", "click", "--name", "Confirm link");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "Project context");
+  assert.deepEqual(await jiraResults(), [["23"]]);
   const after = await readTicket("DEMO-2");
   assert.deepEqual(facts(after), [projectFact, [title, why, "direct"]].toSorted(byTitle));
   const retained = await readTicket("DEMO-3");
