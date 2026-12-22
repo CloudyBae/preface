@@ -49,6 +49,16 @@ Follow [Connect a coding agent](docs/development.md#connect-a-coding-agent) with
 
 Inspect the tool invocation. The result should include the direct requirement, the inherited commitment and decision, and the project objective. If you changed the page, look for `review_needed`. A useful plan protects v1 compatibility and asks whether missing IDs are still allowed.
 
+## Try the Rovo skill
+
+While the review is pending, use a Rovo agent with the [Understand Jira work](skills/understand-jira-work/SKILL.md) skill enabled. Where available, open a draft agent in [Studio](https://support.atlassian.com/studio/docs/add-skills-to-rovo-agents/) and use **Skills → Add skills** to select Preface’s skill. You can test the draft without publishing it. Replace `TITLE-2` with the key for **Add external IDs**.
+
+> Why does TITLE-2 matter, what must stay compatible, and what should I confirm before implementing it?
+
+[Rovo selects skills by description](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-skill/). Check the activity for the skill and its **Get work context** call. Look for the ticket’s direct requirement, the inherited compatibility decision and a question about whether imports without IDs should still succeed. If you see only an answer, skill selection remains unconfirmed.
+
+## Finish the review
+
 Back in Preface, Product can update the requirement and mark the checked version reviewed. Refresh the issue. The warning clears for that entry without rewriting the Jira description.
 
 [App behavior and limits](docs/architecture.md) · [Privacy notice](docs/privacy.md)

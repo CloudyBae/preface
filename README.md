@@ -49,9 +49,13 @@ The read-only tool returns structured facts and source versions under the caller
 
 *These captures show the built app running locally with fictional Jira and Confluence data.* [View the full issue panel](docs/images/issue.png) · [View the project page](docs/images/project.png)
 
+## Brief a Rovo agent
+
+[Understand Jira work](skills/understand-jira-work/SKILL.md) helps an engineer decide what to confirm before coding. This native Rovo skill uses the same read-only action as the MCP tool and respects the caller’s permissions. [Try it with a ticket](FOR-REVIEWERS.md#try-the-rovo-skill).
+
 ## Built on Forge
 
-[Codegeist 2026](https://codegeist2026.devpost.com/) · **Apps for Software Teams** · **Best app with Atlassian MCP**
+[Codegeist 2026](https://codegeist2026.devpost.com/) · **Apps for Software Teams** · **Best app with Atlassian MCP** · **Best Agents**
 
 Preface uses TypeScript, React, Forge Custom UI and hosted key-value storage. The [Forge manifest](manifest.yml) exposes one `rovo:mcp` tool. The Jira panel and the tool share the same lookup and permission checks.
 

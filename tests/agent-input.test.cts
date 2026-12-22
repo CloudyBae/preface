@@ -107,6 +107,20 @@ test("the hosted envelope accepts a matching runtime module and a positive acces
   const asUserOperations = acceptedFixture.operations.filter(operation => operation.kind === "as-user");
   assert.ok(asUserOperations.length > 0);
   assert.ok(asUserOperations.every(operation => operation.accountId === "viewer-17" && operation.asUserArgumentCount === 0));
+  const token = { contextToken: "opaque-host-token" };
+  const jira = { jira: { issueKey: "OTHER-99", issueId: "different-page" } };
+  const page = { confluence: { contentId: "135", title: "Unrelated page" } };
+  const combinations = [
+    token,
+    { context: { ...hostedPayload.context, ...jira } },
+    { context: { ...hostedPayload.context, ...page } },
+    { ...token, context: { ...hostedPayload.context, ...jira } },
+    { ...token, context: { ...hostedPayload.context, ...page } },
+  ];
+  await Promise.all(combinations.map(async metadata => {
+    const result = await fixtureWithFact().action({ ...hostedPayload, ...metadata }, trusted);
+    assert.deepEqual(result, acceptedResult);
+  }));
 });
 
 test("the hosted envelope rejects malformed or unauthorized requests before reads", async () => {
@@ -135,4 +149,32 @@ test("the hosted envelope rejects malformed or unauthorized requests before read
     assert.deepEqual(rejectedResult, { lookup: "unavailable", entries: [] }, label);
     assert.deepEqual(rejectedFixture.operations, [], label);
   }));
+});
+
+test("native Rovo metadata cannot override the requested ticket or caller access", async () => {
+  const context = {
+    moduleKey: "get-work-context",
+    cloudId: "cloud-12",
+    userAccess: { enabled: true, hasAccess: true },
+    jira: { issueKey: "DEMO-5" },
+  };
+  const hosted = { issue_key: "DEMO-5", context, contextToken: "opaque-host-token" };
+  const denied = [
+    { context, contextToken: hosted.contextToken },
+    { ...hosted, contextToken: " " },
+    { ...hosted, contextToken: { accountId: "viewer-17" } },
+    { ...hosted, accountId: "viewer-17" },
+    { ...hosted, context: { ...context, userAccess: { enabled: true, hasAccess: false } } },
+    { ...hosted, context: { ...context, confluence: {} } },
+    { ...hosted, context: { ...context, jira: null } },
+  ];
+  await Promise.all(denied.map(async payload => {
+    const fixture = fixtureWithFact();
+    assert.deepEqual(await fixture.action(payload, trusted), { lookup: "unavailable", entries: [] });
+    assert.deepEqual(fixture.operations, []);
+  }));
+  const fixture = fixtureWithFact();
+  const noCaller = { installation: trusted.installation };
+  assert.deepEqual(await fixture.action(hosted, noCaller), { lookup: "unavailable", entries: [] });
+  assert.deepEqual(fixture.operations, []);
 });

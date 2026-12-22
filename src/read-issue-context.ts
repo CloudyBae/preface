@@ -25,7 +25,12 @@ function hasExactOwnKeys(value: unknown, expected: readonly string[]): value is 
 }
 
 function validHostedContext(value: unknown, runtimeModuleKey: string): boolean {
-  if (!hasExactOwnKeys(value, ["moduleKey", "cloudId", "userAccess"])) return false;
+  const baseKeys = ["moduleKey", "cloudId", "userAccess"];
+  const hasJira = hasExactOwnKeys(value, [...baseKeys, "jira"]);
+  const hasConfluence = hasExactOwnKeys(value, [...baseKeys, "confluence"]);
+  if (!hasExactOwnKeys(value, baseKeys) && !hasJira && !hasConfluence) return false;
+  const pageContext = value[hasJira ? "jira" : "confluence"];
+  if ((hasJira || hasConfluence) && (pageContext === null || typeof pageContext !== "object" || Array.isArray(pageContext))) return false;
   if (value.moduleKey !== WORK_CONTEXT_MODULE_KEY || value.moduleKey !== runtimeModuleKey) return false;
   if (typeof value.cloudId !== "string" || value.cloudId.trim().length === 0) return false;
   if (!hasExactOwnKeys(value.userAccess, ["enabled", "hasAccess"])) return false;
@@ -36,8 +41,11 @@ function issueKeyFromPayload(value: unknown, runtimeModuleKey: string): string |
   if (hasExactOwnKeys(value, ["issue_key"])) {
     return validIssueKey(value.issue_key) ? value.issue_key : undefined;
   }
-  if (!hasExactOwnKeys(value, ["issue_key", "context"])) return undefined;
-  if (!validIssueKey(value.issue_key) || !validHostedContext(value.context, runtimeModuleKey)) return undefined;
+  const withContext = hasExactOwnKeys(value, ["issue_key", "context"]);
+  const withToken = hasExactOwnKeys(value, ["issue_key", "context", "contextToken"]);
+  if (!withContext && !withToken) return undefined;
+  if (!validIssueKey(value.issue_key) || (withToken && (typeof value.contextToken !== "string" || value.contextToken.trim().length === 0))) return undefined;
+  if (!validHostedContext(value.context, runtimeModuleKey)) return undefined;
   return value.issue_key;
 }
 

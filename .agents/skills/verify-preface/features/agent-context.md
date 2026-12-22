@@ -34,6 +34,8 @@ Use one caller across two project keys and two synthetic installations. The inst
 
 Compare the one-key request with the same request delivered by Forge with its module, site and access metadata. Both should resolve for the same authorized caller. A malformed envelope or a mismatch with the trusted module must return no facts. Remove the trusted principal or change the installation while leaving the payload intact. Require refusal before any provider call.
 
+Repeat with optional Rovo metadata. Supply a different ticket in the page context, with and without an opaque context token. Only the explicitly requested ticket can select work. Check that the metadata never appears in the response. Missing authorization, conflicting page kinds and attempted identity overrides must fail before any read.
+
 Submit a valid key, then try a numeric issue ID, multiple keys, an identity or site override, a URL, JQL and a mutation. Each invalid request should return no facts and cause no Jira, Confluence or storage operation.
 
 Run `.agents/skills/verify-preface/verify.mts drive browser` for the [same-caller comparison](browser.md). The panel and action share a test installation. Check each against the expected origins and reasons, including the one-parent limit. Matching each other alone cannot rule out a shared mistake.
