@@ -1,3 +1,4 @@
+const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { execFile }: typeof import("node:child_process") = require("node:child_process");
 const { once }: typeof import("node:events") = require("node:events");
 const { readFile, readdir }: typeof import("node:fs/promises") = require("node:fs/promises");
@@ -49,21 +50,65 @@ async function serveApp(fixture: import("../support/forge.cts").ForgeFixture) {
   return server;
 }
 
-function articles(snapshot: string) {
+async function waitForSnapshot(
+  browser: (...args: string[]) => Promise<string>,
+  ready: (snapshot: string) => boolean,
+  message: string,
+  deadline = Date.now() + 10000,
+): Promise<string> {
+  const snapshot = await browser("snapshot");
+  if (ready(snapshot)) return snapshot;
+  assert.ok(Date.now() < deadline, message);
+  return waitForSnapshot(browser, ready, message, deadline);
+}
+
+function sections(snapshot: string, role: "article" | "region") {
   const lines = snapshot.split("\n");
   return lines.flatMap((line, index) => {
-    const card = line.match(/- article(?: "([^"]*)")?.*?\bref=(e\d+)/);
-    if (!card) return [];
+    const card = line.match(/- (article|region)(?: "([^"]*)")?.*?\bref=(e\d+)/);
+    if (!card || card[1] !== role) return [];
     const indent = line.search(/\S/);
     const children = lines.slice(index + 1);
     const end = children.findIndex(child => child.search(/\S/) <= indent);
     const body = end < 0 ? children : children.slice(0, end);
     const actions = body.flatMap(child => {
       const match = child.match(/- (?:link|button) "([^"]+)".*?\bref=(e\d+)/);
-      return match ? [{ name: match[1], ref: "@" + match[2] }] : [];
+      return match ? [{ name: match[1], ref: "@" + match[2], disabled: /\bdisabled\b/.test(child.slice(child.lastIndexOf('"') + 1)) }] : [];
     });
-    return [{ name: card[1], ref: "@" + card[2], content: body.join("\n"), actions }];
+    return [{ name: card[2], ref: "@" + card[3], content: body.join("\n"), actions }];
   });
+}
+
+function articles(snapshot: string) {
+  return sections(snapshot, "article");
+}
+
+function regionActions(snapshot: string, title: string | RegExp) {
+  return sections(snapshot, "region")
+    .filter(region => typeof title === "string" ? region.name === title : title.test(region.name))
+    .flatMap(region => region.actions);
+}
+
+function warningAction(snapshot: string, title: string) {
+  return regionActions(snapshot, title).find(action => !action.disabled);
+}
+
+function waitForReview(browser: (...args: string[]) => Promise<string>, title: string) {
+  return waitForSnapshot(browser,
+    page => page.includes(title) && regionActions(page, title).length === 0 && (page.match(/\b(?:v|version\s+)\d+\b/giu)?.length ?? 0) >= 2,
+    "Expected the selected entry to open for review");
+}
+
+function acknowledgment(snapshot: string, version: number) {
+  for (const line of snapshot.split("\n")) {
+    const button = line.match(/- button "([^"]+)".*?\bref=(e\d+)/);
+    if (!button || /\bdisabled\b/.test(line.slice(line.lastIndexOf('"') + 1))) continue;
+    const versions = [...button[1].matchAll(/\b(?:version\s+|v)(\d+)\b/giu)];
+    if (versions.length !== 1 || versions[0][1] !== String(version)) continue;
+    const action = button[1].replace(versions[0][0], " ").replace(/[\s().,:-]+/gu, " ").trim();
+    if (/^(?:acknowledge|accept|confirm|(?:mark|record|confirm) (?:as )?reviewed)$/iu.test(action)) return "@" + button[2];
+  }
+  return undefined;
 }
 
 function articleActions(snapshot: string, title: string) {
@@ -72,8 +117,72 @@ function articleActions(snapshot: string, title: string) {
   return article.actions;
 }
 
+async function jiraResults(product: (...args: string[]) => Promise<string>) {
+  return JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
+}
+
+async function inspectEngineerActions(browser: (...args: string[]) => Promise<string>, surface: string) {
+  const actions: {article?: string; name: string; destination: string}[] = [];
+  const visited = new Set<string>();
+  await browser("eval", `window.addEventListener('click', event => {
+    const href = event.target.closest('a[href]')?.getAttribute('href');
+    if (event.defaultPrevented || !href) return;
+    event.preventDefault();
+    document.getElementById('bridge-destination').textContent = href;
+  })`);
+  async function visit() {
+    const screen = await browser("snapshot");
+    const next = screen.split("\n").flatMap(line => {
+      const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
+      if (!control || line.includes("[disabled") || ["Back", "Refresh", "Entire project", "Active sprints"].includes(control[1])) return [];
+      return [{name: control[1], ref: "@" + control[2]}];
+    }).find(control => !visited.has(control.ref));
+    if (!next) return;
+    visited.add(next.ref);
+    const article = articles(screen).find(card => card.actions.some(action => action.ref === next.ref))?.name;
+    await browser("eval", `(document.getElementById("bridge-destination") ??
+      document.body.appendChild(Object.assign(document.createElement("output"), {id:"bridge-destination"}))).textContent = ""`);
+    await browser("click", next.ref);
+    assert.equal(await jiraResults(browser), null, surface + " offered native Jira creation");
+    const destination = (await browser("get", "text", "#bridge-destination")).trim();
+    actions.push({ article, name: next.name, destination });
+    await visit();
+  }
+  await visit();
+  return actions;
+}
+
+function confirmationText() {
+  const root = document.querySelector("main") ?? document.body;
+  const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const plain: string[] = [];
+  const notice: string[] = [];
+  while (nodes.nextNode()) {
+    const parent = nodes.currentNode.parentElement;
+    if (!parent?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+        parent.closest('[aria-hidden="true"], [inert], script, style')) continue;
+    const text = nodes.currentNode.textContent ?? "";
+    notice.push(text);
+    if (!parent.closest('output, [role="status"], [role="alert"]')) plain.push(text);
+  }
+  return { notice: notice.join(" "), plain: plain.join(" ") };
+}
+
+async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
+  const { notice, plain }: ReturnType<typeof confirmationText> = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
+  const snapshot = await product("snapshot");
+  const result = /status "Created Jira issue"/.test(snapshot)
+    ? await product("find", "role", "status", "text", "--name", "Created Jira issue", "--exact")
+    : /\d/.test(plain) ? plain : notice;
+  const words = result.match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
+  const identifiers = words.filter(value => /^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$/i.test(value));
+  assert.ok(identifiers.length && identifiers.every(value => value === id || value.toUpperCase() === key),
+    "Expected the visible Jira result to identify " + id + " or " + key);
+  return notice;
+}
+
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {waitForReview: typeof waitForReview; acknowledgment: typeof acknowledgment; regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -92,4 +201,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, backgroundOnly, articles, articleActions };
+module.exports = { waitForReview, acknowledgment, regionActions, warningAction, waitForSnapshot, openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };

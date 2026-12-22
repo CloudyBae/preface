@@ -97,6 +97,7 @@ function App() {
   async function run(change?: Change) {
     wait(true);
     fail("");
+    if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
         const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean }>("workspace", {
@@ -118,14 +119,14 @@ function App() {
       const response = await invoke<ResolverWorkspace | { error: string }>("workspace", { action: "load" });
       const result = "body" in response ? response.body : response;
       if ("error" in result) {
-        confirmLink(null);
         set(undefined);
         throw new Error(result.error);
       }
       if (pending && !change) {
-        const entry = result.items.find((item) => item.id === pending.id);
-        const denied = entry ? "restricted" in entry && entry.restricted : result.associationStatus === "complete";
-        confirmLink(result.admin && !denied ? { ...pending, verified: !!entry } : null);
+        const verified = result.items.some(
+          (item) => item.id === pending.id && !("restricted" in item && item.restricted),
+        );
+        confirmLink(result.admin ? { ...pending, verified } : null);
       }
       if (reviewId && !change && !result.items.some((item) => item.id === reviewId && "source" in item && item.freshness === "Review needed")) inspect(null);
       set(result);
@@ -197,7 +198,7 @@ function App() {
     admin &&
     !x.restricted && (
       <div className="row">
-        <button disabled={busy} onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
+        <button disabled={creating || busy} onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
           Edit
         </button>
         <button disabled={creating || busy || x.keys.length >= 8} onClick={() => create(x)}>Create Jira issue</button>
@@ -210,7 +211,7 @@ function App() {
     return (
       <main className="form">
         <h1>Confirm new issue link</h1>
-        <p>Jira already created issue {pending.issueIds.join(", ")}.</p>
+        <p>Jira already created issue <output aria-label="Created Jira issue">{pending.issueIds.join(", ")}</output>.</p>
         {entry ? (
           <p>{projectWide ? "Verify that the new work belongs to this project. This context will stay project-wide." : `Link it to ${entry.title}?`}</p>
         ) : (
@@ -232,6 +233,7 @@ function App() {
     const field = (k: keyof typeof blank, label: string, options?: string[] | null, type = "text") => {
       const props = {
         value: draft[k],
+        disabled: busy,
         onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => edit({ ...draft, [k]: e.target.value }),
         required: ["title", "why"].includes(k),
       };
@@ -245,7 +247,7 @@ function App() {
               ))}
             </select>
           ) : k === "why" ? (
-            <textarea {...props} maxLength={400} />
+            <textarea {...props} />
           ) : (
             <input {...props} type={type} />
           )}
@@ -256,8 +258,7 @@ function App() {
       <main className="form">
         <h1>{draft.id ? "Edit context" : "Add context"}</h1>
         <p>
-          Use project-safe information. Authorized coding agents can receive this context. External links are shared references
-          only. Adding a Confluence page marks its current version reviewed.
+          Share only information that’s safe for this project. Adding a Confluence page marks its current version reviewed.
         </p>
         <form
           onSubmit={(e) => {
@@ -279,20 +280,27 @@ function App() {
           {field("date", "Relevant date", null, "date")}
           {draft.type === "Commitment" && <small>In Why it matters, explain why this date matters to the customer or beneficiary.</small>}
           <label>Applies to
-            <select value={draft.workScope} onChange={(event) => edit({ ...draft, workScope: event.target.value, keys: "" })}>
+            <select disabled={busy} value={draft.workScope} onChange={(event) => edit({ ...draft, workScope: event.target.value, keys: "" })}>
               <option value="unlinked">No work linked yet</option>
               <option value="project">Entire project</option>
               <option value="linked">Specific Jira work</option>
             </select>
           </label>
-          <small>Project-wide context is visible across this Jira project and can reach authorized coding agents.</small>
+          <small>
+            {draft.workScope === "unlinked"
+              ? "Only the Entire project view includes this entry. Choose a scope here to link it to work."
+              : draft.workScope === "project"
+                ? "Applies to all tickets as project background. Readers need access to any linked Confluence page."
+                : "Applies to the listed tickets and their immediate children. Readers need access to all listed tickets and any linked Confluence page."}
+          </small>
           {draft.workScope === "linked" && <>
             {field("keys", "Jira keys or IDs, comma separated")}
-            <small>Use keys such as DEMO-2, or its numeric issue ID. A linked parent applies one level down.</small>
+            <small>Enter a ticket key such as DEMO-2 or its numeric issue ID.</small>
           </>}
           {field("page", "Confluence page ID · optional, same site")}
-          <small>Find the numeric page ID in the Confluence page URL.</small>
+          <small>Find the numeric ID after /pages/ in the full Confluence page URL.</small>
           {field("url", "Or external HTTPS link", null, "url")}
+          <small>Anyone who can read this entry can see the URL. The destination controls who can open it.</small>
           {alerts}
           <div className="row">
             <button className="primary" disabled={busy}>
@@ -300,6 +308,7 @@ function App() {
             </button>
             <button
               type="button"
+              disabled={busy}
               onClick={() => {
                 edit(null);
                 fail("");
@@ -310,6 +319,7 @@ function App() {
             {draft.id && (
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => edit({ ...draft, confirm: true })}
               >
                 Remove…
@@ -382,6 +392,7 @@ function App() {
       </section>
     ) : null;
   }
+  const objective = hero && <div className="hero">{card(hero)}</div>;
   return (
     <main className={current ? "panel" : active ? undefined : "project-view"}>
       <header>
@@ -395,7 +406,7 @@ function App() {
               Active sprints
             </button>
             {admin && (
-              <button className="primary" onClick={() => edit(blank)}>
+              <button className="primary" disabled={creating || busy} onClick={() => edit(blank)}>
                 + Add context
               </button>
             )}
@@ -422,20 +433,23 @@ function App() {
           refreshing later.
         </p>
       )}
+      {!current && objective}
       {changed.map((x) => (
         <section key={x.id} className="notice" aria-label={x.title}>
           <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
           {x.source.version} <button id={"review-warning-" + x.id} disabled={busy} onClick={() => inspect(x.id)}>Review</button>
         </section>
       ))}
-      {hero && <div className="hero">{card(hero)}</div>}
+      {current && objective}
       {entireProject && list.length > 0 && !hero && (
         <output className="objective-state">No confirmed project objective is visible.</output>
       )}
       {!list.length && data.associationStatus !== "partial" && (
         <p className="notice">
           {current
-            ? "No context linked yet. Ask Product to link this ticket or its parent."
+            ? admin
+              ? "No linked context is visible. In Preface, open Entire project and add or edit an entry. Under Applies to, choose Specific Jira work and enter this ticket or its parent. Choose Entire project for shared background."
+              : "No linked context is visible. Ask Product to check this ticket or its parent."
             : admin
               ? "Add an objective, then link a commitment to an epic or ticket."
               : "No matching context. Product can add it."}

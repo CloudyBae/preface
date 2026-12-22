@@ -1,5 +1,5 @@
 Object.assign(window, { __bridge: {
-  async callBridge(name: string, args: { payload?: unknown; url?: string; data?: { context?: Record<string, unknown>; onClose: (result: {payload: {issueId: string}[]}) => void } }) {
+  async callBridge(name: string, args: { payload?: unknown; url?: string; data?: { onClose: (result: {payload: {issueId: string}[]}) => void } }) {
     const query = new URLSearchParams(location.search);
     const workspace = query.has("workspace");
     const engineer = workspace || query.has("engineer");
@@ -9,12 +9,15 @@ Object.assign(window, { __bridge: {
       return null;
     }
     const issue = query.get("issue") ?? (engineer ? "23" : null);
-    if (name === "openIssueCreateModal" && !engineer) {
+    if (name === "openIssueCreateModal") {
       Object.assign(window, { __createdIssueContext: args });
-      const payload = sessionStorage.getItem("cancelNextIssue") ? [] : [{ issueId: "23" }];
+      const payload = sessionStorage.getItem("cancelNextIssue") ? [] : [{ issueId: sessionStorage.getItem("createdIssueId") ?? "23" }];
       sessionStorage.removeItem("cancelNextIssue");
       const creations = JSON.parse(sessionStorage.getItem("jiraResults") ?? "[]");
       sessionStorage.setItem("jiraResults", JSON.stringify([...creations, payload.map(createdIssue => createdIssue.issueId)]));
+      if (sessionStorage.getItem("holdIssueResult")) {
+        await new Promise<void>(resolve => window.addEventListener("deliverIssue", () => resolve(), { once: true }));
+      }
       args.data?.onClose({ payload });
       return null;
     }
