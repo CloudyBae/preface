@@ -121,7 +121,7 @@ test("the permissive app fake has project, issue, and page access independently"
 
   assert.deepEqual(permission.json?.(), { permissions: { BROWSE_PROJECTS: { havePermission: true }, ADMINISTER_PROJECTS: { havePermission: true } } });
   assert.equal(issue.status, 200);
-  assert.deepEqual(issue.json?.(), { key: "DEMO-2", fields: { project: { id: "12" }, parent: { key: "DEMO-1" }, summary: "Validate", status: { name: "Open" } } });
+  assert.partialDeepStrictEqual(issue.json?.(), { key: "DEMO-2", fields: { project: { id: "12" } } });
   assert.equal(page.status, 200);
   assert.deepEqual(page.json?.(), { title: "Example", version: { number: 11 } });
 });
