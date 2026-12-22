@@ -177,7 +177,9 @@ test("Product cancellation leaves an unlinked commitment intact", { timeout: 900
   assert.deepEqual(await jiraResults(), [[], ["23"]]);
   assert.match(await product("snapshot"), /\b23\b/);
   await product("find", "role", "button", "click", "--name", "Cancel");
-  await product("wait", "--text", "Cancel-safe commitment");
+  await product("wait", "--text", "Project context");
+  assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
+  assert.deepEqual(fixture.state, saved);
   await product("reload");
   await product("wait", "--text", "Entire project");
   await product("find", "role", "button", "click", "--name", "Entire project");
