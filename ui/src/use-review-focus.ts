@@ -11,25 +11,26 @@ export function useReviewFocus(reviewId: string | null, busy: boolean, heading: 
       return;
     }
     if (!origin.current) return;
+    const active = document.activeElement;
+    const lostFocus = active === document.body;
+    const canRestore = lostFocus || active === fallback.current;
+
     if (failed) {
-      retry.current?.focus();
-      origin.current = null;
-      fallback.current = null;
+      if (canRestore) retry.current?.focus();
       return;
     }
-    const target = document.getElementById("review-" + origin.current);
     if (busy) {
-      heading.current?.focus();
-      fallback.current = heading.current;
+      if (lostFocus && heading.current) {
+        fallback.current = heading.current;
+        heading.current.focus();
+      }
       return;
     }
-    if (!(target instanceof HTMLButtonElement) || target.disabled) {
-      if (!fallback.current || document.activeElement === fallback.current) heading.current?.focus();
-      origin.current = null;
-      fallback.current = null;
-      return;
+    if (canRestore) {
+      const target = document.getElementById("review-" + origin.current);
+      if (target instanceof HTMLButtonElement && !target.disabled) target.focus();
+      else heading.current?.focus();
     }
-    if (!fallback.current || document.activeElement === fallback.current) target.focus();
     origin.current = null;
     fallback.current = null;
   }, [reviewId, busy, heading, retry, failed]);
