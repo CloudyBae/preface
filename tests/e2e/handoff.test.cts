@@ -256,7 +256,7 @@ test("Product cancellation leaves an unlinked commitment intact", { timeout: 900
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
   await product("wait", "--text", "Confirm new issue link");
   assert.deepEqual(await jiraResults(), [[], ["23"]]);
-  assert.match(await product("snapshot"), /\b23\b/);
+  assertCreatedIssue(await product("get", "text", "main"), "23", "DEMO-2");
   await product("find", "role", "button", "click", "--name", "Cancel");
   await product("wait", "--text", "Project context");
   assert.doesNotMatch(await product("snapshot"), /Confirm new issue link/);
