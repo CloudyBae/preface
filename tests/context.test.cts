@@ -84,11 +84,10 @@ test("confirming a new issue preserves a legacy project-wide entry", async () =>
 
 test("confirming a created issue uses its originating project and rejects a foreign response", async () => {
   const foreign = createForgeFixture({ projectId: "42", requestJira(path, options, fallback) {
-    const response = fallback(path, options);
     if (path.includes("/issue/24?")) return { ok: true, status: 200, json: () => ({
       id: "24", key: "OTHER-3", fields: { project: { id: "99" }, summary: "Foreign issue", status: { name: "Open" } },
     }) };
-    return response;
+    return fallback(path, options);
   } });
   const item = { ...sample, title: "Unlinked delivery", keys: "", page: "", workScope: "unlinked" };
   assert.equal((await foreign.call({ action: "save", revision: 0, item })).saved, true);
