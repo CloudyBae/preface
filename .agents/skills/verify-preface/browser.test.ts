@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
-const { openApp, backgroundOnly }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
+const { openApp, backgroundOnly, warningAction }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
 
 async function workspace(t: import("node:test").TestContext, fixture = createForgeFixture()) {
   const { origin, session } = await openApp(t, fixture);
@@ -132,12 +132,18 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
   assert.doesNotMatch(panel, /Create Jira issue|Mark v12 reviewed/);
   await click("Refresh");
   await wait("Source updated");
-  await click("Review");
-  await wait("Reviewed v11");
+  async function inspect() {
+    const action = warningAction(await product("snapshot"), "Validate identifiers");
+    assert.ok(action);
+    await product("click", action.ref);
+    await wait("Reviewed v11");
+    assert.match(await product("snapshot"), /current\s+v12\b/i);
+  }
+  await inspect();
   await click("Back");
   await product("reload");
   await wait("Source updated");
-  await click("Review");
+  await inspect();
   await click("Mark v12 reviewed");
   await wait("Entire project");
   await engineer("reload");
@@ -211,11 +217,13 @@ test("Product cannot open a stale editor or review while Jira rechecks access", 
   await product("wait", "--text", "Source updated");
   const available = await product("snapshot");
   assert.match(available, /button "Edit"(?! [^\n]*disabled)/);
-  assert.match(available, /button "Review"(?! [^\n]*disabled)/);
+  assert.ok(warningAction(available, "Audit retention"));
   refreshing = true;
   try {
     await product("find", "role", "button", "click", "--name", "Refresh", "--exact");
-    assert.doesNotMatch(await product("snapshot"), /button "(?:Edit|Review)"(?! [^\n]*disabled)/);
+    const pending = await product("snapshot");
+    assert.doesNotMatch(pending, /button "Edit"(?! [^\n]*disabled)/);
+    assert.equal(warningAction(pending, "Audit retention"), undefined);
   } finally {
     gate.resolve();
   }
