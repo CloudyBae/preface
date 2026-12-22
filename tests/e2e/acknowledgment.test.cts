@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -9,7 +9,7 @@ function createScenario() {
   const fixture = createForgeFixture({ sprintKeys: ["DEMO-2"] });
   fixture.version = 12;
   fixture.state = { revision: 1, items: [
-    { id: "partner", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", reviewed: 10, page: "55" },
+    { id: "partner", type: "Decision", title: "Partner sign-off", owner: "Mina Park", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", reviewed: 10, page: "55" },
     { id: "retention", type: "Requirement", title: "Audit retention", why: "Archive records after a month.", status: "Confirmed", keys: ["DEMO-5"], workScope: "linked", reviewed: 11, page: "55" },
   ] };
   return fixture;
@@ -41,7 +41,8 @@ async function assertReaders(origin: string, session: (role: string) => Browser)
   const partner = await assertReader(origin, session, "partner-reader", "DEMO-2", "Partner sign-off", "article");
   assert.match(partner, /v13/u);
   assert.match(partner, /Reviewed/u);
-  assert.match(partner, /Keep records available for audit follow-up\./u);
+  assert.match(partner, /Jordan Lee/u);
+  assert.match(partner, /Obtain customer sign-off before release\./u);
   const retention = await assertReader(origin, session, "retention-reader", "DEMO-5", "Audit retention", "region");
   assert.match(retention, /v11/u);
   assert.match(retention, /v13/u);
@@ -61,14 +62,16 @@ async function openProductSprint(product: Browser, origin: string, fixture: Retu
   assert.deepEqual(fixture.state, original);
 }
 
-async function editUnrelatedField(product: Browser, fixture: ReturnType<typeof createScenario>) {
+async function changeOwner(product: Browser, fixture: ReturnType<typeof createScenario>) {
   const original = structuredClone(fixture.state);
   await click(product, "Edit", true);
-  await product("find", "label", "Why it matters", "fill", "Keep records available for audit follow-up.");
+  await product("find", "label", "Owner name", "fill", "Jordan Lee");
   await click(product, "Save context");
-  await product("wait", "--text", "Keep records available for audit follow-up.");
+  await product("wait", "--text", "Jordan Lee");
   const edited = structuredClone(fixture.state);
-  assert.equal(edited.items.find(item => item.id === "partner")?.why, "Keep records available for audit follow-up.");
+  const updated = edited.items.find(item => item.id === "partner");
+  assert.equal(updated?.owner, "Jordan Lee");
+  assert.equal(updated?.why, "Obtain customer sign-off before release.");
   const baselines = (state: typeof edited) => Object.fromEntries(state.items.map(item => [item.id, item.reviewed]));
   assert.deepEqual(baselines(edited), baselines(original));
   return edited;
@@ -78,10 +81,13 @@ async function rejectStaleAndRefresh(product: Browser, fixture: ReturnType<typeo
   await reviewCurrent(product, 12);
   fixture.version = 13;
   await click(product, "Mark v12 reviewed");
-  await product("wait", '[role="alert"]');
+  const result = await waitForSnapshot(product,
+    page => /- alert\b|button "Active sprints"/.test(page),
+    "Product needs a response after trying to review an older version");
+  assert.deepEqual(fixture.state, edited);
+  assert.match(result, /- alert\b/);
   const staleAlert = await product("find", "role", "alert", "text");
   assert.match(staleAlert, /refresh|reload/i);
-  assert.deepEqual(fixture.state, edited);
   await click(product, "Back", true);
   await click(product, "Refresh", true);
   await product("wait", "--text", "v13");
@@ -104,7 +110,7 @@ test("Product acknowledges the current page version for only the selected sprint
   const { origin, session } = await openApp(t, fixture);
   const product = session("acknowledgment");
   await openProductSprint(product, origin, fixture);
-  const edited = await editUnrelatedField(product, fixture);
+  const edited = await changeOwner(product, fixture);
   await rejectStaleAndRefresh(product, fixture, edited);
   await acknowledgeCurrent(product, fixture, edited);
   await assertReaders(origin, session);

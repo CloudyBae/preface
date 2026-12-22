@@ -57,7 +57,7 @@ Save a newer version of the same commitment after opening the editor. Submit the
 
 Change only the accessible Confluence version. In Entire project, Active sprints and the child issue, check that the warning identifies the saved entry and both versions. The authored explanation must stay unchanged. Inspect explicitly linked work, distinguish the inherited child and close without acknowledging. Check that unrelated work has no warning for this entry.
 
-Use two entries with the same page and different reviewed versions. Cancel a review, then edit the explanation. Neither action should advance either baseline. Publish another version before acknowledging. Expect a stale review warning and no change. Reload the current version, acknowledge it and reopen both issues as an engineer. Only the chosen entry should show the new version as reviewed.
+Use two entries with the same page and different reviewed versions. Cancel a review, then change only the owner. Neither action should advance either baseline. Publish another version before acknowledging. Expect a stale review warning and no change. Reload the current version, acknowledge it and reopen both issues as an engineer. Only the chosen entry should show the new version as reviewed.
 
 ## Gotchas
 
