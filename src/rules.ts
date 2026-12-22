@@ -23,7 +23,7 @@ const textValue: (value: unknown) => string = String;
 function clean(input: Record<string, unknown>): ContextDraft {
   function field(name: string, max: number): string {
     const value = textValue(input[name] ?? "").trim();
-    check(value.length <= max, name + " is too long.");
+    check(value.length <= max, `Use at most ${max} characters for ${name === "why" ? "Why it matters" : name}.`);
     return value;
   }
   const out = {
@@ -75,7 +75,6 @@ function clean(input: Record<string, unknown>): ContextDraft {
     "Enter up to 8 Jira keys, separated by commas.",
   );
   check(!textValue(input.keys || "").trim() || keys.length, "Enter a Jira key.");
-  check(input.workScope === undefined || typeof input.workScope === "string", "Choose a valid work scope.");
   const workScope = input.workScope === undefined ? workScopeOf({ keys }) : input.workScope;
   check(workScope === "project" || workScope === "linked" || workScope === "unlinked", "Invalid work scope.");
   check((workScope === "linked") === Boolean(keys.length), "Select linked work and enter its issue keys, or choose a scope without keys.");
