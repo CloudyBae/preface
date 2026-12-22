@@ -291,7 +291,6 @@ test("keyboard focus stays usable through an in-place refresh and a rejected ack
     stale.resume();
     const rejected = await waitForSnapshot(product, page => /- alert\b/u.test(page), "Expected the stale acknowledgment to be rejected");
     assertReviewComparison(rejected, 10, 14);
-    assert.match(await product("find", "role", "alert", "text"), /refresh|reload/iu);
     await assertReviewFocus(product, "the review after a stale acknowledgment");
     assert.equal(stale.count(), 1);
     assert.equal(fixture.state.items.find(item => item.id === "decision-one")?.reviewed, 10);

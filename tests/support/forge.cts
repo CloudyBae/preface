@@ -30,7 +30,7 @@ function matchesAssociation(jql: string) {
     issue.fields.project.id === project && keys.includes(issue.key);
 }
 
-function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: string[] | string[][]; projectId?: string} = {}) {
+function createForgeFixture(overrides: {requestJira?: Override; requestConfluence?: (path: string, fallback: (path: string) => Response) => Response; sprintKeys?: string[] | string[][]; projectId?: string} = {}) {
   const project = overrides.projectId ?? "12";
   const caller = new AsyncLocalStorage<string>();
   let stored: State | undefined;
@@ -97,6 +97,13 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
       }
     },
   };
+  function requestConfluence(path: string) {
+    if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
+    if (fixture.sourceFailure === "throw") throw new Error("temporary outage");
+    if (fixture.sourceFailure === "server") return { ok: false, status: 503 };
+    if (fixture.sourceFailure === "malformed") return { ok: true, status: 200, json: () => ({ title: "Example", version: {} }) };
+    return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
+  }
   const api = {
     getAppContext: () => ({ installationAri: { installationId: "installation-12" } }),
     asUser: (...requested: unknown[]) => {
@@ -109,11 +116,7 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
         },
         requestConfluence(path: string, options?: RequestOptions) {
           operations.push({ kind: "confluence", path, method: options?.method ?? "GET" });
-          if (path !== "/wiki/api/v2/pages/55") throw new Error("Unexpected test Confluence request: " + path);
-          if (fixture.sourceFailure === "throw") throw new Error("temporary outage");
-          if (fixture.sourceFailure === "server") return { ok: false, status: 503 };
-          if (fixture.sourceFailure === "malformed") return { ok: true, status: 200, json: () => ({ title: "Example", version: {} }) };
-          return fixture.version ? ok({ title: "Example", version: { number: fixture.version } }) : { ok: false, status: 403 };
+          return overrides.requestConfluence ? overrides.requestConfluence(path, requestConfluence) : requestConfluence(path);
         },
       };
     },
