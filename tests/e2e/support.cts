@@ -92,13 +92,20 @@ function warningAction(snapshot: string, title: string) {
   return regionActions(snapshot, title).find(action => !action.disabled);
 }
 
+function waitForReview(browser: (...args: string[]) => Promise<string>, title: string) {
+  return waitForSnapshot(browser,
+    page => page.includes(title) && regionActions(page, title).length === 0,
+    "Expected the selected entry to open for review");
+}
+
 function acknowledgment(snapshot: string, version: number) {
   for (const line of snapshot.split("\n")) {
     const button = line.match(/- button "([^"]+)".*?\bref=(e\d+)/);
     if (!button || /\bdisabled\b/.test(line.slice(line.lastIndexOf('"') + 1))) continue;
-    const label = button[1];
-    if (/^(?:acknowledge|confirm|mark|accept|review)\b/i.test(label) && !/review needed/i.test(label) &&
-      label.match(/\bv\d+\b/i)?.[0].toLowerCase() === "v" + version) return "@" + button[2];
+    const label = button[1].trim().replace(/\bversion\s+(\d+)\b/giu, "v$1");
+    const match = /^(?:acknowledge|accept|confirm) v(\d+)$/iu.exec(label)
+      ?? /^(?:mark|record|confirm) v(\d+) (?:as )?reviewed$/iu.exec(label);
+    if (match?.[1] === String(version)) return "@" + button[2];
   }
   return undefined;
 }
@@ -143,7 +150,7 @@ async function assertCreatedIssue(product: (...args: string[]) => Promise<string
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {acknowledgment: typeof acknowledgment; regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {waitForReview: typeof waitForReview; acknowledgment: typeof acknowledgment; regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -162,4 +169,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { acknowledgment, regionActions, warningAction, waitForSnapshot, openApp, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
+module.exports = { waitForReview, acknowledgment, regionActions, warningAction, waitForSnapshot, openApp, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
