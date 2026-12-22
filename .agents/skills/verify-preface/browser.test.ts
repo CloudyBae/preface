@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../../../tests/support/forge.cts").Tools = require("../../../tests/support/forge.cts");
-const { openApp, backgroundOnly, warningAction }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
+const { openApp, backgroundOnly, warningAction, acknowledgment }: import("../../../tests/e2e/support.cts").Tools = require("../../../tests/e2e/support.cts");
 
 async function workspace(t: import("node:test").TestContext, fixture = createForgeFixture()) {
   const { origin, session } = await openApp(t, fixture);
@@ -129,7 +129,8 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
   const panel = await engineer("snapshot");
   assert.match(panel, /From DEMO-1/);
   assert.match(panel, /Source updated/);
-  assert.doesNotMatch(panel, /Create Jira issue|Mark v12 reviewed/);
+  assert.doesNotMatch(panel, /Create Jira issue/);
+  assert.equal(acknowledgment(panel, 12), undefined);
   await click("Refresh");
   await wait("Source updated");
   async function inspect() {
@@ -144,7 +145,9 @@ test("Product reviews a changed source and the engineer sees the acknowledged ve
   await product("reload");
   await wait("Source updated");
   await inspect();
-  await click("Mark v12 reviewed");
+  const confirm = acknowledgment(await product("snapshot"), 12);
+  assert.ok(confirm);
+  await product("click", confirm);
   await wait("Entire project");
   await engineer("reload");
   await engineer("wait", "--text", why);
