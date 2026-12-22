@@ -242,7 +242,7 @@ function App() {
       <main className="form">
         <h1>{draft.id ? "Edit context" : "Add context"}</h1>
         <p>
-          Share only information that’s safe for this project. External links are references only. Adding a Confluence page marks its current version reviewed.
+          Share only information that’s safe for this project. Adding a Confluence page marks its current version reviewed.
         </p>
         <form
           onSubmit={(e) => {
@@ -282,8 +282,9 @@ function App() {
             <small>Enter a ticket key such as DEMO-2 or its numeric issue ID.</small>
           </>}
           {field("page", "Confluence page ID · optional, same site")}
-          <small>Find the numeric page ID in the Confluence page URL.</small>
+          <small>Find the numeric ID after /pages/ in the full Confluence page URL.</small>
           {field("url", "Or external HTTPS link", null, "url")}
+          <small>Anyone who can read this entry can see the URL. The destination controls who can open it.</small>
           {alerts}
           <div className="row">
             <button className="primary" disabled={busy}>
