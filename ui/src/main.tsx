@@ -1,9 +1,11 @@
-import type { ChangeEvent, ReactNode } from "react";
+import type { ChangeEvent } from "react";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
+import { Link, Ticket } from "./links.tsx";
 import { SourceReview } from "./source-review.tsx";
+import { useReviewFocus } from "./use-review-focus.ts";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
 import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
 import type { WorkScope } from "../../src/shared/work-scope.ts";
@@ -62,21 +64,6 @@ const showDate = (s?: string) =>
     day: "numeric",
     year: "numeric",
   });
-function Link({ url, children }: { url: string; children: ReactNode }) {
-  return (
-    <button
-      className="link"
-      onClick={() =>
-        url.startsWith("/") ? router.navigate(url) : router.open(url)
-      }
-    >
-      {children} ↗
-    </button>
-  );
-}
-function Ticket({ k }: { k: string }) {
-  return <Link url={"/browse/" + k}>{k}</Link>;
-}
 function Source({ x }: { x: Item }) {
   return x.page && x.source ? (
     <Link url={"/wiki/pages/viewpage.action?pageId=" + x.page}>
@@ -96,15 +83,8 @@ function App() {
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
     [scope, choose] = useState<Scope>("sprint");
-  const reviewOrigin = useRef<string | null>(null), heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (reviewId) reviewOrigin.current = reviewId;
-    else if (!busy && reviewOrigin.current && heading.current) {
-      const origin = document.getElementById("review-warning-" + reviewOrigin.current);
-      (origin ?? heading.current).focus();
-      reviewOrigin.current = null;
-    }
-  }, [reviewId, busy]);
+  const heading = useRef<HTMLHeadingElement>(null), retry = useRef<HTMLButtonElement>(null);
+  useReviewFocus(reviewId, busy, heading, retry, !data && Boolean(error));
   async function run(change?: Change) {
     wait(true);
     fail("");
@@ -112,12 +92,17 @@ function App() {
     if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
-        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean }>("workspace", {
+        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean; accessRefused?: boolean }>("workspace", {
           ...change,
           revision: data.revision,
         });
         const result = "body" in response ? response.body : response;
         if ("error" in result) {
+          if (result.accessRefused && change.action !== "linkCreated") {
+            edit(null);
+            inspect(null);
+            set(undefined);
+          }
           if (change.action === "linkCreated" && result.retryLink) {
             fail(result.error);
             return;
@@ -136,7 +121,7 @@ function App() {
         const verified = result.items.some(
           (item) => item.id === pending.id && !("restricted" in item && item.restricted),
         );
-        confirmLink(result.admin ? { ...pending, verified } : null);
+        confirmLink((open) => open && result.admin ? { ...open, verified } : null);
       }
       if (!change) {
         inspect((open) => open && workspaceView(result, scope).changed.some((item) => item.id === open) ? open : null);
@@ -168,7 +153,7 @@ function App() {
         ) : (
           "Loading project context…"
         )}
-        {error && <button onClick={() => run()}>Retry</button>}
+        {error && <button ref={retry} onClick={() => run()}>Retry</button>}
         {pending && <button disabled={busy} onClick={() => confirmLink(null)}>Cancel</button>}
       </main>
     );
@@ -236,7 +221,14 @@ function App() {
           {projectWide ? "Verify project" : "Confirm link"}
         </button>
         {(!entry || error) && <button disabled={busy} onClick={() => run()}>Refresh before retry</button>}
-        <button disabled={busy} onClick={() => { confirmLink(null); fail(""); }}>Cancel</button>
+        <button disabled={busy} onClick={() => {
+          confirmLink(null);
+          fail("");
+          if (!entry) {
+            set(undefined);
+            void run();
+          }
+        }}>Cancel</button>
       </main>
     );
   }
@@ -447,7 +439,7 @@ function App() {
       {changed.map((x) => (
         <section key={x.id} className="notice" aria-label={x.title}>
           <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button id={"review-warning-" + x.id} disabled={busy} onClick={() => inspect(x.id)}>Review</button>
+          {x.source.version} <button id={"review-" + x.id} disabled={busy} onClick={() => inspect(x.id)}>Review</button>
         </section>
       ))}
       {current && objective}

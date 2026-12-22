@@ -6,7 +6,7 @@ interface JiraIssue {
 }
 interface IssueSearch { issues: JiraIssue[]; nextPageToken?: unknown; isLast?: unknown }
 const SPRINT_LIMIT = 50;
-interface Permissions { permissions: Record<string, { havePermission: boolean } | undefined> }
+interface Permissions { permissions: Record<string, { havePermission: unknown } | undefined> }
 interface WorkspaceRequest {
   context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
   payload?: { action?: string; id?: string; issueIds?: unknown; item?: Record<string, unknown>; revision?: number; version?: number };
@@ -83,31 +83,42 @@ async function source(id: string): Promise<SourceResult> {
     return { status: "partial" };
   }
 }
+function accessRefusal(error: string) {
+  return { error, accessRefused: true };
+}
 async function execute({ context, payload = {} }: WorkspaceRequest) {
   const expectedProject = context.extension.project?.id;
   check(context.accountId, "Open this app in a Jira project.");
   const focus = context.extension.issue?.id;
   check(context.extension.issue === undefined || (typeof focus === "string" && /^(?:[A-Z][A-Z0-9_]*-)?\d+$/.test(focus)),
     "Open a valid Jira issue.");
-  const current = focus ? await resolveWorkContext(focus, expectedProject) : null;
+  const current = focus ? await resolveWorkContext(focus, expectedProject).catch(() => undefined) : null;
+  if (current === undefined) return accessRefusal("Issue access could not be verified.");
   const project = current?.project ?? String(expectedProject);
   check(/^\d+$/.test(project), "Open this app in a Jira project.");
-  const { permissions: p } = await jira<Permissions>(
+  const access = await jira<Permissions>(
     route`/rest/api/3/mypermissions?projectId=${project}&permissions=BROWSE_PROJECTS,ADMINISTER_PROJECTS`,
-  );
-  check(p.BROWSE_PROJECTS?.havePermission, "Project access required.");
-  const admin = !!p.ADMINISTER_PROJECTS?.havePermission;
+  ).catch(() => undefined);
+  const permissions = access?.permissions;
+  if (permissions?.BROWSE_PROJECTS?.havePermission !== true) return accessRefusal("Project access required.");
+  const admin = permissions.ADMINISTER_PROJECTS?.havePermission === true;
   const key = "brief:" + project;
   const state = (await kvs.get<ProjectState>(key)) || { revision: 0, items: [] };
   const { items, revision } = state;
   const { action = "load", id } = payload;
   if (action !== "load") {
-    check(admin, "Project admin required.");
+    if (!admin) return accessRefusal("Project admin required.");
     const old = items.find((x) => x.id === id);
-    check(!id || old, "Unknown item.");
+    if (id && !old) return accessRefusal("Context unavailable. Refresh before continuing.");
     if (old) {
-      await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)));
-      if (old.page) check((await source(old.page)).status === "available", "Source unavailable.");
+      try {
+        await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)));
+      } catch {
+        return accessRefusal("Linked issue access could not be verified.");
+      }
+      if (old.page && (await source(old.page)).status !== "available") {
+        return accessRefusal("Source unavailable.");
+      }
     }
     if (action === "linkCreated") {
       check(old && Array.isArray(payload.issueIds) && payload.issueIds.length > 0 &&
@@ -165,8 +176,9 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       items.unshift({ ...draft, id: id || randomUUID() });
     } else if (action === "review" && old?.page) {
       const s = await source(old.page);
+      if (s.status !== "available") return accessRefusal("Source unavailable.");
       check(
-        s.status === "available" && s.page.version === payload.version,
+        s.page.version === payload.version,
         "Page changed or access lost. Refresh before reviewing.",
       );
       old.reviewed = s.page.version;
