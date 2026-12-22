@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
 
 test("Product keeps a stale draft available while reconciling a newer saved commitment", { timeout: 90000 }, async (t) => {
   const fixture = createForgeFixture();
@@ -74,7 +74,7 @@ async function checkDelayedResult(t: import("node:test").TestContext, action: st
   const actions = await product("snapshot", "-i");
   const button = actions.split("\n").find(line => line.includes('button "' + action + '"'));
   const ref = button?.match(/\bref=(e\d+)/);
-  if (ref && !button?.includes("[disabled]")) {
+  if (ref && !button?.includes("disabled")) {
     await product("focus", "@" + ref[1]);
     await product("press", "Enter");
     if (/button "Save context"/.test(await product("snapshot"))) {
@@ -94,15 +94,17 @@ async function checkDelayedResult(t: import("node:test").TestContext, action: st
   await click("Refresh before retry");
   await product("wait", "--text", newer.title);
   await click("Cancel");
-  const afterRetry = await product("snapshot");
-  if (/button "Save context"/.test(afterRetry)) {
-    if (/button "Save context"(?![^\n]*disabled)/.test(afterRetry)) {
-      await click("Save context");
-      await product("wait", "--fn", `document.querySelector('[role="alert"]') ||
-        ![...document.querySelectorAll('button')].some(button => button.innerText === 'Save context')`);
-    }
+  const canSave = /button "Save context"(?![^\n]*disabled)/;
+  const afterRetry = await waitForSnapshot(product, page => canSave.test(page) ||
+    (/button "Edit"/.test(page) && page.includes(newer.title)),
+  "Wait for a usable editor or the refreshed commitment");
+  if (canSave.test(afterRetry)) {
+    await click("Save context");
+    const result = await waitForSnapshot(product,
+      page => /- alert\b/.test(page) || /button "Edit"/.test(page),
+      "Observe the stale save result before checking storage");
     assert.deepEqual(fixture.state, stored);
-    if (/button "Save context"/.test(await product("snapshot"))) await click("Cancel");
+    if (/button "Save context"/.test(result)) await click("Cancel");
   }
   await product("wait", "--text", newer.title);
   await click("Edit");

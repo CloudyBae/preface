@@ -23,11 +23,25 @@ async function openSurface(browser: Browser, origin: string, route: string, read
 
 async function refresh(browser: Browser) {
   await browser("find", "role", "button", "click", "--name", "Refresh");
+  return readWarning(browser);
+}
+
+const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+
+async function readWarning(browser: Browser) {
   await browser("wait", "--text", "v11");
   const alert = await browser("find", "role", "region", "text", "--name", "Partner sign-off", "--exact");
-  assert.match(alert, /Source updated.*Review needed/i);
-  assert.match(alert, /\bv10\b.*\bv11\b/);
+  assert.deepEqual(words(alert), words("Source updated Review needed Partner sign-off v10 v11 Review"));
   return browser("snapshot");
+}
+
+async function followReviewLink(browser: Browser, label: RegExp, destination: string) {
+  const actions = await browser("snapshot", "-i");
+  const link = actions.split("\n").find(line => /- (?:button|link) "/.test(line) && label.test(line));
+  const ref = link?.match(/\bref=(e\d+)/);
+  assert.ok(ref, "Missing a review action for " + destination);
+  await browser("click", "@" + ref[1]);
+  assert.equal((await browser("get", "text", "#bridge-destination")).trim(), destination);
 }
 
 function assertReviewed(text: string) {
@@ -36,7 +50,6 @@ function assertReviewed(text: string) {
 }
 
 function assertPending(text: string) {
-  assert.doesNotMatch(text, /requirement (?:has )?changed|must (?:change|update) Jira/i);
   assert.match(text, /Obtain customer sign-off before release\./u);
 }
 
@@ -54,27 +67,61 @@ test("a changed source stays visibly pending on project, sprint and issue views"
   const issueBrowser = session("issue-warning");
   assertReviewed(await openSurface(issueBrowser, origin, "/?engineer&issue=DEMO-2"));
 
+  const direct = session("direct-warning");
+  assertReviewed(await openSurface(direct, origin, "/?engineer&issue=DEMO-3"));
   fixture.version = 11;
-  assertPending(await refresh(projectBrowser));
+  const project = await refresh(projectBrowser);
+  assertPending(project);
+  assert.match(project, /Service resilience[\s\S]+Source updated/);
   assertPending(await refresh(sprintBrowser));
-  assertPending(await refresh(issueBrowser));
+  const inheritedIssue = await refresh(issueBrowser);
+  assertPending(inheritedIssue);
+  assert.match(inheritedIssue, /Source updated[\s\S]+Service resilience/);
+  assertPending(await refresh(direct));
 
   await projectBrowser("find", "role", "button", "click", "--name", "Review");
   await projectBrowser("wait", "--text", "Reviewed v10");
   const review = await projectBrowser("snapshot");
-  const [explicit, inherited] = review.split(/inherited/i);
-  assert.match(explicit, /explicit[\s\S]*DEMO-1/i);
-  assert.match(explicit, /DEMO-3\b/);
-  assert.doesNotMatch(explicit, /DEMO-2\b/);
-  assert.match(inherited, /DEMO-2/);
-  assert.doesNotMatch(inherited, /DEMO-[13]\b/);
+  const groups = review.split(/\n(?=\s*- heading )/u);
+  const linkedKeys = (label: RegExp) => {
+    const group = groups.find(block => label.test(block.split("\n")[0]));
+    assert.ok(group);
+    return Array.from(group.matchAll(/- (?:button|link) "[^"]*\b(DEMO-\d+)\b[^"]*"/g), match => match[1]).toSorted((left, right) => left.localeCompare(right));
+  };
+  assert.deepEqual(linkedKeys(/explicit/i), ["DEMO-1", "DEMO-3"]);
+  assert.deepEqual(linkedKeys(/inherited/i), ["DEMO-2"]);
+  assert.match(review, /compare|check the differences/i);
+  assert.match(review, /may .*unchanged|might not .*change/i);
   assert.match(review, /other tickets|example|additional|only.*view/i);
+  await followReviewLink(projectBrowser, /\bDEMO-1\b/, "/browse/DEMO-1");
+  await followReviewLink(projectBrowser, /\bDEMO-3\b/, "/browse/DEMO-3");
+  await followReviewLink(projectBrowser, /\bDEMO-2\b/, "/browse/DEMO-2");
+  await followReviewLink(projectBrowser, /Confluence/i, "/wiki/pages/viewpage.action?pageId=55");
   await projectBrowser("find", "role", "button", "click", "--name", "Back", "--exact");
-  assertPending(await refresh(projectBrowser));
+  const returned = await projectBrowser("snapshot");
+  assert.match(returned, /Service resilience[\s\S]+region "Partner sign-off"/);
+  assert.doesNotMatch(returned, /heading "Sprint work"/);
+  assertPending(await readWarning(projectBrowser));
+  await projectBrowser("reload");
+  assertPending(await readWarning(projectBrowser));
   assert.deepEqual(fixture.state, before);
 
   const unrelated = await openSurface(session("unrelated-issue"), origin, "/?engineer&issue=DEMO-5", "Service resilience");
   assert.doesNotMatch(unrelated, /Partner sign-off|Review needed/u);
+});
+
+test("source warnings for work outside the sprint stay in Entire project", async t => {
+  const fixture = createScenario();
+  fixture.state.items.push({ ...fixture.state.items[0], id: "later", title: "Next quarter audit", keys: ["DEMO-5"] });
+  const { origin, session } = await openApp(t, fixture);
+  const browser = session("future-warning");
+  await openSurface(browser, origin, "/?workspace");
+  fixture.version = 11;
+  const sprint = await refresh(browser);
+  assert.doesNotMatch(sprint, /Next quarter audit/);
+  await browser("find", "role", "button", "click", "--name", "Entire project");
+  const warning = await browser("find", "role", "region", "text", "--name", "Next quarter audit", "--exact");
+  assert.match(warning, /Review needed.*v10.*v11/is);
 });
 
 test("a readable page without a saved baseline makes no review claim", async t => {
