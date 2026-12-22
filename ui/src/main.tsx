@@ -1,11 +1,12 @@
 import type { ChangeEvent } from "react";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { invoke, router } from "@forge/bridge";
+import { router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
 import { Link, Ticket } from "./links.tsx";
 import { SourceReview } from "./source-review.tsx";
 import { useReviewFocus } from "./use-review-focus.ts";
+import { changeWorkspace, loadWorkspace } from "./workspace-request.ts";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
 import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
 import type { WorkScope } from "../../src/shared/work-scope.ts";
@@ -88,49 +89,47 @@ function App() {
   async function run(change?: Change) {
     wait(true);
     fail("");
-    let loading = false;
+    let discardWorkspace = false, reviewError = "";
     if (!change) confirmLink((open) => open && { ...open, verified: false });
     try {
       if (change && data) {
         const shown = change.action !== "linkCreated" && data.items.find((item) => item.id === change.id);
-        const response = await invoke<{ saved: true } | { error: string; retryLink?: boolean; accessRefused?: boolean }>("workspace", {
+        const result = await changeWorkspace({
           ...change,
           revision: data.revision,
           priorView: shown ? { keys: shown.keys, page: shown.page } : undefined,
         });
-        const result = "body" in response ? response.body : response;
         if ("error" in result) {
-          if (result.accessRefused && change.action !== "linkCreated") {
-            edit(null);
-            inspect(null);
-            set(undefined);
-          }
           if (change.action === "linkCreated" && result.retryLink) {
             fail(result.error);
             return;
           }
-          throw new Error(result.error);
+          discardWorkspace = result.discardWorkspace === true;
+          if (discardWorkspace || change.action !== "review") throw new Error(result.error);
+          reviewError = result.error;
+          set(undefined);
+        } else {
+          edit(null);
+          inspect(null);
+          confirmLink(null);
         }
-        edit(null);
-        inspect(null);
-        confirmLink(null);
       }
-      loading = true;
-      const response = await invoke<ResolverWorkspace | { error: string }>("workspace", { action: "load" });
-      const result = "body" in response ? response.body : response;
-      if ("error" in result) throw new Error(result.error);
+      discardWorkspace = true;
+      const result = await loadWorkspace(Boolean(reviewError));
       if (pending && !change) {
         const verified = result.items.some(
           (item) => item.id === pending.id && !("restricted" in item && item.restricted),
         );
         confirmLink((open) => open && result.admin ? { ...open, verified } : null);
       }
-      if (!change) {
+      if (!change || reviewError) {
         inspect((open) => open && workspaceView(result, scope).changed.some((item) => item.id === open) ? open : null);
       }
       set(result);
+      if (reviewError) fail(reviewError);
     } catch (e) {
-      if (loading) {
+      if (discardWorkspace) {
+        edit(null);
         inspect(null);
         set(undefined);
       }
@@ -143,6 +142,15 @@ function App() {
   useEffect(() => {
     run();
   }, []);
+  function dismiss(recheck: boolean) {
+    edit(null);
+    confirmLink(null);
+    fail("");
+    if (recheck) {
+      set(undefined);
+      void run();
+    }
+  }
   if (!data)
     return (
       <main className={pending ? "form" : undefined}>
@@ -223,14 +231,7 @@ function App() {
           {projectWide ? "Verify project" : "Confirm link"}
         </button>
         {(!entry || error) && <button disabled={busy} onClick={() => run()}>Refresh before retry</button>}
-        <button disabled={busy} onClick={() => {
-          confirmLink(null);
-          fail("");
-          if (!entry) {
-            set(undefined);
-            void run();
-          }
-        }}>Cancel</button>
+        <button disabled={busy} onClick={() => dismiss(!entry || Boolean(error))}>Cancel</button>
       </main>
     );
   }
@@ -314,10 +315,7 @@ function App() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => {
-                edit(null);
-                fail("");
-              }}
+              onClick={() => dismiss(Boolean(error))}
             >
               Cancel
             </button>

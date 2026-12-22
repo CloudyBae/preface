@@ -18,6 +18,7 @@ entry_point: Jira project page or issue panel invoking workspace
 - Reject unusable sprint rows before displaying a task or its Jira link. source: src/index.ts#sprintIssue
 - Distinguish an empty sprint from a failed search while preserving project context. source: src/index.ts#execute
 - Load, save, link, remove and review as the caller. source: src/index.ts#execute
+- Reject missing or malformed issue keys and project IDs before linking work or changing stored context. source: src/index.ts#resolveWorkContext
 
 ## How to get to it (user POV)
 
@@ -29,7 +30,7 @@ Preconditions: Node 24 and installed repository dependencies.
 
 Run `.agents/skills/verify-preface/verify.mts drive resolver`. Inspect which assertions passed and the simulated caller and data conditions. Compare accepted changes with later reads and denied mutations with the prior state.
 
-In the resolver drive log, check the results for malformed Jira permissions, denied engineer writes, lost access to an existing issue or page, and a link to another project. The tests inspect each refusal for protected values and check that no storage write occurred. They also compare the entries and revision before and after each request.
+In the resolver drive log, check the results for malformed Jira permissions, denied engineer writes, lost access to an existing issue or page, and a link to another project. Include a missing key, an invalid string and an array containing a valid key. Try a valid key with a project ID inside an array on both a new link and an existing one. Neither should authorize a write. Retest with the correct project ID as a string and as a number. A valid key returned for a numeric ID should still work. The tests inspect each refusal for protected values and check that no storage write occurred. They also compare the entries and revision before and after each request.
 
 Try a 401-character reason, a ninth readable issue and a 26th entry. Compare the entire saved state and revision after rejection. Editing at the limit must still work. Remove the keys from a linked edit without specifying project scope. The reason must stay off unrelated tickets until Product explicitly selects the whole project.
 
