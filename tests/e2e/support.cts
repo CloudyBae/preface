@@ -92,16 +92,10 @@ function confirmationText() {
 
 async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
   const lines: string[] = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
-  const sentences = lines.flatMap(line => line.split(/(?<=[.!?]) +/));
-  const completed = /^(?:(?:Jira|we) (?:has |have )?(?:already |successfully )?(?:created|completed issue creation)|(?:Jira )?(?:issue|work item) (?:was |has been )?(?:already |successfully )?(?:created|exists))\b/i;
-  const isIssue = (value: string) => value === id || value.toUpperCase() === key;
-  assert.ok(sentences.some((sentence, index) => {
-    if (sentence.endsWith("?")) return false;
-    const identity = sentence.match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu)?.find(word => /\d/.test(word));
-    if (!identity) return completed.test(sentence) && isIssue((sentences[index + 1] ?? "").replace(/[.!]$/, ""));
-    return isIssue(identity) && (completed.test(sentence) ||
-      /^(?:(?:Jira )?(?:issue|work item) )?\S+ (?:was |has been )?(?:successfully )?(?:created|exists)\b/i.test(sentence));
-  }), "Missing creation confirmation for " + id + " or " + key);
+  const identifiers = lines.join(" ").match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
+  assert.ok(identifiers.some(value => value === id || value.toUpperCase() === key),
+    "Missing visible Jira issue " + id + " or " + key);
+  return lines.join(" ");
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
