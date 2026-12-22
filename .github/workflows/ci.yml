@@ -29,12 +29,17 @@ jobs:
       - run: bun run lint --format unix
       - run: bun run typecheck
       - run: bun run build:prototype --check
+      - run: node .agents/skills/verify-preface/verify.mts check-map
       - name: Unit tests
         run: bun run test:unit
+        env: &complete-tests-env
+          NODE_OPTIONS: --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./scripts/complete-tests.mts --test-reporter-destination=stderr
       - name: Resolver integration tests
         run: bun run test:integration
+        env: *complete-tests-env
       - name: Build the UI and run all browser journeys in Chrome
         run: |
           chrome="$(command -v google-chrome)"
           "$chrome" --version
           AGENT_BROWSER_EXECUTABLE_PATH="$chrome" bun run test:e2e
+        env: *complete-tests-env

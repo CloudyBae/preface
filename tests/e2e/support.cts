@@ -1,8 +1,10 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { execFile }: typeof import("node:child_process") = require("node:child_process");
 const { once }: typeof import("node:events") = require("node:events");
+const { mkdtempDisposableSync }: typeof import("node:fs") = require("node:fs");
 const { readFile, readdir }: typeof import("node:fs/promises") = require("node:fs/promises");
 const { createServer }: typeof import("node:http") = require("node:http");
+const { tmpdir }: typeof import("node:os") = require("node:os");
 const path: typeof import("node:path") = require("node:path");
 const { promisify }: typeof import("node:util") = require("node:util");
 
@@ -231,9 +233,16 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
     server.closeAllConnections();
   }));
   function session(role: string) {
-    const name = `preface-${role}-${process.pid}`;
-    const run = async (...args: string[]) => (await execute("agent-browser", ["--session", name, ...args], { timeout: 20000 })).stdout;
-    t.after(async () => { await run("close"); });
+    const sockets = mkdtempDisposableSync(path.join(tmpdir(), "pf-"));
+    const env = { ...process.env, AGENT_BROWSER_SOCKET_DIR: sockets.path };
+    const run = async (...args: string[]) => {
+      const timeout = args[0] === "open" ? 60_000 : 20_000;
+      return (await execute("agent-browser", ["--session", role, ...args], { env, timeout })).stdout;
+    };
+    t.after(async () => {
+      await run("close");
+      sockets.remove();
+    });
     return run;
   }
   return { session, origin };

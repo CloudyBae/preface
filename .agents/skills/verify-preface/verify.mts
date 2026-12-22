@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
+import { sourceLocatorIsCurrent, visibleSourceLocators } from './source-locators.mts';
 
 const skill = '.agents/skills/verify-preface';
 const root = resolve(import.meta.dirname, '../../..');
@@ -31,15 +32,11 @@ function output(cmd: string, args: string[]) {
 function stale(feature: Feature) {
   const page = join(root, skill, 'features', feature + '.md');
   if (!existsSync(page)) return [page];
-  const sources = [...readFileSync(page, 'utf8').matchAll(/source: ([^\s`]+)/g)].map(match => match[1]);
-  if (local.includes(feature) && !sources.length) return [page + ' has no source locators'];
-  return sources.filter(locator => {
-    const [path, symbol] = locator.split('#');
-    if (!symbol || !existsSync(join(root, path))) return true;
-    if (path.endsWith('.md')) return false;
-    const boundary = "[\\w?!*<>=+'-]";
-    return !new RegExp('(?<!\\.|' + boundary + ')' + symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!' + boundary + ')').test(readFileSync(join(root, path), 'utf8'));
-  });
+  const found = visibleSourceLocators(readFileSync(page, 'utf8'));
+  if (!found.locators.length) return [page + ' has no source locators'];
+  const missing = found.locators.filter(locator => !sourceLocatorIsCurrent(root, locator)).map(locator => locator.locator || page + ' has an empty source locator');
+  for (let index = 0; index < found.missingItems; index++) missing.push(page + ' has a sub-feature without a source locator');
+  return missing;
 }
 function doctor() {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -52,7 +49,7 @@ function doctor() {
 }
 function snapshot(dir: string) {
   const identity = createHash('sha256');
-  const paths = ['src', 'ui', 'tests', skill, 'manifest.yml', 'package.json', 'bun.lock', 'tsconfig.json'];
+  const paths = ['src', 'ui', 'tests', skill, 'scripts/complete-tests.mts', 'manifest.yml', 'package.json', 'bun.lock', 'tsconfig.json'];
   const pending = output('git', ['ls-files', '--others', '--exclude-standard', '--', ...paths]);
   if (pending) throw new Error('Stage the new verification inputs before running: ' + pending);
   const tracked = output('git', ['ls-files', '-z', '--', ...paths]);

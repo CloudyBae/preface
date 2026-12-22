@@ -1,35 +1,31 @@
 import { invoke } from "@forge/bridge";
-import type { Workspace } from "../../src/index.ts";
+import { decodeWorkspaceResponse, type MutationAction, type Workspace } from "./workspace-response.mts";
 
-interface ResolverError {
-  error: string;
-  retryLink?: boolean;
-  accessRefused?: boolean;
-}
 type ChangeResult = { saved: true } | { error: string; retryLink?: boolean; discardWorkspace?: boolean };
+type ChangeRequest = Record<string, unknown> & { action: MutationAction };
 
-async function workspaceRequest(payload: Record<string, unknown>) {
+async function workspaceRequest(payload: ChangeRequest | { action: "load" }) {
   try {
-    const response = await invoke<Workspace | ResolverError | { saved: boolean }>("workspace", payload);
-    return "body" in response ? response.body : response;
+    const response = await invoke<unknown>("workspace", payload);
+    const result = decodeWorkspaceResponse(response, payload.action);
+    if (!result) throw new Error("Invalid workspace response.");
+    return result;
   } catch {
     throw new Error("Preface could not confirm the request. Check access and try again.");
   }
 }
 
-async function changeWorkspace(payload: Record<string, unknown>): Promise<ChangeResult> {
+async function changeWorkspace(payload: ChangeRequest): Promise<ChangeResult> {
   try {
     const result = await workspaceRequest(payload);
-    if ("error" in result && typeof result.error === "string") {
+    if ("error" in result) {
       return {
         error: result.error,
         retryLink: result.retryLink,
-        discardWorkspace: "accessRefused" in result && result.accessRefused === true && payload.action !== "linkCreated",
+        discardWorkspace: result.accessRefused === true && payload.action !== "linkCreated",
       };
     }
-    if ("saved" in result && result.saved === true) {
-      return { saved: true };
-    }
+    if ("saved" in result) return result;
     throw new Error("Unexpected response from Preface.");
   } catch (error) {
     if (payload.action === "linkCreated") {

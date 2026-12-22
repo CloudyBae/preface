@@ -8,8 +8,7 @@ import { SourceReview } from "./source-review.tsx";
 import { useReviewFocus } from "./use-review-focus.ts";
 import { changeWorkspace, loadWorkspace } from "./workspace-request.ts";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
-import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
-import type { WorkScope } from "../../src/shared/work-scope.ts";
+import type { Workspace, WorkspaceItem as Item } from "./workspace-response.mts";
 import "./style.css";
 
 const blank = {
@@ -25,21 +24,6 @@ const blank = {
   url: "",
 };
 type Draft = typeof blank & { id?: string; confirm?: boolean };
-interface Item extends Partial<Omit<Draft, "keys" | "workScope">> {
-  id: string;
-  title: string;
-  why: string;
-  type: string;
-  keys: string[];
-  workScope?: WorkScope;
-  origin: string;
-  matches: string[];
-  restricted?: boolean;
-  source?: { title: string; version: number };
-  freshness?: string;
-  reviewed?: number;
-}
-type Workspace = Omit<ResolverWorkspace, "items"> & { items: Item[] };
 interface Pending { id: string; issueIds: string[]; verified: boolean }
 type Change =
   | { action: "save"; item: Draft; id?: string }
@@ -117,10 +101,8 @@ function App() {
       discardWorkspace = true;
       const result = await loadWorkspace(Boolean(reviewError));
       if (pending && !change) {
-        const verified = result.items.some(
-          (item) => item.id === pending.id && !("restricted" in item && item.restricted),
-        );
-        confirmLink((open) => open && result.admin ? { ...open, verified } : null);
+        const verified = result.admin && result.items.some((item) => item.id === pending.id && !item.restricted);
+        confirmLink((open) => open && { ...open, verified });
       }
       if (!change || reviewError) {
         inspect((open) => open && workspaceView(result, scope).changed.some((item) => item.id === open) ? open : null);
