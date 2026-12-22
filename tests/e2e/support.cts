@@ -72,6 +72,10 @@ function articleActions(snapshot: string, title: string) {
   return article.actions;
 }
 
+async function jiraResults(product: (...args: string[]) => Promise<string>) {
+  return JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
+}
+
 function confirmationText() {
   const root = document.querySelector("main") ?? document.body;
   const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -102,7 +106,7 @@ async function assertCreatedIssue(product: (...args: string[]) => Promise<string
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -121,4 +125,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { openApp, backgroundOnly, articles, articleActions, assertCreatedIssue };
+module.exports = { openApp, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };

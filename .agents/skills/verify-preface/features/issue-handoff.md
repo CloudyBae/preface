@@ -11,7 +11,6 @@ entry_point: Entire project > Create Jira issue
 - Open the Jira create dialog in the originating project with a safe summary. source: ui/src/create-jira-work.ts#createJiraWork
 - Cancel in Jira, then cancel the association after a successful creation. source: ui/src/main.tsx#App
 - Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.tsx#App
-
 - Verify a new issue without narrowing a project-wide objective. source: src/shared/work-scope.ts#workScopeOf
 
 ## How to get to it (user POV)
@@ -24,7 +23,7 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 
 - Run `.agents/skills/verify-preface/verify.mts drive` to perform the complete sequence. Before confirmation, the engineer cannot see the commitment. Product sees DEMO-2 after confirmation.
 - The drive checks the project, summary and excluded details at the simulated Jira bridge before confirming the returned issue. For unlinked work without a page, the summary includes its title. An existing issue association or a Confluence page calls for a neutral summary. No rationale, page details, source URL or associated key should enter the dialog. Check that Product sees the returned issue before linking it.
-- The same drive reloads the engineer panel and checks the rationale, the Direct label and the absence of issue creation or confirmation controls.
+- The engineer can create ordinary Jira issues and has no project administration rights. From Active sprints, the engineer follows the link to Product’s new ticket. The drive checks the issue’s direct reason, deadline and source after reload, checks that neither view offers issue creation and attempts a forbidden association. The stored project and its revision must stay unchanged.
 - The bridge simulates cancellation with an empty callback, then returns one issue ID on the next attempt. The drive checks that Preface identifies the returned issue. It cancels confirmation and reloads. The commitment stays unlinked at the original revision, and the bridge records no further creation. Check the actual Jira issue in the [hosted walkthrough](live-forge.md).
 - Read the visible notices captured under `Indexing delay`, `Save failure` and `Page-backed save failure` in the handoff suite logs. Each must tell Product that Jira already created the identified issue and only the link needs attention. A question or conditional statement about whether creation succeeded fails this check. The automated tests check the visible issue ID or key, the number of creations and the saved links.
 - The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. The bridge then delays the issue lookup. Product retries the same issue while Jira search remains unavailable. Both links should be saved, and the project view should hide the unverified entry.
@@ -35,4 +34,4 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 
 ## Gotchas
 
-A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures supply Jira’s modal result and in-memory storage. The first case starts with an empty project and saves unlinked work through the form. The indexing delay case starts with an existing link.
+A browser installation failure can occur after doctor succeeds. Inspect browser.log. The fixtures grant both roles native Jira creation and simulate the dialog for either role. Only Product has project administration. The fixtures supply the active sprint and in-memory storage. The real board route and account permissions require the [hosted check](live-forge.md). The first case starts with one active Jira issue and no Preface entries. Product saves an unlinked commitment through the form. The indexing delay case starts with an existing link.

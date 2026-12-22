@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, assertCreatedIssue }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 async function verifyProjectObjective(t: import("node:test").TestContext, workScope?: "project") {
   let foreignIssue = true;
@@ -25,7 +25,6 @@ async function verifyProjectObjective(t: import("node:test").TestContext, workSc
   }] };
   const { session, origin } = await openApp(t, fixture);
   const product = session("product");
-  const jiraResults = async () => JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
 
   await product("open", origin);
   await product("wait", "--text", "Entire project");
@@ -33,7 +32,7 @@ async function verifyProjectObjective(t: import("node:test").TestContext, workSc
   await product("wait", "--text", title);
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
   await product("wait", "--text", "Confirm new issue link");
-  assert.deepEqual(await jiraResults(), [["23"]]);
+  assert.deepEqual(await jiraResults(product), [["23"]]);
   t.diagnostic("Initial scope: " + await assertCreatedIssue(product, "23", "DEMO-2"));
   const beforeRefusal = structuredClone(fixture.state);
   lookedUpCreatedIssue = false;
@@ -51,7 +50,7 @@ async function verifyProjectObjective(t: import("node:test").TestContext, workSc
   assert.deepEqual(fixture.state.items[0].keys, []);
   assert.equal(fixture.state.items[0].workScope ?? "project", "project");
   assert.equal(fixture.state.items.filter((item) => item.id === "objective").length, 1);
-  assert.deepEqual(await jiraResults(), [["23"]]);
+  assert.deepEqual(await jiraResults(product), [["23"]]);
 
   const validation = { id: "validation", title: "Validate IDs", why: "Customers reconcile IDs across catalogs.", keys: ["DEMO-2"] };
   const logging = { id: "logging", title: "Retain audit events", why: "Support traces failed imports.", keys: ["DEMO-5"] };
