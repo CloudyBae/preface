@@ -48,6 +48,10 @@ Try a search with no visible sprint work, then a failed search. Confirm the expl
 
 A sprint issue can remain visible when Jira cannot verify its links. Check that Preface explains the uncertainty without claiming the issue has no reason.
 
+Start in Entire project and save an objective with the default scope. Check that the editor explains where unlinked context appears and that the ticket stays empty. Edit the objective, choose **Applies to → Entire project** and try an unsafe URL. Refresh the ticket. The rejected change must leave it empty. Correct only the URL, save and refresh the ticket again. The original objective and reason should now appear as project background.
+
+Edit a linked commitment. Try an unsafe URL, a malformed issue key and a missing issue. Inspect the feedback, correct only the invalid fields and reload. Check that the same commitment retained its owner, date, status and reason with one corrected issue link. Follow the source from that issue and confirm its full destination. Verify that removal names the saved commitment.
+
 ## Gotchas
 
 Personal-site navigation, native link destinations, installed permissions and the complete interaction-quality checks require the [hosted procedure](live-forge.md).

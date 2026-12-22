@@ -31,6 +31,8 @@ Run `.agents/skills/verify-preface/verify.mts drive resolver`. Inspect which ass
 
 In the resolver drive log, check the results for denied engineer writes, lost access to an existing issue or page, and a link to another project. The tests inspect each refusal for protected values and check that no storage write occurred. They also compare the entries and revision before and after each request.
 
+Try a 401-character reason, a ninth readable issue and a 26th entry. Compare the entire saved state and revision after rejection. Editing at the limit must still work. Remove the keys from a linked edit without specifying project scope. The reason must stay off unrelated tickets until Product explicitly selects the whole project.
+
 ## Gotchas
 
 Synthetic provider responses establish behavior for those inputs. Verify actual Jira Browse/Create/Administer permissions, visibility changes, Confluence consent and installation isolation in personal environments.

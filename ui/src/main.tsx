@@ -217,6 +217,7 @@ function App() {
     const field = (k: keyof typeof blank, label: string, options?: string[] | null, type = "text") => {
       const props = {
         value: draft[k],
+        disabled: busy,
         onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => edit({ ...draft, [k]: e.target.value }),
         required: ["title", "why"].includes(k),
       };
@@ -230,7 +231,7 @@ function App() {
               ))}
             </select>
           ) : k === "why" ? (
-            <textarea {...props} maxLength={400} />
+            <textarea {...props} />
           ) : (
             <input {...props} type={type} />
           )}
@@ -241,8 +242,7 @@ function App() {
       <main className="form">
         <h1>{draft.id ? "Edit context" : "Add context"}</h1>
         <p>
-          Use project-safe information. Authorized coding agents can receive this context. External links are shared references
-          only. Adding a Confluence page marks its current version reviewed.
+          Share only information that’s safe for this project. Adding a Confluence page marks its current version reviewed.
         </p>
         <form
           onSubmit={(e) => {
@@ -262,16 +262,29 @@ function App() {
           {field("owner", "Owner name")}
           {field("status", "Status", ["Confirmed", "Target", "Proposed"])}
           {field("date", "Relevant date", null, "date")}
+          {draft.type === "Commitment" && <small>In Why it matters, explain why this date matters to the customer or beneficiary.</small>}
           <label>Applies to
-            <select value={draft.workScope} onChange={(event) => edit({ ...draft, workScope: event.target.value, keys: "" })}>
+            <select disabled={busy} value={draft.workScope} onChange={(event) => edit({ ...draft, workScope: event.target.value, keys: "" })}>
               <option value="unlinked">No work linked yet</option>
               <option value="project">Entire project</option>
               <option value="linked">Specific Jira work</option>
             </select>
           </label>
-          {draft.workScope === "linked" && field("keys", "Jira keys or IDs, comma separated")}
+          <small>
+            {draft.workScope === "unlinked"
+              ? "Only the Entire project view includes this entry. Choose a scope here to link it to work."
+              : draft.workScope === "project"
+                ? "Applies to all tickets as project background. Readers need access to any linked Confluence page."
+                : "Applies to the listed tickets and their immediate children. Readers need access to all listed tickets and any linked Confluence page."}
+          </small>
+          {draft.workScope === "linked" && <>
+            {field("keys", "Jira keys or IDs, comma separated")}
+            <small>Enter a ticket key such as DEMO-2 or its numeric issue ID.</small>
+          </>}
           {field("page", "Confluence page ID · optional, same site")}
+          <small>Find the numeric ID after /pages/ in the full Confluence page URL.</small>
           {field("url", "Or external HTTPS link", null, "url")}
+          <small>Anyone who can read this entry can see the URL. The destination controls who can open it.</small>
           {alerts}
           <div className="row">
             <button className="primary" disabled={busy}>
@@ -279,6 +292,7 @@ function App() {
             </button>
             <button
               type="button"
+              disabled={busy}
               onClick={() => {
                 edit(null);
                 fail("");
@@ -289,19 +303,23 @@ function App() {
             {draft.id && (
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => edit({ ...draft, confirm: true })}
               >
                 Remove…
               </button>
             )}
             {draft.confirm && draft.id && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => draft.id && run({ action: "remove", id: draft.id })}
-              >
-                Confirm removal
-              </button>
+              <>
+                <p>Remove “{data.items.find((item) => item.id === draft.id)?.title || draft.title}” from Preface. Its Jira issues and Confluence page will stay intact.</p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => draft.id && run({ action: "remove", id: draft.id })}
+                >
+                  Confirm removal
+                </button>
+              </>
             )}
           </div>
         </form>
@@ -447,7 +465,9 @@ function App() {
       {!list.length && data.associationStatus !== "partial" && (
         <p className="notice">
           {current
-            ? "No context linked yet. Ask Product to link this ticket or its parent."
+            ? admin
+              ? "No linked context is visible. In Preface, open Entire project and add or edit an entry. Under Applies to, choose Specific Jira work and enter this ticket or its parent. Choose Entire project for shared background."
+              : "No linked context is visible. Ask Product to check this ticket or its parent."
             : admin
               ? "Add an objective, then link a commitment to an epic or ticket."
               : "No matching context. Product can add it."}

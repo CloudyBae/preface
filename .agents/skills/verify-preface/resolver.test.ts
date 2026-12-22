@@ -173,19 +173,42 @@ test("sprint resolution discloses incomplete pages and preserves only a safe cap
   ], issues => verifyPage(issues.length, { issues, isLast: true }, 0, "unavailable"));
 });
 
-test("context capacity and oversized inputs reject writes without losing existing items", async () => {
+test("the 25-entry limit blocks creation but permits editing without losing other entries", async () => {
   const fixture = createForgeFixture();
-  await inSequence([
-    draft("Long", { why: "x".repeat(401) }),
-    draft("Excess keys", { keys: "1,2,3,4,5,6,7,8,9" }),
-  ], async item => {
-    assert.ok((await fixture.call({ action: "save", revision: 0, item })).error);
-    assert.deepEqual((await fixture.call()).items, []);
-  });
-  await inSequence(Array.from({ length: 25 }, (_, index) => index), (index) => save(fixture, "Item " + index));
-  const before = await fixture.call();
+  const limit = "x".repeat(400);
+  await save(fixture, "First", { why: limit });
+  const first = fixture.state.items[0];
+  assert.equal(first.why, limit);
+  const original = structuredClone(fixture.state);
+  assert.ok((await fixture.call({ action: "save", id: first.id, revision: 1, item: draft("Long", { why: limit + "x" }) })).error);
+  assert.deepEqual(fixture.state, original);
+  await inSequence(Array.from({ length: 24 }, (_, index) => index), index => save(fixture, "Item " + index));
+  const before = structuredClone(fixture.state);
+  assert.equal(before.items.length, 25);
   assert.ok((await fixture.call({ action: "save", revision: before.revision, item: draft("Overflow") })).error);
-  assert.deepEqual((await fixture.call()).items.map(row => row.id).toSorted(), before.items.map(row => row.id).toSorted());
+  assert.deepEqual(fixture.state, before);
+  assert.equal((await fixture.call({ action: "save", revision: before.revision, id: first.id, item: draft("Corrected") })).saved, true);
+  const remaining = (await fixture.call()).items;
+  assert.equal(remaining.find(entry => entry.id === first.id)?.title, "Corrected");
+  assert.deepEqual(remaining.map(item => item.id).toSorted(), before.items.map(item => item.id).toSorted());
+});
+
+test("a draft can link eight accessible issues and a ninth cannot replace the saved scope", async () => {
+  const fixture = createForgeFixture({ requestJira(path, options, fallback) {
+    const key = path.match(/\/issue\/(DEMO-[1-9])\?/)?.[1];
+    return key ? response({ key, fields: { project: { id: "12" }, summary: key } }) : fallback(path, options);
+  } });
+  const keys = Array.from({ length: 9 }, (_, index) => "DEMO-" + (index + 1));
+  const item = (count: number) => draft("Linked", { keys: keys.slice(0, count).join(", "), workScope: "linked" });
+  await inSequence([7, 8], async count => {
+    const result = await fixture.call({ action: "save", id: fixture.state.items[0]?.id, revision: fixture.state.revision, item: item(count) });
+    assert.equal(result.saved, true);
+    assert.equal(fixture.state.items.length, 1);
+    assert.deepEqual(fixture.state.items[0].keys.toSorted(), keys.slice(0, count));
+  });
+  const before = structuredClone(fixture.state);
+  assert.ok((await fixture.call({ action: "save", id: before.items[0].id, revision: before.revision, item: item(9) })).error);
+  assert.deepEqual(fixture.state, before);
 });
 
 test("invalid calendar dates are rejected without changing a valid leap-day commitment", async () => {

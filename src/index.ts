@@ -140,6 +140,8 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       const draft = clean(old && item.workScope === undefined && workScopeOf(old) === "unlinked"
         ? { ...item, workScope: "unlinked" }
         : item);
+      check(!old || draft.workScope !== "project" || item.workScope === "project" || workScopeOf(old) === "project",
+        "Choose project scope explicitly before making this item visible across the project.");
       draft.keys = [
         ...new Set(
           (await Promise.all(draft.keys.map((k) => resolveWorkContext(k, project)))).map(
