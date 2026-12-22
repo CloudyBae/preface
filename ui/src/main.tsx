@@ -189,7 +189,7 @@ function App() {
     admin &&
     !x.restricted && (
       <div className="row">
-        <button disabled={busy} onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
+        <button disabled={creating || busy} onClick={() => edit({ ...blank, ...x, workScope: workScopeOf(x), keys: x.keys.join(", ") })}>
           Edit
         </button>
         <button disabled={creating || busy || x.keys.length >= 8} onClick={() => create(x)}>Create Jira issue</button>
@@ -395,7 +395,7 @@ function App() {
               Active sprints
             </button>
             {admin && (
-              <button className="primary" onClick={() => edit(blank)}>
+              <button className="primary" disabled={creating || busy} onClick={() => edit(blank)}>
                 + Add context
               </button>
             )}
