@@ -100,7 +100,7 @@ function waitForReview(browser: (...args: string[]) => Promise<string>, title: s
 }
 
 function assertReviewComparison(snapshot: string, reviewed: number, current: number) {
-  const comparisons = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b|\b(?:v|version\s+)(\d+)\s+(?:is|was)\s+(?:last\s+)?(reviewed|current)\b/giu)]
+  const comparisons = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b|\b(?:v|version\s+)(\d+)(?:\s+(?:is|was)\s+|\s*[:(–-]\s*)(?:last\s+)?(reviewed|current)\b/giu)]
     .map(match => ({ role: (match[1] ?? match[4]).toLowerCase(), version: Number(match[2] ?? match[3]) }));
   const versionsFor = (role: string) => new Set(comparisons.filter(entry => entry.role === role).map(entry => entry.version));
   const message = `Expected review to compare version ${reviewed} with version ${current}`;
@@ -159,7 +159,7 @@ async function inspectEngineerActions(browser: (...args: string[]) => Promise<st
     const screen = await browser("snapshot");
     const next = screen.split("\n").flatMap(line => {
       const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
-      if (!control || line.includes("[disabled") || ["Back", "Refresh", "Entire project", "Active sprints"].includes(control[1])) return [];
+      if (!control || line.includes("[disabled") || ["Back", "Refresh", "Retry", "Entire project", "Active sprints"].includes(control[1])) return [];
       return [{name: control[1], ref: "@" + control[2]}];
     }).find(control => !visited.has(control.ref));
     if (!next) return;
