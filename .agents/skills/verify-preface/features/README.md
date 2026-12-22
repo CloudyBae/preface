@@ -1,8 +1,6 @@
 # Preface verification map
 
-## Baseline
-
-Use the checkout and tool versions described in the [verifier guide](../SKILL.md). The manifest contains Jira project and issue placements backed by the workspace resolver, a locally testable read-only issue context action, and a local Rovo MCP candidate for that action. The checked-in app ID is a placeholder; neither that value nor the candidate proves registration, installation or live client discovery. Preface's five human experiences share the Jira placements.
+The [manifest](../../../../manifest.yml) declares a Jira project page, issue panel and read-only MCP tool. The public app ID is a placeholder. Use a registered installation for hosted checks.
 
 ## Running and reading results
 
@@ -20,35 +18,28 @@ Run `.agents/skills/verify-preface/verify.mts local` for automated evidence. Run
 
 ## Acceptance crosswalk
 
-Each row names the evidence route. The hosted procedures specify the remaining release observations, including cases without local assertions. P0-01 through P0-10 refer to the [product specification](../../../../PREFACE-PRD.md). P0-11 follows its [AI amendment](../../../../PREFACE-AI-CONTEXT.md).
+Use the case numbers below to match local checks to the [hosted Jira](live-forge.md) and [Codex](live-agent.md) procedures. Check hosted results separately for each installation.
 
-| Acceptance case | P0 requirements | Local starting point | Hosted gate |
-|---|---|---|---|
-| AT01 Fresh project and Jira-only CRUD | 01, 03, 07, 09 | browser, resolver | live-forge |
-| AT02 Portfolio, dates, status, decisions and sources | 01, 03, 07 | browser | live-forge |
-| AT03 Sibling scopes and shared edits | 01, 02, 04, 05 | browser, resolver | live-forge |
-| AT04 Direct precedence, moved issue and one-hop limit | 02, 05 | browser, resolver | live-forge |
-| AT05 Sprint data completeness and fallback | 04, 10 | [Sprint reasons, recovery and coverage](../../../../tests/e2e/sprint.test.cts), resolver | live-forge |
-| AT06 Changed source and explicitly linked work | 04, 05, 06 | browser, resolver | live-forge |
-| AT07 Cancellation, stale acknowledgment and persistence | 06 | browser, resolver | live-forge |
-| AT08 Typo-only update and revoked source | 06, 09 | browser, resolver | live-forge |
-| AT09 Unlinked commitment, native creation, confirmation, engineer readback | 02, 08, 09, 11 | browser, issue-handoff, resolver | live-forge, live-agent |
-| AT10 Project-wide entry after creation | 02, 08 | issue-handoff, resolver | live-forge |
-| AT11 Authorization at mutation and response boundaries | 07, 09 | [Refused edits and review](../../../../tests/e2e/refused-write.test.cts), resolver | live-forge |
-| AT12 Validation, outages and prototype limits | 01, 07, 10 | browser, resolver, issue-handoff | live-forge |
-| AT13 Keyboard, compact panel and repeated input | 03–08, 10 | browser | live-forge |
-| AT14 Clean install and judge path | 03–10 | requires installation | live-forge |
-| AT15 Real client retrieval and edited reason | 11 | agent-context checks the handler only | live-agent |
-| AT16 Same-caller panel and tool parity | 02, 05, 11 | browser, resolver, agent-context | live-agent |
-| AT17 Machine-readable source freshness | 06, 11 | resolver, agent-context | live-agent |
-| AT18 Caller, consent and installation isolation | 09, 11 | resolver, agent-context | live-agent |
-| AT19 Read-only input, output and hostile prose | 11 | agent-context checks read-only behavior | live-agent |
-| AT20 Empty, partial and unavailable | 10, 11 | browser, resolver, agent-context | live-agent |
-| AT21 Agent uses the retrieved evidence | 11 | requires client | live-agent |
-
-## Toolkit paths
-
-- `.agents/skills/verify-preface/`
-- `tests/`
-
-Teamwork Graph suggestions and other deferred features have no MVP release gate.
+| Acceptance case | Local starting point | Hosted check |
+|---|---|---|
+| AT01 Fresh project and Jira-only CRUD | browser, resolver | live-forge |
+| AT02 Portfolio, dates, status, decisions and sources | browser | live-forge |
+| AT03 Sibling scopes and shared edits | browser, resolver | live-forge |
+| AT04 Direct precedence, moved issue and one-hop limit | browser, resolver | live-forge |
+| AT05 Sprint data completeness and fallback | [Sprint reasons, recovery and coverage](../../../../tests/e2e/sprint.test.cts), resolver | live-forge |
+| AT06 Changed source and explicitly linked work | browser, resolver | live-forge |
+| AT07 Cancellation, stale acknowledgment and persistence | browser, resolver | live-forge |
+| AT08 Typo-only update and revoked source | browser, resolver | live-forge |
+| AT09 Unlinked commitment, native creation, confirmation, engineer readback | browser, issue-handoff, resolver | live-forge, live-agent |
+| AT10 Project-wide entry after creation | issue-handoff, resolver | live-forge |
+| AT11 Authorization at mutation and response boundaries | [Refused edits and review](../../../../tests/e2e/refused-write.test.cts), resolver | live-forge |
+| AT12 Validation, outages and project limits | browser, resolver, issue-handoff | live-forge |
+| AT13 Keyboard, compact panel and repeated input | browser | live-forge |
+| AT14 Clean install and judge path | requires installation | live-forge |
+| AT15 Real client retrieval and edited reason | agent-context checks the handler only | live-agent |
+| AT16 Same-caller panel and tool parity | browser, resolver, agent-context | live-agent |
+| AT17 Machine-readable source freshness | resolver, agent-context | live-agent |
+| AT18 Caller, consent and installation isolation | resolver, agent-context | live-agent |
+| AT19 Read-only input, output and hostile prose | agent-context checks read-only behavior | live-agent |
+| AT20 Empty, partial and unavailable | browser, resolver, agent-context | live-agent |
+| AT21 Agent uses the retrieved evidence | requires client | live-agent |

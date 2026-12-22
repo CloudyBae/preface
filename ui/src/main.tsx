@@ -283,7 +283,7 @@ function App() {
           </small>
           {draft.workScope === "linked" && <>
             {field("keys", "Jira keys or IDs, comma separated")}
-            <small>Enter a ticket key such as DEMO-2 or its numeric issue ID.</small>
+            <small>Link up to eight issues from this project using their keys or numeric IDs.</small>
           </>}
           {field("page", "Confluence page ID · optional, same site")}
           <small>Find the numeric ID after /pages/ in the full Confluence page URL.</small>

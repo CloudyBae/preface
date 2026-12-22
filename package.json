@@ -1,19 +1,16 @@
 {
   "name": "preface",
   "version": "1.0.0",
-  "description": "",
+  "description": "Share the business context behind Jira issues with engineers and their coding agents.",
   "scripts": {
     "build": "vite build ui --base=./",
     "test": "bun run test:unit && bun run test:integration && bun run test:e2e",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src ui/src tests scripts mockups/*.ts .agents/skills/verify-preface/*.ts .agents/skills/verify-preface/*.mts",
+    "lint": "oxlint src ui/src tests scripts .agents/skills/verify-preface/*.ts .agents/skills/verify-preface/*.mts",
     "test:unit": "node --test tests/unit/*.test.cts",
     "test:integration": "node --test tests/*.test.cts .agents/skills/verify-preface/resolver.test.ts",
-    "test:e2e": "agent-browser --version && bun run build && node --test --test-concurrency=3 tests/e2e/*.test.cts .agents/skills/verify-preface/browser.test.ts",
-    "build:prototype": "node scripts/build-prototype.mts"
+    "test:e2e": "agent-browser --version && bun run build && node --test --test-concurrency=3 tests/e2e/*.test.cts .agents/skills/verify-preface/browser.test.ts"
   },
-  "keywords": [],
-  "author": "",
   "type": "commonjs",
   "dependencies": {
     "@forge/api": "^8.6.1",
