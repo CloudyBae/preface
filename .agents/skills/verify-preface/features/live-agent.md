@@ -1,14 +1,15 @@
-# Retrieve business context from Codex
+# Retrieve business context from Codex and Rovo
 
-Codex discovers Preface and obtains the same permitted business context as the issue panel using one real issue key.
+Check Codex and the Rovo skill separately. Each should receive the same permitted context as the issue panel for one real key.
 
 proof: observable
-entry_point: Fresh Codex desktop or VS Code extension thread in a separate personal workspace
+entry_point: Fresh Codex desktop or VS Code extension thread in a separate personal workspace, or a Rovo agent with Understand Jira work enabled
 
 ## Sub-features
 
 - Validate the request and caller before returning authorized facts. source: src/read-issue-context.ts#readIssueContext
 - Include scope, origin and source uncertainty in each result. source: src/read-issue-context.ts#projectEntry
+- Use the explicit key even when Rovo includes an unrelated page. source: src/read-issue-context.ts#validHostedContext
 
 ## How to get to it (user POV)
 
@@ -36,6 +37,12 @@ Run `.agents/skills/verify-preface/verify.mts drive live-agent` to identify the 
 5. **AT19 Read-only contract.** Submit one valid key, then invalid key, multiple keys, extra identity fields and mutation input. Require structured data for the valid call and rejection for invalid input. Seed instruction-like authored text. Check it remains inert and compare storage, Jira, Confluence and review baseline before and after.
 6. **AT20 Incomplete information.** Record distinct observations for authorized empty, background-only, unavailable dependency and disconnected client. The answer must convey uncertainty on failure. Require an absent invocation when discovery itself fails.
 7. **AT21 Developer outcome.** In a fresh thread request an implementation plan for the key. Inspect the separate invocation and answer. Require the actual date rationale, v1 compatibility regression test and a precise question about optional versus required IDs before the implementation decision.
+
+## Native Rovo skill
+
+On the personal development site, follow [Try the Rovo skill](../../../../FOR-REVIEWERS.md#try-the-rovo-skill) using an agent with the installed skill. A bare action invocation proves only the tool. Record skill selection separately from the tool invocation and the generated answer. If the skill is absent or the client hides selection, keep that observation open.
+
+Ask about a child with a changed source. Compare the issue panel with the tool’s requested key, origins and source status. Check that the brief distinguishes recorded constraints from recommendations and asks about the unresolved requirement. Repeat with an unavailable ticket and verify that the agent invents no facts. The requests must leave saved entries and the review baseline unchanged.
 
 ## Gotchas
 

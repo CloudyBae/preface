@@ -1,6 +1,6 @@
 # How Preface resolves a ticket
 
-The [Forge manifest](../manifest.yml) maps a Jira project page and an issue panel to one React [Custom UI](../ui/src/main.tsx). A separate read-only action serves external MCP clients. Both paths use the [workspace resolver](../src/index.ts) and the same [rules for matching work](../src/rules.ts).
+The [Forge manifest](../manifest.yml) maps a Jira project page and an issue panel to one React [Custom UI](../ui/src/main.tsx). One read-only action serves the [native Rovo skill](../skills/understand-jira-work/SKILL.md) and external MCP clients. Both paths use the [workspace resolver](../src/index.ts) and the same [rules for matching work](../src/rules.ts).
 
 ## From issue key to context
 
@@ -19,7 +19,9 @@ The requested scopes are `read:jira-work`, `read:page:confluence` and `storage:a
 
 ## Agent contract
 
-The `rovo:mcp` tool **Get work context** accepts one input such as `{"issue_key":"TITLE-2"}`. The [action handler](../src/read-issue-context.ts) validates the key, caller and installation. It checks the invocation's installation against the running app. It uses `asUser()` for product reads and never falls back to app privileges.
+The `rovo:skill` and `rovo:mcp` modules both reference the **Get work context** action. It accepts one input such as `{"issue_key":"TITLE-2"}`. The [action handler](../src/read-issue-context.ts) validates the key, caller and installation. It checks the invocation's installation against the running app. It uses `asUser()` for product reads and never falls back to app privileges.
+
+Rovo can supply page metadata and an opaque context token. Preface ignores their contents. The explicit issue key selects the work, and Forge supplies the caller and installation separately.
 
 | `lookup` | What a client can infer |
 | --- | --- |

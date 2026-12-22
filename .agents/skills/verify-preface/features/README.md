@@ -14,6 +14,7 @@ Run `.agents/skills/verify-preface/verify.mts local` for automated evidence. Run
 | Workspace resolver | Load, save, remove, review and confirm association. Validate inputs, check caller access and resolve applicability | [Resolver](resolver.md), [hosted permissions and persistence](live-forge.md) |
 | Native issue creation callback | Product initiates creation and confirms association. Engineer reads the resulting reason | [Local handoff](issue-handoff.md), [native modal and actual issue](live-forge.md) |
 | Issue context action | Request permitted business facts for one Jira key and check for writes | [Local action](agent-context.md) |
+| Native Rovo skill | Brief an engineer on one issue, preserving the caller’s access and source uncertainty | [Action inputs](agent-context.md), [Rovo selection](live-agent.md#native-rovo-skill) |
 | External agent tool | Discover Preface and retrieve authorized context by key from Codex desktop or its VS Code extension | [Client procedure](live-agent.md) |
 
 ## Acceptance crosswalk

@@ -29,6 +29,13 @@ modules:
           type: string
           required: true
           description: A Jira issue key.
+  rovo:skill:
+    - key: understand-jira-work
+      source:
+        dir: skills/understand-jira-work
+      dependencies:
+        tools:
+          - get-work-context
   rovo:mcp:
     - key: preface-context
       name: Preface
