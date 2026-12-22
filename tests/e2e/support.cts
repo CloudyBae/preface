@@ -73,25 +73,32 @@ function articleActions(snapshot: string, title: string) {
 }
 
 function confirmationText() {
-  const nodes = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
-  const blocks = new Map<Element, string>();
+  const root = document.querySelector("main") ?? document.body;
+  const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const plain: string[] = [];
+  const notice: string[] = [];
   while (nodes.nextNode()) {
     const parent = nodes.currentNode.parentElement;
     if (!parent?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
         parent.closest('[aria-hidden="true"], [inert], script, style')) continue;
-    let block = parent;
-    while (getComputedStyle(block).display.startsWith("inline") && block.parentElement) block = block.parentElement;
-    blocks.set(block, (blocks.get(block) ?? "") + nodes.currentNode.textContent);
+    const text = nodes.currentNode.textContent ?? "";
+    notice.push(text);
+    if (!parent.closest('output, [role="status"], [role="alert"]')) plain.push(text);
   }
-  return [...blocks.values()].map(text => text.trim().replace(/\s+/g, " ")).filter(Boolean);
+  return { notice: notice.join(" "), plain: plain.join(" ") };
 }
 
 async function assertCreatedIssue(product: (...args: string[]) => Promise<string>, id: string, key: string) {
-  const lines: string[] = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
-  const identifiers = lines.join(" ").match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
-  assert.ok(identifiers.some(value => value === id || value.toUpperCase() === key),
-    "Missing visible Jira issue " + id + " or " + key);
-  return lines.join(" ");
+  const { notice, plain }: ReturnType<typeof confirmationText> = JSON.parse(await product("eval", "(" + confirmationText.toString() + ")()"));
+  const snapshot = await product("snapshot");
+  const result = /status "Created Jira issue"/.test(snapshot)
+    ? await product("find", "role", "status", "text", "--name", "Created Jira issue", "--exact")
+    : /\d/.test(plain) ? plain : notice;
+  const words = result.match(/[\p{L}\p{N}_-]+(?:[./:=#][\p{L}\p{N}_-]+)*/gu) ?? [];
+  const identifiers = words.filter(value => /^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$/i.test(value));
+  assert.ok(identifiers.length && identifiers.every(value => value === id || value.toUpperCase() === key),
+    "Expected the visible Jira result to identify " + id + " or " + key);
+  return notice;
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;

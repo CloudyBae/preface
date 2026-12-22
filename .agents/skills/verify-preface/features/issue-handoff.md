@@ -12,6 +12,8 @@ entry_point: Entire project > Create Jira issue
 - Cancel in Jira, then cancel the association after a successful creation. source: ui/src/main.tsx#App
 - Confirm the returned issue and read the linked rationale in the engineer panel. source: ui/src/main.tsx#App
 
+- Verify a new issue without narrowing a project-wide objective. source: src/shared/work-scope.ts#workScopeOf
+
 ## How to get to it (user POV)
 
 In Entire project, add Audit export validation as a commitment with No work linked yet. Reload and verify its type, scope and reason. Confirm that neither Active sprints nor the engineer’s ticket includes it. Return to Entire project and choose Create Jira issue. Open the engineer issue panel before confirmation, then confirm the link as Product and reload the engineer panel.
@@ -28,6 +30,8 @@ Preconditions: The verifier doctor succeeds and the test browser is installed.
 - The retry case starts with an existing issue link. After a stale confirmation and a failed Jira lookup, check that the pending screen hides the previous title. The bridge then delays the issue lookup. Product retries the same issue while Jira search remains unavailable. Both links should be saved, and the project view should hide the unverified entry.
 - After storage rejects a link, interrupt the Jira permission check or the Confluence page lookup. Product must be unable to confirm the link or see the previous commitment details during the outage. Restore access and confirm the original issue with one creation and one saved link.
 - Lose the reply to a successful save and edit another commitment. Confirm the first link again. Check that the retry makes no storage write attempt and preserves the later edit and its revision.
+- In both project objective journeys, read `Initial scope` and `Scope after refusal`. Confirm Product can tell Jira created issue 23 (DEMO-2) and the objective will continue to apply across the project. A missing notice, a reference to past scope alone or a claim that the objective now applies only to the new issue fails this observation.
+- The drive checks the visible issue ID or key. Each ticket has its own direct reason so that reopening the wrong panel fails the check. The simulated lookup first returns an issue outside the project. Preface must refuse it without changing storage. On retry the same ID resolves in the right project. The engineer must see the same project background on that issue and an unrelated one after reload.
 
 ## Gotchas
 
