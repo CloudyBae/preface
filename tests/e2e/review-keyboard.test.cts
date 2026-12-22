@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { acknowledgment, regionActions, openApp }: import("./support.cts").Tools = require("./support.cts");
+const { acknowledgment, waitForReview, regionActions, openApp }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 const title = "Partner compatibility requirement with a very long unbroken marker abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -47,10 +47,10 @@ async function openReview(browser: Browser, url: string, position: number) {
   assert.ok(warning);
   await tabTo(browser, warning.name, position);
   await browser("press", "Enter");
-  await browser("wait", "--text", "Open Confluence");
+  const review = await waitForReview(browser, title);
+  assert.match(review, /\bv10\b.*\bv11\b/u);
   await assertNoOverflow(browser);
   assert.equal((await browser("eval", "document.activeElement.matches('h1, h2, h3, [role=heading]') && document.activeElement.matches(':focus-visible')")).trim(), "true");
-  assert.ok((await browser("snapshot")).includes(title));
 }
 
 function holdRequest(fixture: import("../support/forge.cts").ForgeFixture, action: "load" | "review") {

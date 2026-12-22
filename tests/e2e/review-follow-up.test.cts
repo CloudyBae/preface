@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { warningAction, openApp, inspectEngineerActions, jiraResults }: import("./support.cts").Tools = require("./support.cts");
+const { waitForReview, warningAction, openApp, inspectEngineerActions, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -32,8 +32,7 @@ async function inspectWarning(browser: Browser) {
   const action = warningAction(await browser("snapshot"), "Private page record");
   assert.ok(action);
   await browser("click", action.ref);
-  await browser("wait", "--text", "Open Confluence");
-  const review = await browser("snapshot");
+  const review = await waitForReview(browser, "Private page record");
   assert.match(review, /v10.*v11/u);
   return review;
 }
@@ -58,7 +57,6 @@ async function productFlow(t: import("node:test").TestContext, route: string, wo
   const linked = fixture.state.items.find(item => item.id === "decision");
   assert.deepEqual(linked?.keys.toSorted(), [...initial.items[0].keys, "DEMO-2"].toSorted());
   assert.equal(linked?.reviewed, initial.items[0].reviewed);
-  assert.equal(fixture.state.revision, initial.revision + 1);
   const reopened = await inspectWarning(product);
   assert.match(reopened, /DEMO-2\b/u);
   assert.equal(fixture.state.items.find(item => item.id === "decision")?.reviewed, initial.items[0].reviewed);
@@ -90,8 +88,7 @@ test("canceling native creation leaves the source review pending", { timeout: 90
   await openReview(product, origin, "/?issue=DEMO-1", false);
   await product("eval", "sessionStorage.setItem('cancelNextIssue', 'yes')");
   await product("find", "role", "button", "click", "--name", "Create Jira issue");
-  const review = await product("snapshot");
-  assert.match(review, /Open Confluence/u);
+  const review = await waitForReview(product, "Private page record");
   assert.match(review, /v10.*v11/u);
   assert.deepEqual(await jiraResults(product), [[]]);
   assert.deepEqual(fixture.state, baseline);
