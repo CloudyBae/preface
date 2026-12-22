@@ -100,8 +100,7 @@ function App() {
   useEffect(() => {
     if (reviewId) reviewOrigin.current = reviewId;
     else if (!busy && reviewOrigin.current && heading.current) {
-      const origin = document.getElementById("review-warning-" + reviewOrigin.current);
-      (origin ?? heading.current).focus();
+      (document.getElementById("review-" + reviewOrigin.current) ?? heading.current).focus();
       reviewOrigin.current = null;
     }
   }, [reviewId, busy]);
@@ -136,7 +135,7 @@ function App() {
         const verified = result.items.some(
           (item) => item.id === pending.id && !("restricted" in item && item.restricted),
         );
-        confirmLink(result.admin ? { ...pending, verified } : null);
+        confirmLink((open) => open && result.admin ? { ...open, verified } : null);
       }
       if (!change) {
         inspect((open) => open && workspaceView(result, scope).changed.some((item) => item.id === open) ? open : null);
@@ -236,7 +235,14 @@ function App() {
           {projectWide ? "Verify project" : "Confirm link"}
         </button>
         {(!entry || error) && <button disabled={busy} onClick={() => run()}>Refresh before retry</button>}
-        <button disabled={busy} onClick={() => { confirmLink(null); fail(""); }}>Cancel</button>
+        <button disabled={busy} onClick={() => {
+          confirmLink(null);
+          fail("");
+          if (!entry) {
+            set(undefined);
+            void run();
+          }
+        }}>Cancel</button>
       </main>
     );
   }
@@ -447,7 +453,7 @@ function App() {
       {changed.map((x) => (
         <section key={x.id} className="notice" aria-label={x.title}>
           <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button id={"review-warning-" + x.id} disabled={busy} onClick={() => inspect(x.id)}>Review</button>
+          {x.source.version} <button id={"review-" + x.id} disabled={busy} onClick={() => inspect(x.id)}>Review</button>
         </section>
       ))}
       {current && objective}
