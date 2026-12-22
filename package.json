@@ -9,7 +9,7 @@
     "lint": "oxlint src ui/src tests scripts mockups/*.ts .agents/skills/verify-preface/*.ts .agents/skills/verify-preface/*.mts",
     "test:unit": "node --test tests/unit/*.test.cts",
     "test:integration": "node --test tests/*.test.cts .agents/skills/verify-preface/resolver.test.ts",
-    "test:e2e": "agent-browser --version && bun run build && node --test tests/e2e/*.test.cts .agents/skills/verify-preface/browser.test.ts",
+    "test:e2e": "agent-browser --version && bun run build && node --test --test-concurrency=3 tests/e2e/*.test.cts .agents/skills/verify-preface/browser.test.ts",
     "build:prototype": "node scripts/build-prototype.mts"
   },
   "keywords": [],
@@ -27,13 +27,16 @@
   },
   "private": true,
   "devDependencies": {
+    "@types/markdown-it": "14.2.0",
     "@types/node": "24",
     "@types/react": "19",
     "@types/react-dom": "19",
     "agent-browser": "0.45.1",
+    "markdown-it": "14.3.4",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
   },
   "packageManager": "bun@1.5.0"
 }
