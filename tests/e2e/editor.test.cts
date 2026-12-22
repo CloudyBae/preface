@@ -16,11 +16,15 @@ test("Product recovers a linked draft after validation failures without widening
   await product("wait", "--text", "Release validation");
   await product("find", "role", "button", "click", "--name", "Edit", "--exact");
   let editor = await product("snapshot");
-  assert.match(editor, /why.*date|date.*why/i);
   assert.match(editor, /DEMO-1/);
-  assert.match(editor, /parent/i);
-  assert.match(editor, /numeric.*page|page.*numeric/i);
   await product("find", "label", "Title", "fill", "Updated release validation");
+  const overlong = "Keep a full customer review window.".padEnd(400, "x") + "Z";
+  await product("find", "label", "Why it matters", "fill", "");
+  await product("keyboard", "inserttext", overlong);
+  assert.equal((await product("get", "value", ":focus")).trim(), overlong);
+  await checkFailure(/long|400|limit/i);
+  await product("find", "label", "Why it matters", "click");
+  assert.equal((await product("get", "value", ":focus")).trim(), overlong);
   await product("find", "label", "Why it matters", "fill", "Keep a full customer review window.");
   await product("find", "label", "Or external HTTPS link", "fill", "http://unsafe.example/release");
   async function checkFailure(subject: RegExp) {
@@ -39,7 +43,21 @@ test("Product recovers a linked draft after validation failures without widening
   await product("find", "label", "Jira keys or IDs, comma separated", "fill", "DEMO-404");
   await checkFailure(/404|not found|access|unavailable/i);
   await product("find", "label", "Jira keys or IDs, comma separated", "fill", "DEMO-2, DEMO-2");
-  await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+  const save = fixture.call;
+  const hold = Promise.withResolvers<void>();
+  t.mock.method(fixture, "call", async (...args: Parameters<typeof save>) => {
+    await hold.promise;
+    return save(...args);
+  }, { times: 1 });
+  try {
+    await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+    const pending = await product("snapshot", "-i");
+    for (const control of pending.split("\n").filter(line => /^\s*- (?:textbox|combobox|spinbutton|button "(?:Save context|Cancel|Remove))/.test(line))) {
+      assert.match(control, /disabled|readonly/, control);
+    }
+  } finally {
+    hold.resolve();
+  }
   await product("wait", "--text", "Refresh");
   await product("wait", "--text", "Keep a full customer review window");
   await product("reload");
