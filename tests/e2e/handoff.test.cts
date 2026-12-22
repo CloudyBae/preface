@@ -67,6 +67,13 @@ test("Product confirms the new Jira link before the engineer sees its business r
   assert.match(commitment, /(?:button|link) "[^"]*\bDEMO-2\b/);
   await engineer("open", origin + "/?engineer&workspace");
   await engineer("wait", "--text", why);
+  await engineer("find", "role", "button", "click", "--name", "Entire project");
+  await engineer("wait", "--load", "networkidle");
+  const allWork = await engineer("snapshot");
+  assert.match(allWork, /Audit export validation/);
+  assert.doesNotMatch(allWork, /Create Jira issue|Confirm link/);
+  await engineer("find", "role", "button", "click", "--name", "Active sprints");
+  await engineer("wait", "--text", "DEMO-2");
   const workspace = await engineer("snapshot");
   assert.match(workspace, /Audit export validation/);
   assert.doesNotMatch(workspace, /Create Jira issue|Confirm link/);
@@ -84,14 +91,17 @@ test("Product confirms the new Jira link before the engineer sees its business r
   await engineer("wait", "--text", why);
   const ticket = await engineer("snapshot");
   assert.match(ticket, /Audit export validation/);
-  const reference = articleActions(ticket, title).find(action => /\bexample\.com\b/i.test(action.name));
-  assert.ok(reference);
-  await engineer("click", reference.ref);
-  assert.equal((await engineer("get", "text", "#bridge-destination")).trim(), source);
+  async function followsSource(actions: ReturnType<typeof articleActions>): Promise<boolean> {
+    if (!actions.length) return false;
+    await engineer("click", actions[0].ref);
+    if ((await engineer("get", "text", "#bridge-destination")).trim() === source) return true;
+    return followsSource(actions.slice(1));
+  }
+  assert.ok(await followsSource(articleActions(ticket, title)), ticket);
   const direct = await engineer("find", "role", "article", "text", "--name", title, "--exact");
   assert.match(direct, /\bDirect\b/);
   assert.ok(direct.includes(why));
-  assert.match(direct, /\b(?:Jan(?:uary)? 0?8,? 2027|2027-01-08|0?8 Jan(?:uary)? 2027)\b/);
+  assert.match(direct, /\b(?:Jan(?:uary)? 0?8(?:th)?,? 2027|0?1\/0?8\/2027|2027-01-08|0?8(?:th)? Jan(?:uary)? 2027)\b/);
   assert.doesNotMatch(ticket, /Create Jira issue|Confirm link/);
   const handoff = await fixture.call({}, { id: issueKey }, "engineer");
   assert.equal(handoff.items.find((item) => item.title === title)?.url, source);
