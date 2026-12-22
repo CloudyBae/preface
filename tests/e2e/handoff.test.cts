@@ -135,7 +135,7 @@ test("Product can recover a pending issue link without exposing a stale title", 
 async function retryAmbiguousAssociation(t: import("node:test").TestContext, failure: "before" | "after") {
   const fixture = createForgeFixture();
   assert.equal((await fixture.call({ action: "save", revision: 0, item: {
-    type: "Commitment", title: "Retry-safe commitment", why: "Keep the handoff clear.", status: "Confirmed", keys: "DEMO-1",
+    type: "Commitment", title: "Retry-safe commitment", why: "Keep the handoff clear.", status: "Confirmed", keys: "", workScope: "unlinked",
   } })).saved, true);
   assert.equal((await fixture.call({ action: "save", revision: 1, item: {
     type: "Commitment", title: "Separate commitment", why: "Preserve this edit.", status: "Confirmed", keys: "DEMO-3",
@@ -151,9 +151,10 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   await product("wait", "--text", "Retry-safe commitment");
   const create = articleActions(await product("snapshot"), "Retry-safe commitment").find(action => action.name === "Create Jira issue");
   assert.ok(create);
+  await product("eval", "sessionStorage.setItem('createdIssueId', '26')");
   await product("click", create.ref);
   await product("wait", "--text", "Confirm new issue link");
-  assert.deepEqual(await jiraResults(), [["23"]]);
+  assert.deepEqual(await jiraResults(), [["26"]]);
 
   fixture.failNextWrite = failure;
   await product("find", "role", "button", "click", "--name", "Confirm link");
@@ -164,7 +165,7 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   assert.equal(fixture.state.revision, failure === "after" ? 3 : 2);
   const linkedAfterFailure = fixture.state.items.find((item) => item.title === "Retry-safe commitment");
   assert.ok(linkedAfterFailure);
-  assert.deepEqual(linkedAfterFailure.keys.toSorted(), failure === "after" ? ["DEMO-1", "DEMO-2"] : ["DEMO-1"]);
+  assert.deepEqual(linkedAfterFailure.keys.toSorted(), failure === "after" ? ["DEMO-5"] : []);
 
   if (failure === "after") {
     const edit = await fixture.call({ action: "save", id: separate.id, revision: fixture.state.revision, item: {
@@ -182,11 +183,11 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   const project = await product("snapshot");
   assert.equal(fixture.state.revision, revisionBeforeRetry + (failure === "before" ? 1 : 0));
   assert.doesNotMatch(project, /Confirm new issue link/);
-  assert.ok(articleActions(project, "Retry-safe commitment").some(action => /\bDEMO-2\b/.test(action.name)));
-  assert.deepEqual(await jiraResults(), [["23"]]);
+  assert.ok(articleActions(project, "Retry-safe commitment").some(action => /\bDEMO-5\b/.test(action.name)));
+  assert.deepEqual(await jiraResults(), [["26"]]);
   const separateAfterRetry = fixture.state.items.find((item) => item.id === separate.id);
   assert.deepEqual(separateAfterRetry, separateBeforeRetry);
-  assert.deepEqual(fixture.state.items.find((item) => item.title === "Retry-safe commitment")?.keys.toSorted(), ["DEMO-1", "DEMO-2"]);
+  assert.deepEqual(fixture.state.items.find((item) => item.title === "Retry-safe commitment")?.keys.toSorted(), ["DEMO-5"]);
 }
 
 test("Product retries an association after storage commits but reports failure", { timeout: 90000 }, (t) => retryAmbiguousAssociation(t, "after"));
