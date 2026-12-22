@@ -78,6 +78,42 @@ test("a refused removal discards the protected editor and offers retry", { timeo
   await refusedEditor("remove", t);
 });
 
+test("a save without a verified caller clears the editor and retry only reads", { timeout: 90000 }, async t => {
+  const fixture = createForgeFixture();
+  fixture.state = { revision: 1, items: [
+    { id: "decision", type: "Decision", title: "Restricted editor record", why: "Private editor detail.", status: "Confirmed", keys: [], workScope: "project", page: "55", reviewed: 10 },
+  ] };
+  const initial = structuredClone(fixture.state);
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("unverified-save");
+  await product("open", origin + "/");
+  await product("wait", "--text", "Restricted editor record");
+  await product("find", "role", "button", "click", "--name", "Edit", "--exact");
+  await product("find", "label", "Title", "fill", "Private proposed edit");
+
+  const requests: unknown[] = [];
+  let callerLost = true;
+  fixture.call = new Proxy(fixture.call, {
+    apply(target, receiver, args: Parameters<typeof fixture.call>) {
+      requests.push(args[0]?.action);
+      const [payload, issue, caller] = args;
+      return Reflect.apply(target, receiver, [payload, issue, callerLost ? "" : caller]);
+    },
+  });
+  await product("find", "role", "button", "click", "--name", "Save context", "--exact");
+  await product("wait", "[role=alert]");
+  const refused = await product("snapshot");
+  assert.doesNotMatch(refused, /Restricted editor record|Private editor detail|Private proposed edit|Example|Save context/iu);
+  assert.match(refused, /button "Retry"/u);
+  assert.deepEqual(fixture.state, initial);
+  callerLost = false;
+  await product("find", "role", "button", "click", "--name", "Retry");
+  await product("wait", "--text", "Restricted editor record");
+  assert.deepEqual(requests.filter(action => action !== "load"), ["save"]);
+  assert.equal(fixture.writeAttempts, 0);
+  assert.deepEqual(fixture.state, initial);
+});
+
 for (const [keys, missingId] of [["21", false], ["999, 21", false], ["21", true]] as const) {
   test("a refused retained numeric Jira ID clears protected data for " + (missingId ? "an unresolved identity" : keys), { timeout: 90000 }, async t => {
     let denyNumeric = false;

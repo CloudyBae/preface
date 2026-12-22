@@ -10,7 +10,7 @@ const SPRINT_LIMIT = 50;
 const PRIOR_KEY_LIMIT = 255;
 interface Permissions { permissions: Record<string, { havePermission: unknown } | undefined> }
 interface WorkspaceRequest {
-  context: { accountId?: string; extension: { project?: { id: string }; issue?: { id: string } } };
+  context: { accountId?: unknown; extension?: unknown };
   payload?: { action?: string; id?: string; issueIds?: unknown; item?: Record<string, unknown>; priorView?: unknown; revision?: number; version?: number };
 }
 interface ProjectState { revision: number; items: (ContextDraft & { id: string })[] }
@@ -89,16 +89,28 @@ async function source(id: string): Promise<SourceResult> {
 function accessRefusal(error: string) {
   return { error, accessRefused: true };
 }
+function extensionId(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !("id" in value)) return undefined;
+  return typeof value.id === "string" ? value.id : undefined;
+}
 async function execute({ context, payload = {} }: WorkspaceRequest) {
-  const expectedProject = context.extension.project?.id;
-  check(context.accountId, "Open this app in a Jira project.");
-  const focus = context.extension.issue?.id;
-  check(context.extension.issue === undefined || (typeof focus === "string" && /^(?:[A-Z][A-Z0-9_]*-)?\d+$/.test(focus)),
-    "Open a valid Jira issue.");
+  if (typeof context.accountId !== "string" || !context.accountId.trim())
+    return accessRefusal("Caller access could not be verified.");
+  const { extension } = context;
+  if (!extension || typeof extension !== "object" || Array.isArray(extension))
+    return accessRefusal("Open this app in a Jira project.");
+  const issueContext = "issue" in extension ? extension.issue : undefined;
+  const projectContext = "project" in extension ? extension.project : undefined;
+  const focus = extensionId(issueContext);
+  const expectedProject = extensionId(projectContext);
+  if (issueContext !== undefined && (!focus || !/^(?:[A-Z][A-Z0-9_]*-)?\d+$/.test(focus)))
+    return accessRefusal("Open a valid Jira issue.");
+  if ((projectContext !== undefined || !focus) && (!expectedProject || !/^\d+$/.test(expectedProject)))
+    return accessRefusal("Open this app in a Jira project.");
   const current = focus ? await resolveWorkContext(focus, expectedProject).catch(() => undefined) : null;
   if (current === undefined) return accessRefusal("Issue access could not be verified.");
-  const project = current?.project ?? String(expectedProject);
-  check(/^\d+$/.test(project), "Open this app in a Jira project.");
+  const project = current?.project ?? expectedProject;
+  if (!project || !/^\d+$/.test(project)) return accessRefusal("Open this app in a Jira project.");
   const access = await jira<Permissions>(
     route`/rest/api/3/mypermissions?projectId=${project}&permissions=BROWSE_PROJECTS,ADMINISTER_PROJECTS`,
   ).catch(() => undefined);
@@ -205,7 +217,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     } else if (action === "review" && old?.page) {
       const s = await source(old.page);
       if (s.status !== "available") return accessRefusal("Source unavailable.");
-      check(s.page.version === payload.version, "Page changed or access lost. Refresh before reviewing.");
+      check(s.page.version === payload.version, "The page changed. Check the refreshed version before confirming.");
       old.reviewed = s.page.version;
     } else if (action === "remove" && old) items.splice(items.indexOf(old), 1);
     else check(false, "Invalid action.");
