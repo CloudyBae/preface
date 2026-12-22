@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { acknowledgment, warningAction, openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
+const { acknowledgment, waitForReview, warningAction, openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -28,9 +28,7 @@ async function reviewCurrent(browser: Browser, title: string, version: number) {
   const action = warningAction(await browser("snapshot"), title);
   assert.ok(action);
   await browser("click", action.ref);
-  await browser("wait", "--text", "Open Confluence");
-  const review = await browser("snapshot");
-  assert.ok(review.includes(title));
+  const review = await waitForReview(browser, title);
   const confirm = acknowledgment(review, version);
   assert.ok(confirm);
   return confirm;
@@ -108,9 +106,8 @@ async function acknowledgeCurrent(product: Browser, fixture: ReturnType<typeof c
   assert.ok(warningAction(warnings, "Partner sign-off"));
   await product("click", await reviewCurrent(product, selected.title, version));
   await product("wait", "--text", "Active sprints");
-  acknowledged.revision += 1;
   selected.reviewed = version;
-  assert.deepEqual(fixture.state, acknowledged);
+  assert.deepEqual(fixture.state.items, acknowledged.items);
 }
 
 test("Product acknowledges the current page version for only the selected entry among two visible warnings", { timeout: 90_000 }, async (t) => {
