@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { type FocusEvent, type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import type { WorkScope } from "../../src/shared/work-scope.ts";
 
 interface Review {
@@ -23,10 +23,23 @@ export function SourceReview({ review, children, admin, busy, renderTicket, onOp
   onReview: () => void;
   onCreate: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const lastFocused = useRef<HTMLElement | null>(null);
+  const rememberFocus = useCallback((event: FocusEvent<HTMLElement>) => {
+    lastFocused.current = event.target;
+  }, []);
+  useLayoutEffect(() => {
+    const previous = lastFocused.current;
+    const active = document.activeElement;
+    if (!previous || ((active === document.body || active === previous) &&
+      (!previous.isConnected || previous.matches(":disabled")))) {
+      heading.current?.focus();
+    }
+  });
   const inherited = review.keys.length ? review.matches.filter(key => !review.keys.includes(key)) : [];
   return (
-    <main className="form">
-      <h2>Review source update</h2>
+    <main className="form" onFocusCapture={rememberFocus}>
+      <h2 ref={heading} tabIndex={-1}>Review source update</h2>
       <h3>{review.title}</h3>
       <p className="notice">Reviewed v{review.reviewed} → current v{review.source.version}</p>
       <p>Open the page history and compare these versions. A page edit may leave the requirement unchanged.</p>

@@ -20,6 +20,8 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
 - Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
 - Create a Jira follow-up as Product and leave the page update pending. source: ui/src/source-review.tsx#SourceReview
+- Navigate the narrow review by keyboard. source: ui/src/source-review.tsx#SourceReview
+- Return to a warning during a slow refresh and keep focus on the next control if the user moves. source: ui/src/use-review-focus.ts#useReviewFocus
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
@@ -68,6 +70,10 @@ After acknowledging a version, interrupt the next workspace read. Confirm the ne
 Open the review from Entire project and from a ticket. Revoke page access or interrupt the page lookup, then refresh within the review. Check that the protected details disappear from the response and screen. Other reasons should remain visible. Restore access and refresh. The update should still need review, with the original baseline and no review open.
 
 As Product, open a pending review from the project and issue panel. Create a follow-up in Jira, confirm its link and reopen the review. The prior links and pending versions should remain. Cancel the native dialog and check that nothing changes. An engineer with ordinary Jira creation permissions should have no Preface creation action in either review.
+
+In a narrow issue panel, use Tab to reach the second pending source update. Open the review by keyboard and read the full wrapped title. Tab to the source and press Enter. Check the page destination. Check for horizontal scrolling and visible focus. Use two warnings with the same title and different reviewed versions. Press Back while a refresh is pending. Focus should move to the issue heading, then return to the original warning when ready. Repeat and Tab to another control before the response. Focus should stay there. Repeat after losing access to the focused source. Focus should return to the issue heading when the source disappears, even if the original warning remains. If the reload fails, expect focus on Retry. Press Enter to retry. After another failure, retry once more and check that focus returns to the issue.
+
+As Product, refresh without leaving the open review. Check focus while waiting. Wait at that position and check focus again when the result arrives. Repeat and move to Back before the response. Check that focus stays on Back. Try acknowledging an obsolete version. Check visible focus during the request and after rejection, then use Back to return to the same warning. Repeat activation while the acknowledgment is pending. Check for one submission and a usable focus position afterward.
 
 ## Gotchas
 

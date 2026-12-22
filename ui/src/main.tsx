@@ -1,9 +1,10 @@
 import type { ChangeEvent, ReactNode } from "react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, router } from "@forge/bridge";
 import { createJiraWork } from "./create-jira-work.ts";
 import { SourceReview } from "./source-review.tsx";
+import { useReviewFocus } from "./use-review-focus.ts";
 import { workScopeOf } from "../../src/shared/work-scope.ts";
 import type { Workspace as ResolverWorkspace } from "../../src/index.ts";
 import type { WorkScope } from "../../src/shared/work-scope.ts";
@@ -96,6 +97,8 @@ function App() {
     [pending, confirmLink] = useState<Pending | null>(null),
     [creating, setCreating] = useState(false),
     [scope, choose] = useState<Scope>("sprint");
+  const heading = useRef<HTMLHeadingElement>(null), retry = useRef<HTMLButtonElement>(null);
+  useReviewFocus(reviewId, busy, heading, retry, !data && Boolean(error));
   async function run(change?: Change) {
     wait(true);
     fail("");
@@ -159,7 +162,7 @@ function App() {
         ) : (
           "Loading project context…"
         )}
-        {error && <button onClick={() => run()}>Retry</button>}
+        {error && <button ref={retry} onClick={() => run()}>Retry</button>}
         {pending && <button disabled={busy} onClick={() => confirmLink(null)}>Cancel</button>}
       </main>
     );
@@ -404,7 +407,7 @@ function App() {
   return (
     <main className={current ? "panel" : active ? undefined : "project-view"}>
       <header>
-        <h1>{current ? "Why this matters" : "Project context"}</h1>
+        <h1 ref={heading} tabIndex={-1}>{current ? "Why this matters" : "Project context"}</h1>
         {!current && (
           <>
             <button aria-pressed={!active} onClick={() => choose("all")}>
@@ -445,7 +448,7 @@ function App() {
       {changed.map((x) => (
         <section key={x.id} className="notice" aria-label={x.title}>
           <strong>Source updated · Review needed · {x.title}</strong> · v{x.reviewed} → v
-          {x.source.version} <button disabled={busy} onClick={() => inspect(x.id)}>Review</button>
+          {x.source.version} <button id={"review-" + x.id} disabled={busy} onClick={() => inspect(x.id)}>Review</button>
         </section>
       ))}
       {current && objective}
