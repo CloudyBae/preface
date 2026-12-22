@@ -27,13 +27,16 @@
   },
   "private": true,
   "devDependencies": {
+    "@types/markdown-it": "14.2.0",
     "@types/node": "24",
     "@types/react": "19",
     "@types/react-dom": "19",
     "agent-browser": "0.45.1",
+    "markdown-it": "14.3.4",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
   },
   "packageManager": "bun@1.5.0"
 }
