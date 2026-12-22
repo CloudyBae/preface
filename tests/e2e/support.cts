@@ -153,7 +153,7 @@ async function jiraResults(product: (...args: string[]) => Promise<string>) {
   return JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
 }
 
-async function inspectEngineerActions(browser: (...args: string[]) => Promise<string>, surface: string, everyControl = false) {
+async function inspectEngineerActions(browser: (...args: string[]) => Promise<string>, surface: string, everyControl = false, prior: string[][] | null = null) {
   const actions: {article?: string; name: string; destination: string}[] = [];
   const visited = new Set<string>();
   await browser("eval", `window.addEventListener('click', event => {
@@ -162,25 +162,29 @@ async function inspectEngineerActions(browser: (...args: string[]) => Promise<st
     event.preventDefault();
     document.getElementById('bridge-destination').textContent = href;
   })`);
-  async function visit(initial?: string) {
-    const screen = initial ?? await browser("snapshot");
+  async function visit() {
+    const screen = await browser("snapshot");
     const controls = screen.split("\n").flatMap(line => {
       const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
-      if (!control || line.includes("[disabled") || (!everyControl && ["Back", "Refresh", "Retry", "Entire project", "Active sprints"].includes(control[1]))) return [];
-      return [{name: control[1], ref: "@" + control[2]}];
-    }).filter(control => !visited.has(control.ref));
-    const next = everyControl ? controls.findLast(control => control.name !== "Back") ?? controls[0] : controls[0];
+      if (!control || line.includes("[disabled") || (prior && control[1] === "+ Add context") || (!everyControl && ["Back", "Refresh", "Retry", "Entire project", "Active sprints"].includes(control[1]))) return [];
+      const name = control[1];
+      const ref = "@" + control[2];
+      const key = /^(?:Retry|Refresh|Active sprints|Entire project)$/iu.test(name) ? name : ref;
+      return [{name, ref, key}];
+    }).filter(control => !visited.has(control.key));
+    const back = /^(?:go )?(?:back|return)\b/iu;
+    const next = everyControl ? controls.findLast(control => !back.test(control.name)) ?? controls[0] : controls[0];
     if (!next) return;
-    visited.add(next.ref);
+    visited.add(next.key);
     const article = articles(screen).find(card => card.actions.some(action => action.ref === next.ref))?.name;
     await browser("eval", `(document.getElementById("bridge-destination") ??
       document.body.appendChild(Object.assign(document.createElement("output"), {id:"bridge-destination"}))).textContent = ""`);
     await browser("click", next.ref);
-    assert.equal(await jiraResults(browser), null, surface + " offered native Jira creation");
+    assert.deepEqual(await jiraResults(browser), prior, surface + " offered native Jira creation");
     const destination = (await browser("get", "text", "#bridge-destination")).trim();
     actions.push({ article, name: next.name, destination });
     if (everyControl && !destination) await browser("wait", "--load", "networkidle");
-    await visit(everyControl ? screen : undefined);
+    if (!back.test(next.name)) await visit();
   }
   await visit();
   return actions;
