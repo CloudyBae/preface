@@ -1,10 +1,9 @@
-const { mkdtempDisposableSync, readFileSync }: typeof import("node:fs") = require("node:fs");
-const { tmpdir }: typeof import("node:os") = require("node:os");
-const { join }: typeof import("node:path") = require("node:path");
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { acknowledgment, assertReviewComparison, waitForReview, regionActions, openApp }: import("./support.cts").Tools = require("./support.cts");
+const { acknowledgment, assertReviewComparison, waitForReview, openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
+
+const { assertVisibleFocus, assertReadableTitle }: import("./review-visibility.cts").Tools = require("./review-visibility.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 type FocusedAction = { name: string; snapshot: string };
@@ -25,36 +24,18 @@ const reload = /\b(?:refresh|reload)\b/iu;
 const back = /\b(?:back|return)\b/iu;
 const source = /\bExample\b/u;
 
-async function assertVisibleFocus(browser: Browser, description: string) {
-  assert.equal((await browser("eval", `(() => {
-    const target = document.activeElement;
-    if (!target.matches(':focus-visible') || !target.checkVisibility({opacityProperty: true, visibilityProperty: true})) return false;
-    const rect = target.getBoundingClientRect();
-    if (rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) return false;
-    window.prefaceFocusTarget = target;
-    return true;
-  })()`)).trim(), "true", "Expected visible keyboard focus on " + description);
-
-  using images = mkdtempDisposableSync(join(tmpdir(), "preface-focus-"));
-  const capture = async (name: string) => {
-    const file = join(images.path, name + ".png");
-    await browser("screenshot", file);
-    return readFileSync(file);
-  };
-  try {
-    const focused = await capture("focused");
-    await browser("eval", "window.prefaceFocusTarget.blur()");
-    assert.ok(!focused.equals(await capture("blurred")), "Focus indicator is invisible on " + description);
-  } finally {
-    await browser("eval", "window.prefaceFocusTarget.focus({ preventScroll: true }); delete window.prefaceFocusTarget");
-  }
-}
-
 async function focusedAction(browser: Browser): Promise<FocusedAction | undefined> {
   if ((await browser("eval", "document.activeElement === document.body")).trim() === "true") return undefined;
   const snapshot = await browser("snapshot", "-s", ":focus");
   const name = snapshot.match(/^- (?:button|link) "([^"]+)"/u)?.[1];
   return name ? { name, snapshot } : undefined;
+}
+
+async function assertReviewFocus(browser: Browser, description: string) {
+  const heading = (await browser("eval", focusedHeading)).trim() === "true";
+  const action = heading ? undefined : await focusedAction(browser);
+  assert.ok(heading || (action && !/\[disabled\b/u.test(action.snapshot)), "Expected a heading or available action on " + description);
+  await assertVisibleFocus(browser, description);
 }
 
 async function tabTo(browser: Browser, name: RegExp, inContext?: (snapshot: string) => boolean | Promise<boolean>, attempts = 32): Promise<FocusedAction> {
@@ -65,42 +46,13 @@ async function tabTo(browser: Browser, name: RegExp, inContext?: (snapshot: stri
   return tabTo(browser, name, inContext, attempts - 1);
 }
 
-function readableTitle(label: string) {
-  const main = document.querySelector("main");
-  if (!main || document.documentElement.clientWidth !== 320 || document.documentElement.scrollWidth > 320) return false;
-  const elements = [...main.querySelectorAll("*")];
-  const titles = elements.filter(node => node.textContent?.includes(label) &&
-    ![...node.children].some(child => child.textContent?.includes(label)));
-  if (![main, ...elements].every(node => node.scrollWidth <= node.clientWidth + 1 || getComputedStyle(node).overflowX === "visible")) return false;
-
-  return titles.length > 0 && titles.every(node => {
-    if (!node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const lines = [...range.getClientRects()];
-    if (!lines.length || lines.some(line => line.left < -1 || line.right > innerWidth + 1)) return false;
-
-    for (let container: Element | null = node; container && container !== document.body; container = container.parentElement) {
-      const { overflowX, overflowY } = getComputedStyle(container);
-      const bounds = container.getBoundingClientRect();
-      if (overflowX !== "visible" && lines.some(line => line.left < bounds.left - 1 || line.right > bounds.right + 1)) return false;
-      if (overflowY !== "visible" && lines.some(line => line.top < bounds.top - 1 || line.bottom > bounds.bottom + 1)) return false;
-    }
-    return true;
-  });
-}
-
-async function assertReadableTitle(browser: Browser) {
-  assert.equal((await browser("eval", `(${readableTitle.toString()})(${JSON.stringify(title)})`)).trim(), "true", "Expected the full title to fit the narrow panel");
-}
-
-function warningControl(reviewed: number) {
+function warningControl(reviewed: number, current = 11) {
   return `(() => {
     const target = document.activeElement;
     const warning = target.closest('section[aria-label], section[aria-labelledby], [role=region]');
     const versions = warning?.innerText.match(/\\b(?:v|version\\s+)\\d+\\b/giu)?.map(text => Number(text.match(/\\d+/)[0]));
     return Boolean(target.matches('button:enabled, [role=button]:not([aria-disabled=true])') &&
-      versions?.includes(${reviewed}) && versions.includes(11));
+      versions?.includes(${reviewed}) && versions.includes(${current}));
   })()`;
 }
 
@@ -111,12 +63,11 @@ async function openReview(browser: Browser, url: string, reviewed: number) {
   const issue = await browser("snapshot");
   assert.match(issue, /\bDirect\b/);
   assert.doesNotMatch(issue, /button "Active sprints"/);
-  await assertReadableTitle(browser);
-  assert.ok(regionActions(issue, title).some(action => !action.disabled));
+  await assertReadableTitle(browser, title);
   const warning = await tabTo(browser, /./u, async () => (await browser("eval", warningControl(reviewed))).trim() === "true");
   await browser("press", "Enter");
   assertReviewComparison(await waitForReview(browser, title), reviewed, 11);
-  await assertReadableTitle(browser);
+  await assertReadableTitle(browser, title, true);
   assert.equal((await browser("eval", focusedHeading)).trim(), "true");
   await assertVisibleFocus(browser, "the review heading");
   return warning.name;
@@ -169,6 +120,29 @@ async function assertRetry(browser: Browser) {
   await assertVisibleFocus(browser, "Retry");
 }
 
+async function loseSource(browser: Browser, url: string, fixture: ReturnType<typeof scenario>, removedId?: string) {
+  const items = fixture.state.items;
+  await openReview(browser, url, 9);
+  const refresh = holdRequest(fixture, "load");
+  try {
+    await leaveDuringRefresh(browser, refresh);
+    await tabTo(browser, source, async () => (await browser("eval", `document.activeElement.closest('article')?.innerText.includes('Keep the partner validation window.')`)).trim() === "true");
+    await browser("eval", "window.prefaceSource = document.activeElement; true");
+    if (removedId) fixture.state.items = items.filter(item => item.id !== removedId);
+    else fixture.version = null;
+    refresh.resume();
+    await browser("wait", "--fn", "!window.prefaceSource.isConnected");
+    assert.equal((await browser("eval", focusedHeading)).trim(), "true", "Focus should recover to the issue heading when its source control disappears");
+    await assertVisibleFocus(browser, "the issue heading after a source control disappears");
+    if (removedId) await tabTo(browser, /./u, async () => (await browser("eval", warningControl(9))).trim() === "true");
+    else assert.match(await browser("snapshot"), /Source unavailable/iu);
+  } finally {
+    refresh.finish();
+    fixture.version = 11;
+    fixture.state.items = items;
+  }
+}
+
 test("keyboard users can review a narrow issue panel and return to the originating warning", { timeout: 120_000 }, async t => {
   const fixture = scenario();
   const { origin, session } = await openApp(t, fixture);
@@ -205,22 +179,8 @@ test("keyboard users can review a narrow issue panel and return to the originati
     returnRefresh.finish();
   }
 
-  await openReview(engineer, engineerUrl, 9);
-  const removedSource = holdRequest(fixture, "load");
-  try {
-    await leaveDuringRefresh(engineer, removedSource);
-    await tabTo(engineer, source);
-    await engineer("eval", "window.prefaceSource = document.activeElement; true");
-    fixture.version = null;
-    removedSource.resume();
-    await engineer("wait", "--text", "Source unavailable");
-    assert.equal((await engineer("eval", "window.prefaceSource.isConnected")).trim(), "false");
-    assert.equal((await engineer("eval", focusedHeading)).trim(), "true", "Focus should recover when its source control disappears");
-    await assertVisibleFocus(engineer, "the issue heading after source access changes");
-  } finally {
-    removedSource.finish();
-    fixture.version = 11;
-  }
+  await loseSource(engineer, engineerUrl, fixture);
+  await loseSource(engineer, engineerUrl, fixture, "decision-one");
 
   await openReview(engineer, engineerUrl, 9);
   const failedRefresh = holdRequest(fixture, "load", true);
@@ -247,7 +207,6 @@ test("keyboard users can review a narrow issue panel and return to the originati
 
   const product = session("review-keyboard-product");
   await openReview(product, origin + "/?issue=DEMO-2", 10);
-  assert.ok(acknowledgment(await product("snapshot"), 11));
   await tabTo(product, /./u, snapshot => Boolean(acknowledgment(snapshot, 11)));
   const review = holdRequest(fixture, "review");
   try {
@@ -264,4 +223,52 @@ test("keyboard users can review a narrow issue panel and return to the originati
   } finally {
     review.finish();
   }
+});
+
+test("keyboard focus stays usable through an in-place refresh and a rejected acknowledgment", { timeout: 90_000 }, async t => {
+  const fixture = scenario();
+  const { origin, session } = await openApp(t, fixture);
+  const product = session("review-keyboard-recovery");
+  await openReview(product, origin + "/?issue=DEMO-2", 10);
+
+  const refresh = holdRequest(fixture, "load");
+  try {
+    await tabTo(product, reload);
+    await product("press", "Enter");
+    await refresh.wait();
+    await assertReviewFocus(product, "the review while Refresh is pending");
+    await tabTo(product, back);
+    await product("eval", "window.prefaceBack = document.activeElement; true");
+    fixture.version = 12;
+    refresh.resume();
+    const updated = await waitForSnapshot(product, page => Boolean(acknowledgment(page, 12)), "Expected the open review to show the refreshed version");
+    assertReviewComparison(updated, 10, 12);
+    assert.equal((await product("eval", "document.activeElement === window.prefaceBack")).trim(), "true", "Refresh should preserve focus on Back");
+    await assertVisibleFocus(product, "Back in the refreshed review");
+  } finally {
+    refresh.finish();
+  }
+
+  const stale = holdRequest(fixture, "review");
+  try {
+    await tabTo(product, /./u, snapshot => Boolean(acknowledgment(snapshot, 12)));
+    await product("press", "Enter");
+    await stale.wait();
+    await assertReviewFocus(product, "the review while acknowledgment is pending");
+    await product("press", "Enter");
+    fixture.version = 13;
+    stale.resume();
+    const rejected = await waitForSnapshot(product, page => /- alert\b/u.test(page), "Expected the stale acknowledgment to be rejected");
+    assertReviewComparison(rejected, 10, 12);
+    assert.match(await product("find", "role", "alert", "text"), /refresh|reload/iu);
+    await assertReviewFocus(product, "the review after a stale acknowledgment");
+    assert.equal(stale.count(), 1);
+    assert.equal(fixture.state.items.find(item => item.id === "decision-one")?.reviewed, 10);
+  } finally {
+    stale.finish();
+  }
+  await tabTo(product, back);
+  await product("press", "Enter");
+  assert.equal((await product("eval", warningControl(10, 12))).trim(), "true");
+  await assertVisibleFocus(product, "the originating warning after Back");
 });
