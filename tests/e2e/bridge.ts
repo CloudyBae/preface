@@ -8,7 +8,7 @@ Object.assign(window, { __bridge: {
       destination.textContent = args.url ?? "";
       return null;
     }
-    if (name === "openIssueCreateModal" && !engineer) {
+    if (name === "openIssueCreateModal") {
       Object.assign(window, { __createdIssueContext: args });
       const payload = sessionStorage.getItem("cancelNextIssue") ? [] : [{ issueId: sessionStorage.getItem("createdIssueId") ?? "23" }];
       sessionStorage.removeItem("cancelNextIssue");
