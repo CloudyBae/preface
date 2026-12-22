@@ -15,6 +15,8 @@ entry_point: Personal Jira project > Preface and Jira issue > Business context
 
 Use a personal development installation and the fictional [acceptance fixture](../../../../ACCEPTANCE_CRITERIA.md). Record the build, date, environment, role and generated keys. Keep issue summaries and IDs synthetic. Use an ordinary second personal account with Browse and Create Issues but without Administer Projects. Before this engineer first opens Preface, complete the [initial consent check](../../../../docs/DEMO.md) in the external client. Keep the reader walkthrough pending until that observation.
 
+Before the walkthrough, check the Product account in the project. If the page lists sprint work without **Add context**, inspect the account’s Administer Projects permission. Refresh Preface after correcting the role. Leave the engineer’s permissions unchanged.
+
 ## Driving it with Preface verification
 
 Preconditions: Known registered development app, verified personal site, authorized identities, and an initially Jira-only installation. A placeholder ID cannot identify a deployment. Do not register, grant permissions or deploy as a side effect of verification.
