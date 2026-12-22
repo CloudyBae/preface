@@ -108,7 +108,6 @@ function App() {
       const response = await invoke<ResolverWorkspace | { error: string }>("workspace", { action: "load" });
       const result = "body" in response ? response.body : response;
       if ("error" in result) {
-        confirmLink(null);
         set(undefined);
         throw new Error(result.error);
       }
@@ -194,7 +193,7 @@ function App() {
     return (
       <main className="form">
         <h1>Confirm new issue link</h1>
-        <p>Jira already created issue {pending.issueIds.join(", ")}.</p>
+        <p>Jira already created issue <output aria-label="Created Jira issue">{pending.issueIds.join(", ")}</output>.</p>
         {entry ? (
           <p>{projectWide ? "Verify that the new work belongs to this project. This context will stay project-wide." : `Link it to ${entry.title}?`}</p>
         ) : (
