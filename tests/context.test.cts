@@ -138,10 +138,10 @@ test("cross-project issues are refused for link confirmation and replacement", a
   let secondProject = "99";
   const crossProject = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/issue/90?")) return { ok: true, json: () => ({
-      key: "DEMO-7", fields: { project: { id: secondProject }, summary: "Private commitment" },
+      id: "90", key: "DEMO-7", fields: { project: { id: secondProject }, summary: "Private commitment" },
     }) };
     if (path.includes("/issue/91?")) return { ok: true, json: () => ({
-      key: "DEMO-6", fields: { project: { id: "12" }, summary: "Authorized commitment" },
+      id: "91", key: "DEMO-6", fields: { project: { id: "12" }, summary: "Authorized commitment" },
     }) };
     return fallback(path, options);
   } });

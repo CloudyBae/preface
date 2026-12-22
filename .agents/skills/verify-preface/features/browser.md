@@ -25,6 +25,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Recover safely when access changes before a save, removal or acknowledgment. source: ui/src/main.tsx#App
 - Recheck permissions after a review conflict on either screen. source: ui/src/workspace-request.ts#loadWorkspace
+- Refuse malformed workspaces and ambiguous save acknowledgments. source: ui/src/workspace-response.mts#decodeWorkspaceResponse
 - Recover from an interrupted change without repeating it. source: ui/src/workspace-request.ts#changeWorkspace
 - Keep a rejected draft only while the caller retains project access and access to the original entry, if any. source: src/index.ts#recheckEditAccess
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
@@ -55,7 +56,9 @@ Try adding a new entry. Revoke project access while Jira or Confluence checks a 
 
 Propose a link that another visible entry already uses. Withdraw access to that issue or page and let the save fail. Cancel the draft. Delay the next read and check that the previously visible entry stays hidden. If the read fails, use Retry. Check for other readable entries and verify that no write was repeated.
 
-After a refused acknowledgment, fail the next read with a bridge diagnostic containing the protected title. Confirm that the alert hides the diagnostic and Retry still reads without saving. Repeat with an error array containing the same title. Interrupt link confirmation, then try a malformed reply with a diagnostic in its body. Both should hide the details and let Product recover the existing link. A normal resolver refusal should still explain the next step.
+After a refused acknowledgment, fail the next read with a bridge diagnostic containing the protected title. Confirm that the alert hides the diagnostic and Retry still reads without saving. Repeat with an error array containing the same title. Interrupt link confirmation, then try a malformed reply with a diagnostic in its body. Both should hide the details and let Product recover the existing link. A normal resolver refusal should still explain the next step. Check that an invalid notice cannot reveal a protected title, a restricted row has neutral text and a reply mixing workspace fields with a save acknowledgment leaves the same issue pending.
+
+Withdraw page access during issue lookup and on each side of a failed storage acknowledgment. Before refreshing, check that Product can still identify the Jira issue but cannot see the old rationale or confirm the link. Restore access, refresh and confirm. The saved link must appear exactly once.
 
 Make the objective’s source unavailable. The project should explain that it cannot show a confirmed objective, keep independent commitments visible and restore the objective after recovery.
 

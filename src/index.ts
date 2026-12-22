@@ -76,8 +76,8 @@ async function resolveWorkContext(id: string, expectedProject?: string) {
       "Invalid Jira issue ID.",
     );
     issueId = String(returnedId);
-    check(!/^\d+$/.test(id) || issueId === id, "Jira returned a different issue ID.");
   }
+  check(!/^\d+$/.test(id) || issueId === id, "Jira returned a different issue ID.");
   return { id: issueId, project, ...compact({ key: result.key, fields: result.fields }) };
 }
 type SourceResult =
@@ -111,7 +111,9 @@ async function projectPermissions(project: string) {
   ).catch(() => undefined);
   return result?.permissions;
 }
-async function recheckEditAccess(project: string, old: ContextDraft | undefined) {
+async function recheckEditAccess(project: string, old: ContextDraft | undefined, focus?: string) {
+  if (focus && !await resolveWorkContext(focus, project).catch(() => undefined))
+    return accessRefusal("Issue access could not be verified.");
   const permissions = await projectPermissions(project);
   if (permissions?.BROWSE_PROJECTS?.havePermission !== true) return accessRefusal("Project access required.");
   if (permissions.ADMINISTER_PROJECTS?.havePermission !== true) return accessRefusal("Project admin required.");
@@ -177,21 +179,22 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       check(old && Array.isArray(payload.issueIds) && payload.issueIds.length > 0 &&
         payload.issueIds.length <= 8 && payload.issueIds.every((id) => typeof id === "string" && /^\d+$/.test(id)), "Invalid created issue IDs.");
       const created = await Promise.all(payload.issueIds.map((id) => resolveWorkContext(id, project))).catch(() => null);
-      if (!created) return {
-        error: "Jira could not verify the new issue in this project. Check access or retry.",
-        retryLink: payload.revision === revision,
-      };
+      if (!created) {
+        const error = "Jira could not verify the new issue in this project. Check access or retry.";
+        if (payload.revision !== revision) return { error, retryLink: false };
+        return await recheckEditAccess(project, old, focus) ?? { error, retryLink: true };
+      }
       const keys = [...new Set([...old.keys, ...created.map((item) => item.key)])];
       if (workScopeOf(old) === "project" || keys.length === old.keys.length)
         return { saved: true };
       check(payload.revision === revision, "Another change was saved. Refresh before confirming this link.");
       check(keys.length <= 8, "Link limit is 8 issues.");
-      old.keys = keys;
-      old.workScope = "linked";
+      const revised = { ...old, keys, workScope: "linked" as const };
       try {
-        await kvs.set(key, { revision: revision + 1, items });
+        await kvs.set(key, { revision: revision + 1, items: items.map(item => item === old ? revised : item) });
       } catch {
-        return { error: "Could not confirm the link was saved. Retry with the same issue.", retryLink: true };
+        return await recheckEditAccess(project, revised, focus) ??
+          { error: "Could not confirm the link was saved. Retry with the same issue.", retryLink: true };
       }
       return { saved: true };
     }

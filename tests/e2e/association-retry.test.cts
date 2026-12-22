@@ -53,13 +53,9 @@ test("Product can recover a pending issue link without exposing a stale title", 
   await product("wait", "[role=alert]");
   t.diagnostic("Indexing delay: " + await assertCreatedIssue(product, "23", "DEMO-2"));
   assert.deepEqual(fixture.state, before);
+  assert.match(await product("snapshot"), confirmAction);
+  const writesBeforeRetry = fixture.writeAttempts;
   indexing = false;
-  if (!confirmAction.test(await product("snapshot"))) {
-    failAssociations = false;
-    await product("find", "role", "button", "click", "--name", "Refresh before retry");
-    await product("wait", "--text", "Link it to Updated audit export validation?");
-    failAssociations = true;
-  }
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "--text", "Project context");
   await product("wait", "--text", "Some issue links could not be checked");
@@ -67,9 +63,14 @@ test("Product can recover a pending issue link without exposing a stale title", 
   assert.deepEqual(await jiraResults(product), [["23"]]);
   assert.deepEqual(fixture.state.items[0].keys.toSorted(), ["DEMO-1", "DEMO-2"]);
   assert.equal(fixture.state.revision, before.revision + 1);
+  assert.equal(fixture.writeAttempts - writesBeforeRetry, 1);
 });
 
-async function retryAmbiguousAssociation(t: import("node:test").TestContext, failure: "before" | "after") {
+async function retryAmbiguousAssociation(
+  t: import("node:test").TestContext,
+  failure: "before" | "after",
+  refreshDuringOutage = false,
+) {
   let permissionOutage = false;
   const fixture = createForgeFixture({ requestJira: (path, options, fallback) =>
     permissionOutage && path.includes("/mypermissions") ? { ok: false, status: 503 } : fallback(path, options),
@@ -100,6 +101,7 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "[role=alert]");
   t.diagnostic("Save failure: " + await assertCreatedIssue(product, "26", "DEMO-5"));
+  if (!refreshDuringOutage) assert.match(await product("snapshot"), confirmAction);
   assert.equal(fixture.state.revision, failure === "after" ? 3 : 2);
   const linkedAfterFailure = fixture.state.items.find((item) => item.title === "Retry-safe commitment");
   assert.ok(linkedAfterFailure);
@@ -115,7 +117,7 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   assert.ok(separateBeforeRetry);
   assert.equal(separateBeforeRetry.why, failure === "after" ? "Keep this later edit." : "Preserve this edit.");
   const writesBeforeRetry = fixture.writeAttempts;
-  if (failure === "before") {
+  if (refreshDuringOutage) {
     permissionOutage = true;
     await product("find", "role", "button", "click", "--name", "Refresh before retry");
     await product("wait", "[role=alert]");
@@ -124,10 +126,9 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
     assert.doesNotMatch(unavailable, confirmAction);
     permissionOutage = false;
     await product("find", "role", "button", "click", "--name", "Retry", "--exact");
-  } else if (!confirmAction.test(await product("snapshot"))) {
-    await product("find", "role", "button", "click", "--name", "Refresh before retry");
   }
   await product("wait", "--text", "Retry-safe commitment");
+  assert.match(await product("snapshot"), confirmAction);
   await assertCreatedIssue(product, "26", "DEMO-5");
   const revisionBeforeRetry = fixture.state.revision;
   await product("find", "role", "button", "click", "--name", "Confirm link");
@@ -143,9 +144,12 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   assert.deepEqual(fixture.state.items.find((item) => item.title === "Retry-safe commitment")?.keys.toSorted(), ["DEMO-5"]);
 }
 
-test("Product retries an association after storage commits but reports failure", { timeout: 90000 }, (t) => retryAmbiguousAssociation(t, "after"));
+test("Product retries an association directly after storage commits but reports failure", { timeout: 90000 }, (t) => retryAmbiguousAssociation(t, "after"));
 
-test("Product retries an association after storage rejects before commit", { timeout: 90000 }, (t) => retryAmbiguousAssociation(t, "before"));
+test("Product retries an association directly after storage rejects before commit", { timeout: 90000 }, (t) => retryAmbiguousAssociation(t, "before"));
+
+test("Product recovers the pending association after a permissions outage during refresh", { timeout: 90000 },
+  (t) => retryAmbiguousAssociation(t, "before", true));
 
 test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, async (t) => {
   const fixture = createForgeFixture({ projectId: "42" });
