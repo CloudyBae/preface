@@ -346,17 +346,19 @@ function App() {
         >
           Open Confluence ↗
         </button>
-        <h3>Explicit links</h3>
-        {review.keys.length
-          ? review.keys.map((k) => <Ticket key={k} k={k} />)
-          : workScopeOf(review) === "unlinked" ? "No work linked yet" : "Entire project"}
+        <section aria-labelledby="explicit-work">
+          <h3 id="explicit-work">Explicit links</h3>
+          {review.keys.length
+            ? review.keys.map((k) => <Ticket key={k} k={k} />)
+            : workScopeOf(review) === "unlinked" ? "No work linked yet" : "Entire project"}
+        </section>
         {inherited.length > 0 && (
-          <>
-            <h3>Inherited matches in this view</h3>
+          <section aria-labelledby="inherited-work">
+            <h3 id="inherited-work">Inherited matches in this view</h3>
             {inherited.map((k) => <Ticket key={k} k={k} />)}
-            <p>Other tickets may also inherit this context.</p>
-          </>
+          </section>
         )}
+        {review.keys.length > 0 && <p>Other tickets may also inherit this context.</p>}
         <p>
           Marking this context item reviewed applies to everyone. It leaves Jira
           tickets unchanged.
