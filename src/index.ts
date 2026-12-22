@@ -1,6 +1,7 @@
 import type { ContextDraft, RuleFunctions } from "./rules.ts";
 
 interface JiraIssue {
+  id?: string | number;
   key: string;
   fields: { project: { id: string | number }; summary: string; parent?: { key: string }; status?: { name: string } };
 }
@@ -58,8 +59,9 @@ async function resolveWorkContext(id: string, expectedProject?: string) {
     route`/rest/api/3/issue/${id}?fields=project,parent,summary,status`,
   );
   const project = String(result.fields.project.id);
+  const issueId = typeof result.id === "string" ? result.id : typeof result.id === "number" && Number.isSafeInteger(result.id) ? String(result.id) : "";
   check(expectedProject === undefined || project === expectedProject, "Choose an issue in this project.");
-  return { project, ...compact(result) };
+  return { id: /^[1-9]\d*$/.test(issueId) ? issueId : undefined, project, ...compact(result) };
 }
 type SourceResult =
   | { status: "available"; page: { title: string; version: number } }
@@ -110,9 +112,15 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     if (!admin) return accessRefusal("Project admin required.");
     const old = items.find((x) => x.id === id);
     if (id && !old) return accessRefusal("Context unavailable. Refresh before continuing.");
+    const retained = new Set(old?.keys);
+    let missingRetainedId = false;
     if (old) {
       try {
-        await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)));
+        for (const { key, id } of await Promise.all(old.keys.map((key) => resolveWorkContext(key, project)))) {
+          retained.add(key);
+          if (id) retained.add(id);
+          else missingRetainedId = true;
+        }
       } catch {
         return accessRefusal("Linked issue access could not be verified.");
       }
@@ -176,7 +184,8 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       check(!old || draft.workScope !== "project" || item.workScope === "project" || workScopeOf(old) === "project",
         "Choose project scope explicitly before making this item visible across the project.");
       const linked = await Promise.allSettled(draft.keys.map((k) => resolveWorkContext(k, project)));
-      if (linked.some((result, index) => result.status === "rejected" && old?.keys.includes(draft.keys[index])))
+      if (linked.some((result, index) => result.status === "rejected" &&
+        (retained.has(draft.keys[index]) || missingRetainedId && /^\d+$/.test(draft.keys[index]))))
         return accessRefusal("Linked issue access could not be verified.");
       const rejected = linked.find((result) => result.status === "rejected");
       if (rejected?.status === "rejected") throw rejected.reason;
@@ -195,10 +204,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
     } else if (action === "review" && old?.page) {
       const s = await source(old.page);
       if (s.status !== "available") return accessRefusal("Source unavailable.");
-      check(
-        s.page.version === payload.version,
-        "Page changed or access lost. Refresh before reviewing.",
-      );
+      check(s.page.version === payload.version, "Page changed or access lost. Refresh before reviewing.");
       old.reviewed = s.page.version;
     } else if (action === "remove" && old) items.splice(items.indexOf(old), 1);
     else check(false, "Invalid action.");
@@ -297,7 +303,7 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
       origin: current ? relation(item, current) : "",
     })),
     sprint,
-    current,
+    current: current ? { key: current.key, summary: current.summary, parent: current.parent, status: current.status } : null,
     notice,
     sourceStatus,
     associationStatus: associationPartial ? "partial" : "complete",
