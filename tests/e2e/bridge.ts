@@ -8,12 +8,13 @@ Object.assign(window, { __bridge: {
       destination.textContent = args.url ?? "";
       return null;
     }
+    const issue = query.get("issue") ?? (engineer ? "23" : null);
     if (name === "openIssueCreateModal") {
       Object.assign(window, { __createdIssueContext: args });
       const payload = sessionStorage.getItem("cancelNextIssue") ? [] : [{ issueId: sessionStorage.getItem("createdIssueId") ?? "23" }];
       sessionStorage.removeItem("cancelNextIssue");
       const creations = JSON.parse(sessionStorage.getItem("jiraResults") ?? "[]");
-      sessionStorage.setItem("jiraResults", JSON.stringify([...creations, payload.map(issue => issue.issueId)]));
+      sessionStorage.setItem("jiraResults", JSON.stringify([...creations, payload.map(createdIssue => createdIssue.issueId)]));
       if (sessionStorage.getItem("holdIssueResult")) {
         await new Promise<void>(resolve => window.addEventListener("deliverIssue", () => resolve(), { once: true }));
       }
@@ -21,7 +22,9 @@ Object.assign(window, { __bridge: {
       return null;
     }
     if (name !== "invoke") throw new Error("Unexpected Forge bridge call: " + name);
-    const response = await fetch(workspace ? "/workspace" : engineer ? "/engineer/" + encodeURIComponent(query.get("issue") ?? "23") : "/product", {
+    const issueRoute = engineer ? "/engineer/" : "/product/";
+    const path = workspace ? "/workspace" : issue ? issueRoute + encodeURIComponent(issue) : "/product";
+    const response = await fetch(path, {
       method: "POST",
       body: JSON.stringify(args.payload),
     });

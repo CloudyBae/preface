@@ -19,6 +19,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
 - Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
+- Create a Jira follow-up as Product and leave the page update pending. source: ui/src/source-review.tsx#SourceReview
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
@@ -65,6 +66,8 @@ When Jira returns an active sprint after falling back to Entire project, refresh
 After acknowledging a version, interrupt the next workspace read. Confirm the new baseline was saved and the failed read shows Retry without the previous source details.
 
 Open the review from Entire project and from a ticket. Revoke page access or interrupt the page lookup, then refresh within the review. Check that the protected details disappear from the response and screen. Other reasons should remain visible. Restore access and refresh. The update should still need review, with the original baseline and no review open.
+
+As Product, open a pending review from the project and issue panel. Create a follow-up in Jira, confirm its link and reopen the review. The prior links and pending versions should remain. Cancel the native dialog and check that nothing changes. An engineer with ordinary Jira creation permissions should have no Preface creation action in either review.
 
 ## Gotchas
 

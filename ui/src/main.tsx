@@ -127,7 +127,7 @@ function App() {
         const verified = result.items.some(
           (item) => item.id === pending.id && !("restricted" in item && item.restricted),
         );
-        confirmLink(result.admin ? { ...pending, verified } : null);
+        confirmLink((open) => open && result.admin ? { ...open, verified } : null);
       }
       if (!change) {
         inspect((open) => open && workspaceView(result, scope).changed.some((item) => item.id === open) ? open : null);
@@ -227,7 +227,14 @@ function App() {
           {projectWide ? "Verify project" : "Confirm link"}
         </button>
         {(!entry || error) && <button disabled={busy} onClick={() => run()}>Refresh before retry</button>}
-        <button disabled={busy} onClick={() => { confirmLink(null); fail(""); }}>Cancel</button>
+        <button disabled={busy} onClick={() => {
+          confirmLink(null);
+          fail("");
+          if (!entry) {
+            set(undefined);
+            void run();
+          }
+        }}>Cancel</button>
       </main>
     );
   }
@@ -349,12 +356,13 @@ function App() {
       <SourceReview
         review={review}
         admin={admin}
-        busy={busy}
+        busy={busy || creating}
         renderTicket={(key) => <Ticket k={key} />}
         onOpen={() => router.open("/wiki/pages/viewpage.action?pageId=" + review.page)}
         onRefresh={() => run()}
         onBack={() => { inspect(null); fail(""); }}
         onReview={() => run({ action: "review", id: review.id, version: review.source.version })}
+        onCreate={() => create(review)}
       >
         {alerts}
       </SourceReview>
