@@ -99,7 +99,7 @@ function waitForReview(browser: (...args: string[]) => Promise<string>, title: s
 }
 
 function assertReviewComparison(snapshot: string, reviewed: number, current: number) {
-  const comparisons = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b|\b(?:v|version\s+)(\d+)\s+(?:is|was)\s+(?:last\s+)?(reviewed|current)\b/giu)]
+  const comparisons = [...snapshot.matchAll(/\b(reviewed|current)\b[\s:()–-]*(?:v|version\s+)(\d+)\b|\b(?:v|version\s+)(\d+)(?:\s+(?:is|was)\s+|\s*[:(–-]\s*)(?:last\s+)?(reviewed|current)\b/giu)]
     .map(match => ({ role: (match[1] ?? match[4]).toLowerCase(), version: Number(match[2] ?? match[3]) }));
   const versionsFor = (role: string) => new Set(comparisons.filter(entry => entry.role === role).map(entry => entry.version));
   const message = `Expected review to compare version ${reviewed} with version ${current}`;
@@ -145,6 +145,37 @@ async function jiraResults(product: (...args: string[]) => Promise<string>) {
   return JSON.parse(await product("eval", "JSON.parse(sessionStorage.getItem('jiraResults'))"));
 }
 
+async function inspectEngineerActions(browser: (...args: string[]) => Promise<string>, surface: string) {
+  const actions: {article?: string; name: string; destination: string}[] = [];
+  const visited = new Set<string>();
+  await browser("eval", `window.addEventListener('click', event => {
+    const href = event.target.closest('a[href]')?.getAttribute('href');
+    if (event.defaultPrevented || !href) return;
+    event.preventDefault();
+    document.getElementById('bridge-destination').textContent = href;
+  })`);
+  async function visit() {
+    const screen = await browser("snapshot");
+    const next = screen.split("\n").flatMap(line => {
+      const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
+      if (!control || line.includes("[disabled") || ["Back", "Refresh", "Retry", "Entire project", "Active sprints"].includes(control[1])) return [];
+      return [{name: control[1], ref: "@" + control[2]}];
+    }).find(control => !visited.has(control.ref));
+    if (!next) return;
+    visited.add(next.ref);
+    const article = articles(screen).find(card => card.actions.some(action => action.ref === next.ref))?.name;
+    await browser("eval", `(document.getElementById("bridge-destination") ??
+      document.body.appendChild(Object.assign(document.createElement("output"), {id:"bridge-destination"}))).textContent = ""`);
+    await browser("click", next.ref);
+    assert.equal(await jiraResults(browser), null, surface + " offered native Jira creation");
+    const destination = (await browser("get", "text", "#bridge-destination")).trim();
+    actions.push({ article, name: next.name, destination });
+    await visit();
+  }
+  await visit();
+  return actions;
+}
+
 function confirmationText() {
   const root = document.querySelector("main") ?? document.body;
   const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -175,7 +206,7 @@ async function assertCreatedIssue(product: (...args: string[]) => Promise<string
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {waitForReview: typeof waitForReview; assertReviewComparison: typeof assertReviewComparison; captureNextLoad: typeof captureNextLoad; capturedLoad: typeof capturedLoad; acknowledgment: typeof acknowledgment; regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {waitForReview: typeof waitForReview; assertReviewComparison: typeof assertReviewComparison; captureNextLoad: typeof captureNextLoad; capturedLoad: typeof capturedLoad; acknowledgment: typeof acknowledgment; regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -194,4 +225,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { waitForReview, assertReviewComparison, acknowledgment, captureNextLoad, capturedLoad, regionActions, warningAction, waitForSnapshot, openApp, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
+module.exports = { waitForReview, assertReviewComparison, acknowledgment, captureNextLoad, capturedLoad, regionActions, warningAction, waitForSnapshot, openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };

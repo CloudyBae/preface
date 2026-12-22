@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, articles, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, inspectEngineerActions, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -9,37 +9,6 @@ function controlName(element: Element) {
   const labels = element.getAttribute("aria-labelledby")?.trim().split(/\s+/);
   const referenced = labels?.map(id => document.getElementById(id)?.textContent).join(" ").trim();
   return referenced || (element.getAttribute("aria-label") ?? (element instanceof HTMLElement ? element.innerText.trim() : ""));
-}
-
-async function inspectEngineerActions(browser: Browser, surface: string) {
-  const actions: {article?: string; name: string; destination: string}[] = [];
-  const visited = new Set<string>();
-  await browser("eval", `window.addEventListener('click', event => {
-    const href = event.target.closest('a[href]')?.getAttribute('href');
-    if (event.defaultPrevented || !href) return;
-    event.preventDefault();
-    document.getElementById('bridge-destination').textContent = href;
-  })`);
-  async function visit() {
-    const screen = await browser("snapshot");
-    const next = screen.split("\n").flatMap(line => {
-      const control = line.match(/- (?:button|link|DisclosureTriangle|menuitem) "([^"]*)".*?\bref=(e\d+)/);
-      if (!control || line.includes("[disabled") || ["Refresh", "Entire project", "Active sprints"].includes(control[1])) return [];
-      return [{name: control[1], ref: "@" + control[2]}];
-    }).find(control => !visited.has(control.ref));
-    if (!next) return;
-    visited.add(next.ref);
-    const article = articles(screen).find(card => card.actions.some(action => action.ref === next.ref))?.name;
-    await browser("eval", `(document.getElementById("bridge-destination") ??
-      document.body.appendChild(Object.assign(document.createElement("output"), {id:"bridge-destination"}))).textContent = ""`);
-    await browser("click", next.ref);
-    assert.equal(await jiraResults(browser), null, surface + " offered native Jira creation");
-    const destination = (await browser("get", "text", "#bridge-destination")).trim();
-    actions.push({ article, name: next.name, destination });
-    await visit();
-  }
-  await visit();
-  return actions;
 }
 
 function commitmentFields(nameOf: typeof controlName, title: string, why: string) {

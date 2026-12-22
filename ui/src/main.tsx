@@ -346,19 +346,18 @@ function App() {
   }
   if (review)
     return (
-      <>
+      <SourceReview
+        review={review}
+        admin={admin}
+        busy={busy}
+        renderTicket={(key) => <Ticket k={key} />}
+        onOpen={() => router.open("/wiki/pages/viewpage.action?pageId=" + review.page)}
+        onRefresh={() => run()}
+        onBack={() => { inspect(null); fail(""); }}
+        onReview={() => run({ action: "review", id: review.id, version: review.source.version })}
+      >
         {alerts}
-        <SourceReview
-          review={review}
-          admin={admin}
-          busy={busy}
-          renderTicket={(key) => <Ticket k={key} />}
-          onOpen={() => router.open("/wiki/pages/viewpage.action?pageId=" + review.page)}
-          onRefresh={() => run()}
-          onBack={() => { inspect(null); fail(""); }}
-          onReview={() => run({ action: "review", id: review.id, version: review.source.version })}
-        />
-      </>
+      </SourceReview>
     );
   function card(x: Item) {
     return (
