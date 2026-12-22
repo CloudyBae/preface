@@ -5,11 +5,15 @@ const { openApp, assertCreatedIssue }: import("./support.cts").Tools = require("
 
 async function verifyProjectObjective(t: import("node:test").TestContext, workScope?: "project") {
   let foreignIssue = true;
+  let lookedUpCreatedIssue = false;
   const fixture = createForgeFixture({ requestJira: (path, options, fallback) => {
-    if (foreignIssue && path.includes("/issue/23?")) {
-      return { ok: true, status: 200, json: () => ({
-        id: "23", key: "OTHER-2", fields: { project: { id: "99" }, summary: "Another project", status: { name: "Open" } },
-      }) };
+    if (path.includes("/issue/23?")) {
+      lookedUpCreatedIssue = true;
+      if (foreignIssue) {
+        return { ok: true, status: 200, json: () => ({
+          id: "23", key: "OTHER-2", fields: { project: { id: "99" }, summary: "Another project", status: { name: "Open" } },
+        }) };
+      }
     }
     return fallback(path, options);
   } });
@@ -32,14 +36,18 @@ async function verifyProjectObjective(t: import("node:test").TestContext, workSc
   assert.deepEqual(await jiraResults(), [["23"]]);
   t.diagnostic("Initial scope: " + await assertCreatedIssue(product, "23", "DEMO-2"));
   const beforeRefusal = structuredClone(fixture.state);
+  lookedUpCreatedIssue = false;
   await product("find", "role", "button", "click", "--name", "Verify project");
   await product("wait", "[role=alert]");
+  assert.ok(lookedUpCreatedIssue, "Expected Jira to look up issue 23 before refusing the wrong project");
   assert.deepEqual(fixture.state, beforeRefusal);
   t.diagnostic("Scope after refusal: " + await assertCreatedIssue(product, "23", "DEMO-2"));
 
   foreignIssue = false;
+  lookedUpCreatedIssue = false;
   await product("find", "role", "button", "click", "--name", "Verify project");
   await product("wait", "--text", "Project context");
+  assert.ok(lookedUpCreatedIssue, "Expected Jira to look up issue 23 again on retry");
   assert.deepEqual(fixture.state.items[0].keys, []);
   assert.equal(fixture.state.items[0].workScope ?? "project", "project");
   assert.equal(fixture.state.items.filter((item) => item.id === "objective").length, 1);
