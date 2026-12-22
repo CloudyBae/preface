@@ -22,11 +22,13 @@ async function entryFor(title: string, issue?: {id: string}) {
 }
 async function assertDeniedUnchanged(target: ReturnType<typeof createForgeFixture>, payload: Record<string, unknown>, markers: string[], caller = "product") {
   const before = structuredClone(target.state);
+  const attempts = target.writeAttempts;
   const result = await target.call(payload, undefined, caller);
   assert.ok(result.error);
   const raw = JSON.stringify(result);
   for (const marker of markers) assert.ok(!raw.includes(marker));
   assert.deepEqual(target.state, before);
+  assert.equal(target.writeAttempts, attempts);
 }
 
 test("only authorized writes persist, and reviewing an obsolete page version leaves the warning pending", async () => {
@@ -76,8 +78,8 @@ test("writes refuse mutations after losing access to an old issue or page, inclu
     return fallback(path, options);
   } });
   const prior = { id: "stored-linked-commitment-48", revision: 4 };
-  const linkedMarkers = [prior.id, sample.title, sample.why, "DEMO-1", "55", "Example"];
-  linked.state = { revision: prior.revision, items: [{ ...sample, keys: ["DEMO-1"], id: prior.id, reviewed: 10 }] };
+  const linkedMarkers = [prior.id, sample.title, sample.why, "DEMO-3", "DEMO-1", "55", "Example"];
+  linked.state = { revision: prior.revision, items: [{ ...sample, keys: ["DEMO-3", "DEMO-1"], id: prior.id, reviewed: 10 }] };
   await assertDeniedUnchanged(linked, { ...prior, action: "save", item: { ...sample, keys: "", workScope: "project", title: "Detached" } }, linkedMarkers);
   await assertDeniedUnchanged(linked, { ...prior, action: "linkCreated", issueIds: ["23"] }, linkedMarkers);
   await assertDeniedUnchanged(linked, { ...prior, action: "review", version: 11 }, linkedMarkers);
@@ -96,9 +98,10 @@ test("writes refuse mutations after losing access to an old issue or page, inclu
 });
 
 test("cross-project issues are refused for link confirmation and replacement", async () => {
+  let secondProject = "99";
   const crossProject = createForgeFixture({ requestJira(path, options, fallback) {
     if (path.includes("/issue/90?")) return { ok: true, json: () => ({
-      key: "PRIVATE-7", fields: { project: { id: "99" }, summary: "Private commitment" },
+      key: "DEMO-7", fields: { project: { id: secondProject }, summary: "Private commitment" },
     }) };
     if (path.includes("/issue/91?")) return { ok: true, json: () => ({
       key: "DEMO-6", fields: { project: { id: "12" }, summary: "Authorized commitment" },
@@ -107,18 +110,18 @@ test("cross-project issues are refused for link confirmation and replacement", a
   } });
   const record = { ...sample, keys: [], page: "", id: "stored-cross-project-commitment-29", workScope: "unlinked" };
   crossProject.state = { revision: 3, items: [record] };
-  const markers = ["stored-cross-project-commitment-29", "PRIVATE-7", "Private commitment", "Release API", "Allow validation", "DEMO-1", "55", "Example"];
+  const markers = ["stored-cross-project-commitment-29", "DEMO-6", "DEMO-7", "Private commitment", "Release API", "Allow validation", "DEMO-1", "55", "Example"];
   await assertDeniedUnchanged(crossProject, { action: "linkCreated", id: record.id, issueIds: ["91", "90"], revision: 3 }, markers);
   await assertDeniedUnchanged(crossProject, { action: "save", id: record.id, revision: 3, item: { ...sample, keys: "90", page: "", workScope: "linked" } }, markers);
 
-  crossProject.state = { revision: 3, items: [record] };
-  assert.equal((await crossProject.call({ action: "linkCreated", id: record.id, issueIds: ["91"], revision: 3 })).saved, true);
+  secondProject = "12";
+  assert.equal((await crossProject.call({ action: "linkCreated", id: record.id, issueIds: ["91", "90"], revision: 3 })).saved, true);
   assert.equal(crossProject.state.revision, 4);
-  assert.deepEqual(crossProject.state.items[0].keys, ["DEMO-6"]);
+  assert.deepEqual(crossProject.state.items[0].keys.toSorted(), ["DEMO-6", "DEMO-7"]);
   crossProject.state = { revision: 3, items: [record] };
-  assert.equal((await crossProject.call({ action: "save", id: record.id, revision: 3, item: { ...sample, keys: "91", page: "", workScope: "linked" } })).saved, true);
+  assert.equal((await crossProject.call({ action: "save", id: record.id, revision: 3, item: { ...sample, keys: "90", page: "", workScope: "linked" } })).saved, true);
   assert.equal(crossProject.state.revision, 4);
-  assert.deepEqual(crossProject.state.items[0].keys, ["DEMO-6"]);
+  assert.deepEqual(crossProject.state.items[0].keys, ["DEMO-7"]);
 });
 
 test("unlinked commitments stay out of ticket results until Product confirms the issue", async () => {

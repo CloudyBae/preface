@@ -23,7 +23,7 @@ async function openSurface(browser: Browser, origin: string, route: string, read
 
 async function refresh(browser: Browser) {
   await browser("find", "role", "button", "click", "--name", "Refresh");
-  await browser("wait", "--load", "networkidle");
+  await browser("wait", "--text", "v11");
   const alert = await browser("find", "role", "region", "text", "--name", "Partner sign-off", "--exact");
   assert.match(alert, /Source updated.*Review needed/i);
   assert.match(alert, /\bv10\b.*\bv11\b/);
