@@ -118,3 +118,76 @@ test("A positive numeric project ID authorizes a same-project issue", async () =
   assert.equal(fixture.writeAttempts, 1);
   assert.deepEqual(fixture.state.items[0].keys, ["DEMO-3"]);
 });
+
+function lookupWithIssueId(requested: string, issue: { id: unknown; key: string }) {
+  return createForgeFixture({ requestJira(path, options, fallback) {
+    return path.includes(`/issue/${requested}?`) ? {
+      ok: true, status: 200, json: () => ({ ...issue, fields }),
+    } : fallback(path, options);
+  } });
+}
+
+test("A different issue ID rejects a numeric proposal without discarding the readable draft", async () => {
+  const fixture = lookupWithIssueId("21", { id: "23", key: "DEMO-2" });
+  const initial = structuredClone(fixture.state);
+  const result = await fixture.call({ ...save, item: { ...draft, keys: "21" } });
+  assert.ok(result.error?.trim());
+  assert.notEqual("accessRefused" in result && result.accessRefused, true);
+  assert.equal(result.saved, undefined);
+  assert.doesNotMatch(JSON.stringify(result), /DEMO-2|Private service diagnostic/iu);
+  assert.equal(fixture.writeAttempts, 0);
+  assert.deepEqual(fixture.state, initial);
+});
+
+test("A mismatched created issue can be retried with its verified moved key", async () => {
+  const issue: { id: string | number; key: string } = { id: "23", key: "DEMO-2" };
+  const fixture = lookupWithIssueId("21", issue);
+  fixture.state = { revision: 1, items: [{ ...draft, id: "decision", keys: [], workScope: "unlinked" }] };
+  const initial = structuredClone(fixture.state);
+  const confirm = { action: "linkCreated", id: "decision", revision: 1, issueIds: ["21"] };
+  const result = await fixture.call(confirm);
+  assert.ok(result.error?.trim());
+  assert.equal("retryLink" in result && result.retryLink, true);
+  assert.equal(result.saved, undefined);
+  assert.doesNotMatch(JSON.stringify(result), /DEMO-2|Private service diagnostic/iu);
+  assert.equal(fixture.writeAttempts, 0);
+  assert.deepEqual(fixture.state, initial);
+
+  issue.id = 21;
+  issue.key = "MOVED_TEAM-27";
+  assert.equal((await fixture.call(confirm)).saved, true);
+  assert.equal(fixture.writeAttempts, 1);
+  assert.equal(fixture.state.revision, 2);
+  assert.deepEqual(fixture.state.items[0].keys, [issue.key]);
+});
+
+test("An issue panel refuses to display context for a different numeric issue ID", async () => {
+  const fixture = lookupWithIssueId("21", { id: "23", key: "DEMO-2" });
+  fixture.state = { revision: 1, items: [{ ...draft, id: "decision", keys: ["DEMO-2"] }] };
+  const initial = structuredClone(fixture.state);
+  const result = await fixture.call({}, { id: "21" }, "engineer");
+  assert.ok(result.error?.trim());
+  assert.equal("accessRefused" in result && result.accessRefused, true);
+  assert.equal(result.items, undefined);
+  assert.doesNotMatch(JSON.stringify(result), /Example decision|Explain the rollout|DEMO-2|Private service diagnostic/iu);
+  assert.equal(fixture.writeAttempts, 0);
+  assert.deepEqual(fixture.state, initial);
+});
+
+for (const { label, id } of [
+  { label: "null", id: null },
+  { label: "an array", id: ["24"] },
+  { label: "a leading zero", id: "024" },
+  { label: "an unsafe integer", id: Number.MAX_SAFE_INTEGER + 1 },
+  { label: "an explicit undefined", id: undefined },
+]) {
+  test(`A key lookup refuses an issue whose supplied ID is ${label}`, async () => {
+    const fixture = lookupWithIssueId("DEMO-3", { id, key: "DEMO-3" });
+    const result = await fixture.call(save);
+    assert.ok(result.error?.trim());
+    assert.notEqual("accessRefused" in result && result.accessRefused, true);
+    assert.equal(result.saved, undefined);
+    assert.equal(fixture.writeAttempts, 0);
+    assert.deepEqual(fixture.state, { revision: 0, items: [] });
+  });
+}
