@@ -1,41 +1,58 @@
 # Preface
 
-Preface brings customer commitments, deadlines and their rationale into Jira. Product records a commitment and creates the issue. An engineer opens Preface from Jira to understand why the work matters. The MVP also requires Codex to retrieve the same authorized context from an issue key.
+**The business reason behind a Jira ticket, for the engineer and the coding agent working on it.**
 
-**Start with the [implementation plan](docs/plans/IMPLEMENTATION_PLAN.md)** for the next small work package, its dependencies and the evidence needed to finish it.
+[Try Preface as a judge](FOR-REVIEWERS.md) · [Connect Codex](docs/development.md#connect-a-coding-agent) · [How it works](docs/architecture.md) · [Codegeist entry](docs/devpost.md)
 
-| If you need to… | Open |
+> **Why ship the API on January 8 if the customer goes live on January 15?**
+>
+> Client A needs a full week to validate imports. A one-day delay takes a day away from testing.
+
+Product records that commitment once on the onboarding epic. Engineers see it alongside the work in their active sprints, even when a child ticket only says “Add external IDs.”
+
+![Preface in the active sprint. The API deadline and customer validation window appear next to the work, with a warning that the import requirements changed.](docs/images/sprint.png)
+
+## From a decision to the code
+
+| In Jira | What the team can do |
 | --- | --- |
-| Understand the MVP and its business rules | [Product requirements](PREFACE-PRD.md) and [coding-agent amendment](PREFACE-AI-CONTEXT.md) |
-| Verify the whole app and inspect remaining live checks | [Verifier commands](.agents/skills/verify-preface/SKILL.md) and [acceptance coverage](.agents/skills/verify-preface/features/README.md) |
-| Decide whether a feature is done | [Acceptance criteria](ACCEPTANCE_CRITERIA.md) |
-| Set up your Mac and run Preface | [Development setup](docs/SETUP.md) |
-| Understand the Forge resolver, storage and permissions | [Architecture](docs/ARCHITECTURE.md) |
-| Compare the UI with the drafts | [Design guide](docs/DESIGN.md), [five original mockups](mockups/index.html) and [interactive prototype](mockups/preface-prototype.html) |
-| Walk through the product as Product and Engineering | [Development demo](docs/DEMO.md) |
+| **Project page** | Product can share objectives, commitments, requirements, decisions and references. Link existing work or create an issue in Jira and confirm the link. |
+| **Issue panel** | Engineers can distinguish a requirement for this ticket from a decision inherited from its parent or a project-wide objective. |
+| **Source review** | When a linked Confluence page changes, compare the reviewed and current versions. Product decides whether to revise the requirement. |
 
-The Forge backend lives in `src/`, the Jira UI in `ui/src/`, and resolver tests in `tests/`. Use Bun 1.5.0 to install dependencies and run scripts. The resolver tests and the hosted Forge functions use Node 24. GitHub Actions runs these checks when a pull request is opened, reopened or updated.
+## Give your coding agent the same context
 
-```sh
-bun ci
-bun run lint
-bun run typecheck
-bun run agent-browser install
-bun run test
-```
+With [Preface connected](docs/development.md#connect-a-coding-agent), try asking Codex to plan the work for a ticket. For the example below, version 11 allowed missing IDs. Version 12 is awaiting review.
 
-`bun run test` runs all three suites. Install Chrome once per machine using the command above. The E2E suite builds the UI before opening it.
+<table>
+<tr>
+<td width="53%" valign="top">
+<img src="docs/images/source-review.gif" alt="An engineer refreshes the ticket, sees Confluence change from version 11 to 12 and opens Review.">
+</td>
+<td valign="top">
 
-| Command | What it checks |
-| --- | --- |
-| `bun run test:unit` | Context validation, direct and inherited relevance, and freshness rules. |
-| `bun run test:integration` | The Forge resolver’s public handler against in-memory Jira, Confluence and storage fixtures, including permission changes, confirmation retries, ticket relevance, sprint failures, and input limits. |
-| `bun run test:e2e` | Authoring, sprint filtering, issue handoff and source review in Chrome through the built React UI and the real resolver. The local fixture supplies the Forge bridge, Jira dialog and Atlassian services. |
+**A useful prompt**
 
-Personal-site installation, hosted permissions and Codex retrieval have separate live checks in the [development walkthrough](docs/DEMO.md).
+> Plan the implementation of TITLE-2. Check Preface for constraints and flag anything I should confirm before coding.
 
-The strict TypeScript check covers the resolver, React UI, tests, verifier, and prototype source. After editing the interactive mockup, run `bun run build:prototype` to regenerate the standalone HTML.
+**What to look for**
 
-Oxlint checks the resolver, UI, tests, verifier and prototype sources. Correctness, suspicious code and performance findings fail CI by default. Style, pedantic and experimental findings are advisory. The lint configuration lists legacy exceptions by file and keeps type-aware safety checks on TypeScript sources.
+- Protect the seven-day validation window.
+- Keep the v1 response format compatible.
+- Ask whether imports without an ID should still succeed.
 
-The [original handoff](docs/history/ORIGINAL_HANDOFF.md) and [research notes](docs/history/RESEARCH.md) preserve the project background. This Mac also holds previous plan revisions and their evidence in `docs/archived-plans/`. [Codegeist notes](docs/CODEGEIST.md) cover the contest separately.
+The read-only tool returns structured facts and source versions under the caller’s permissions. The coding agent uses those facts to propose a plan.
+
+</td>
+</tr>
+</table>
+
+*These captures show the built app running locally with fictional Jira and Confluence data.* [View the full issue panel](docs/images/issue.png) · [View the project page](docs/images/project.png)
+
+## Built on Forge
+
+[Codegeist 2026](https://codegeist2026.devpost.com/) · **Apps for Software Teams** · **Best app with Atlassian MCP**
+
+Preface uses TypeScript, React, Forge Custom UI and hosted key-value storage. The [Forge manifest](manifest.yml) exposes one `rovo:mcp` tool. The Jira panel and the tool share the same lookup and permission checks.
+
+[Local setup and tests](docs/development.md) · [Agent contract](docs/architecture.md#agent-contract) · [Privacy](docs/privacy.md) · [Support](https://github.com/CloudyBae/preface/issues)

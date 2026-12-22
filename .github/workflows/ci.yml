@@ -28,7 +28,6 @@ jobs:
       - run: bun ci
       - run: bun run lint --format unix
       - run: bun run typecheck
-      - run: bun run build:prototype --check
       - run: node .agents/skills/verify-preface/verify.mts check-map
       - name: Unit tests
         run: bun run test:unit

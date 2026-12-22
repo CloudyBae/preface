@@ -7,15 +7,16 @@ entry_point: Fresh Codex desktop or VS Code extension thread in a separate perso
 
 ## Sub-features
 
-- Required read-only retrieval, input contract and uncertainty rules. source: PREFACE-AI-CONTEXT.md#Applicability
+- Validate the request and caller before returning authorized facts. source: src/read-issue-context.ts#readIssueContext
+- Include scope, origin and source uncertainty in each result. source: src/read-issue-context.ts#projectEntry
 
 ## How to get to it (user POV)
 
-Use the personal test app and data from the [hosted Jira procedure](live-forge.md). Start outside any checkout containing the fixture, expected answer or PRD. Supply only the approved standing retrieval instruction and real key.
+Use the personal test app and data from the [hosted Jira procedure](live-forge.md). Start outside any checkout containing the fixture or expected answer. Supply only the approved standing retrieval instruction and real key.
 
 ## Driving it with Preface verification
 
-Preconditions: Use the private registration for the designated personal development installation. The public manifest has a placeholder. Follow the [setup guide](../../../../docs/SETUP.md) in a separate trusted workspace. Keep external exposure off initially. Preserve an engineer account that has never granted Preface access.
+Preconditions: Use the private registration for the designated personal development installation. The public manifest has a placeholder. Follow the [setup guide](../../../../docs/development.md#connect-a-coding-agent) in a separate trusted workspace. Keep external exposure off initially. Preserve an engineer account that has never granted Preface access.
 
 Run `.agents/skills/verify-preface/verify.mts drive live-agent` to identify the manual gate. Use Codex desktop by default. A real invocation from its VS Code extension also qualifies. Record the client and distinguish a call through the bundled client from an interaction with its graphical interface. Capture the build, role, discovered tool name, sanitized input and machine-readable result separately from generated prose. Compare trusted identities transiently. Retain only role labels and match results for those comparisons. Omit credentials, account IDs, installation IDs and protected source details.
 

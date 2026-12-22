@@ -20,7 +20,6 @@
     "ui/src/**/*",
     "tests/**/*",
     ".agents/skills/verify-preface/**/*",
-    "mockups/**/*.ts",
     "scripts/**/*.mts"
   ]
 }
