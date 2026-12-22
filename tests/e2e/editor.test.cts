@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { articleActions, openApp }: import("./support.cts").Tools = require("./support.cts");
 
 test("Product recovers a linked draft after validation failures without widening it", { timeout: 90000 }, async (t) => {
   const fixture = createForgeFixture();
@@ -40,20 +40,31 @@ test("Product recovers a linked draft after validation failures without widening
   await checkFailure(/404|not found|access|unavailable/i);
   await product("find", "label", "Jira keys or IDs, comma separated", "fill", "DEMO-2, DEMO-2");
   await product("find", "role", "button", "click", "--name", "Save context", "--exact");
-  await product("wait", "--text", "release.example");
+  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "Keep a full customer review window");
   await product("reload");
   await product("wait", "--text", "Keep a full customer review window");
   await product("find", "role", "button", "click", "--name", "Entire project", "--exact");
   editor = await product("snapshot");
   assert.match(editor, /Updated release validation/);
   assert.match(editor, /Keep a full customer review window/);
-  assert.match(editor, /release\.example/);
   assert.match(editor, /DEMO-2/);
-  assert.equal(fixture.state.items[0].title, "Updated release validation");
-  assert.equal(fixture.state.items[0].why, "Keep a full customer review window.");
-  assert.deepEqual(fixture.state.items[0].keys, ["DEMO-2"]);
-  assert.equal(fixture.state.items[0].workScope, "linked");
+  const correctedUrl = "https://release.example/review";
   assert.equal(fixture.state.items.length, 1);
+  assert.deepEqual(fixture.state.items[0].keys, ["DEMO-2"]);
+  const { id, type, status, date, owner } = before.items[0];
+  assert.partialDeepStrictEqual(fixture.state.items[0], {
+    id, type, status, date, owner, title: "Updated release validation", why: "Keep a full customer review window.",
+    workScope: "linked", url: correctedUrl,
+  });
+  const engineer = session("engineer");
+  await engineer("open", origin + "/?engineer&issue=DEMO-2");
+  await engineer("wait", "--text", "Keep a full customer review window");
+  const references = articleActions(await engineer("snapshot"), "Updated release validation");
+  const source = references.find(action => !/\bDEMO-2\b/.test(action.name));
+  assert.ok(source);
+  await engineer("click", source.ref);
+  assert.equal((await engineer("get", "text", "#bridge-destination")).trim(), correctedUrl);
   await product("find", "role", "button", "click", "--name", "Edit", "--exact");
   await product("find", "label", "Title", "fill", "Unsaved title");
   await product("find", "role", "button", "click", "--name", "Remove…", "--exact");
@@ -125,6 +136,6 @@ test("Product can widen a recovered unlinked objective after fixing invalid inpu
   await engineer("wait", "--load", "networkidle");
   await engineer("wait", "--text", title);
   const background = await engineer("find", "role", "article", "text", "--name", title, "--exact");
-  assert.match(background, /\bProject\b/);
+  assert.match(background.replace(title, "").replace(why, ""), /\bproject\b/i);
   assert.ok(background.includes(why));
 });
