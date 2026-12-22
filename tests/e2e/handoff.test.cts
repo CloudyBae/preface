@@ -125,7 +125,7 @@ test("Product can recover a pending issue link without exposing a stale title", 
   failAssociations = true;
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "--load", "networkidle");
-  await assertCreatedIssue(product, "23", "DEMO-2");
+  t.diagnostic("Indexing delay: " + await assertCreatedIssue(product, "23", "DEMO-2"));
   assert.deepEqual(fixture.state, before);
   indexing = false;
   if (!confirmAction.test(await product("snapshot"))) {
@@ -173,7 +173,7 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   fixture.failNextWrite = failure;
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "[role=alert]");
-  await assertCreatedIssue(product, "26", "DEMO-5");
+  t.diagnostic("Save failure: " + await assertCreatedIssue(product, "26", "DEMO-5"));
   assert.equal(fixture.state.revision, failure === "after" ? 3 : 2);
   const linkedAfterFailure = fixture.state.items.find((item) => item.title === "Retry-safe commitment");
   assert.ok(linkedAfterFailure);
@@ -247,6 +247,7 @@ test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, 
   fixture.failNextWrite = "before";
   await product("find", "role", "button", "click", "--name", "Confirm link");
   await product("wait", "[role=alert]");
+  t.diagnostic("Page-backed save failure: " + await assertCreatedIssue(product, "24", "DEMO-3"));
   fixture.sourceFailure = "server";
   await product("find", "role", "button", "click", "--name", "Refresh before retry");
   await product("wait", "--load", "networkidle");
