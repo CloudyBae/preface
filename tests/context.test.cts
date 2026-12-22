@@ -108,7 +108,7 @@ test("cross-project issues are refused for link confirmation and replacement", a
   const record = { ...sample, keys: [], page: "", id: "stored-cross-project-commitment-29", workScope: "unlinked" };
   crossProject.state = { revision: 3, items: [record] };
   const markers = ["stored-cross-project-commitment-29", "PRIVATE-7", "Private commitment", "Release API", "Allow validation", "DEMO-1", "55", "Example"];
-  await assertDeniedUnchanged(crossProject, { action: "linkCreated", id: record.id, issueIds: ["90"], revision: 3 }, markers);
+  await assertDeniedUnchanged(crossProject, { action: "linkCreated", id: record.id, issueIds: ["91", "90"], revision: 3 }, markers);
   await assertDeniedUnchanged(crossProject, { action: "save", id: record.id, revision: 3, item: { ...sample, keys: "90", page: "", workScope: "linked" } }, markers);
 
   crossProject.state = { revision: 3, items: [record] };
@@ -152,6 +152,21 @@ test("confirming a new issue preserves a legacy project-wide entry", async () =>
   assert.equal((await call({ action: "linkCreated", id: "objective", issueIds: ["23"], revision: 7 })).saved, true);
   assert.equal((await entryFor(sample.title, { id: "23" })).origin, "Project");
   assert.equal((await entryFor(sample.title, { id: "DEMO-1" })).origin, "Project");
+});
+
+test("confirming a created issue uses its originating project and rejects a foreign response", async () => {
+  const foreign = createForgeFixture({ projectId: "42", requestJira(path, options, fallback) {
+    if (path.includes("/issue/24?")) return { ok: true, status: 200, json: () => ({
+      id: "24", key: "OTHER-3", fields: { project: { id: "99" }, summary: "Foreign issue", status: { name: "Open" } },
+    }) };
+    return fallback(path, options);
+  } });
+  const item = { ...sample, title: "Unlinked delivery", keys: "", page: "", workScope: "unlinked" };
+  assert.equal((await foreign.call({ action: "save", revision: 0, item })).saved, true);
+  const before = structuredClone(foreign.state);
+  const rejected = await foreign.call({ action: "linkCreated", id: before.items[0].id, issueIds: ["24"], revision: before.revision });
+  assert.ok(rejected.error);
+  assert.deepEqual(foreign.state, before);
 });
 
 for (const failure of ["rejected", "malformed"] as const) {
