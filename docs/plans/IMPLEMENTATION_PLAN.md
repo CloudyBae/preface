@@ -26,24 +26,24 @@ Select a package by its prerequisites. Local implementation can finish before ho
 | [4. Find the customer deadline](#package-4-find-the-customer-deadline) | From Entire project, the engineer can identify which customer needs the earlier release, its date, rationale, source and known linked work. | Existing project view | None | None | Verified locally | Personal Jira · pending |
 | [5. Inherit the epic’s reason](#package-5-inherit-the-epics-reason) | One edit to an epic commitment changes the reason on both immediate children and leaves the unrelated logging ticket with project background only. | 1, 2 | None | None | Verified locally | Personal Jira · pending |
 | [6. Prefer a direct link](#package-6-prefer-a-direct-link) | An entry linked to both child and parent appears once on the child as direct. | 5 | None | None | Verified locally | Personal Jira · pending |
-| [7. Stop at the immediate parent](#package-7-stop-at-the-immediate-parent) | After reparenting a ticket, refresh shows only facts applicable through its new immediate parent. | 5 | None | None | Planned | Personal Jira · pending |
-| [8. Explain active work](#package-8-explain-active-work) | In Active sprints, an engineer sees why a visible task matters without unrelated future-client work. | 4, 5 | None | None | Planned | Personal Jira · pending |
-| [9. Recover from unavailable sprint data](#package-9-recover-from-unavailable-sprint-data) | When the sprint query fails or returns no work, the workspace opens Entire project with the correct explanation. | 8 | None | None | Planned | Personal Jira · pending |
-| [10. Disclose truncated sprint results](#package-10-disclose-truncated-sprint-results) | A capped sprint result identifies its list as partial before the reader relies on it. | 8 | None | None | Planned | Personal Jira · pending |
-| [11. Record work before a ticket exists](#package-11-record-work-before-a-ticket-exists) | Product saves a commitment as No work linked yet and finds it only in Entire project. | Existing scope support | None | None | Planned | Personal Jira · pending |
-| [12. Create and confirm the first issue](#package-12-create-and-confirm-the-first-issue) | Product opens Jira creation in the originating project with the expected safe summary and no seeded restricted value, then confirms the returned same-project issue as a direct association. | 11 | None | None | Planned | Personal Jira · pending |
-| [13. Cancel safely](#package-13-cancel-safely) | Canceling leaves Jira and Preface in the state appropriate to the point of cancellation. | 12 | None | None | Planned | Personal Jira · pending |
-| [14. Retry only the association](#package-14-retry-only-the-association) | Following delayed indexing or an ambiguous save response, retry links the existing issue exactly once. | 12 | None | None | Planned | Personal Jira · pending |
-| [15. Preserve project background](#package-15-preserve-project-background) | Creating from a project-wide objective preserves its applicability to both the new issue and the unrelated logging ticket. | 12 | None | None | Planned | Personal Jira · pending |
-| [16. Hand the ticket to Engineering](#package-16-hand-the-ticket-to-engineering) | Starting at the active board, the non-admin engineer reaches the newly created ticket’s rationale with no Preface create control; a direct attempt by that account to attach work is refused with identical stored state and revision. | 8, 12 | None | Second personal demo account for live proof | Planned | Personal Jira · pending |
-| [17. Refuse an unauthorized write](#package-17-refuse-an-unauthorized-write) | An attempted unauthorized mutation leaves the entry and project revision unchanged. | Existing resolver | None | None | Planned | Personal Jira · pending |
-| [18. Recover an invalid draft](#package-18-recover-an-invalid-draft) | Product can correct an invalid entry without losing the draft or broadening its applicability. | Existing editor | None | None | Planned | Personal Jira · pending |
-| [19. Protect a newer edit](#package-19-protect-a-newer-edit) | A stale save cannot replace another editor’s newer commitment. | Existing revision check | None | None | Planned | Personal Jira · pending |
-| [20. See a source warning](#package-20-see-a-source-warning) | A page version change puts a neutral review warning on the applicable project, sprint and ticket views. | 5; Confluence connection for live | None | None | Planned | Personal Jira + Confluence · pending |
-| [21. Acknowledge the exact version](#package-21-acknowledge-the-exact-version) | Only acknowledgment of the current accessible version advances that entry’s review baseline. | 20 | None | None | Planned | Personal Jira + Confluence · pending |
-| [22. Lose access while viewing](#package-22-lose-access-while-viewing) | After source permission is revoked or the connection is lost, refresh removes protected details from the response and open view, shows the appropriate unavailable state and preserves the stored review baseline. | 20 | None | None | Planned | Personal Jira + Confluence · pending |
-| [23. Create a review follow-up](#package-23-create-a-review-follow-up) | From source review in either the workspace or issue panel, Product can reach native creation while the review stays pending; an engineer with ordinary Jira Create Issues sees no Preface create path from either review surface. | 12, 20 | None | None | Planned | Personal Jira + Confluence · pending |
-| [24. Use the narrow issue panel](#package-24-use-the-narrow-issue-panel) | A keyboard-only user can finish the review interaction in the narrow Jira panel and return to the originating control. | 20, 21 | None | None | Planned | Personal Jira + Confluence · pending |
+| [7. Stop at the immediate parent](#package-7-stop-at-the-immediate-parent) | After reparenting a ticket, refresh shows only facts applicable through its new immediate parent. | 5 | None | None | Verified locally | Personal Jira · pending |
+| [8. Explain active work](#package-8-explain-active-work) | In Active sprints, an engineer sees why a visible task matters without unrelated future-client work. | 4, 5 | None | None | Verified locally | Personal Jira · pending |
+| [9. Recover from unavailable sprint data](#package-9-recover-from-unavailable-sprint-data) | When the sprint query fails or returns no work, the workspace opens Entire project with the correct explanation. | 8 | None | None | Verified locally | Personal Jira · pending |
+| [10. Disclose truncated sprint results](#package-10-disclose-truncated-sprint-results) | A capped sprint result identifies its list as partial before the reader relies on it. | 8 | None | None | Verified locally | Personal Jira · pending |
+| [11. Record work before a ticket exists](#package-11-record-work-before-a-ticket-exists) | Product saves a commitment as No work linked yet and finds it only in Entire project. | Existing scope support | None | None | Verified locally | Personal Jira · pending |
+| [12. Create and confirm the first issue](#package-12-create-and-confirm-the-first-issue) | Product opens Jira creation in the originating project with the expected safe summary and no seeded restricted value, then confirms the returned same-project issue as a direct association. | 11 | None | None | Verified locally | Personal Jira · pending |
+| [13. Cancel safely](#package-13-cancel-safely) | Canceling leaves Jira and Preface in the state appropriate to the point of cancellation. | 12 | None | None | Verified locally | Personal Jira · pending |
+| [14. Retry only the association](#package-14-retry-only-the-association) | Following delayed indexing or an ambiguous save response, retry links the existing issue exactly once. | 12 | None | None | Verified locally | Personal Jira · pending |
+| [15. Preserve project background](#package-15-preserve-project-background) | Creating from a project-wide objective preserves its applicability to both the new issue and the unrelated logging ticket. | 12 | None | None | Verified locally | Personal Jira · pending |
+| [16. Hand the ticket to Engineering](#package-16-hand-the-ticket-to-engineering) | Starting at the active board, the non-admin engineer reaches the newly created ticket’s rationale with no Preface create control; a direct attempt by that account to attach work is refused with identical stored state and revision. | 8, 12 | None | Second personal demo account for live proof | Verified locally | Personal Jira · pending |
+| [17. Refuse an unauthorized write](#package-17-refuse-an-unauthorized-write) | An attempted unauthorized mutation leaves the entry and project revision unchanged. | Existing resolver | None | None | Verified locally | Personal Jira · pending |
+| [18. Recover an invalid draft](#package-18-recover-an-invalid-draft) | Product can correct an invalid entry without losing the draft or broadening its applicability. | Existing editor | None | None | Verified locally | Personal Jira · pending |
+| [19. Protect a newer edit](#package-19-protect-a-newer-edit) | A stale save cannot replace another editor’s newer commitment. | Existing revision check | None | None | Verified locally | Personal Jira · pending |
+| [20. See a source warning](#package-20-see-a-source-warning) | A page version change puts a neutral review warning on the applicable project, sprint and ticket views. | 5; Confluence connection for live | None | None | Verified locally | Personal Jira + Confluence · pending |
+| [21. Acknowledge the exact version](#package-21-acknowledge-the-exact-version) | Only acknowledgment of the current accessible version advances that entry’s review baseline. | 20 | None | None | Verified locally | Personal Jira + Confluence · pending |
+| [22. Lose access while viewing](#package-22-lose-access-while-viewing) | After source permission is revoked or the connection is lost, refresh removes protected details from the response and open view, shows the appropriate unavailable state and preserves the stored review baseline. | 20 | None | None | Verified locally | Personal Jira + Confluence · pending |
+| [23. Create a review follow-up](#package-23-create-a-review-follow-up) | From source review in either the workspace or issue panel, Product can reach native creation while the review stays pending; an engineer with ordinary Jira Create Issues sees no Preface create path from either review surface. | 12, 20 | None | None | Verified locally | Personal Jira + Confluence · pending |
+| [24. Use the narrow issue panel](#package-24-use-the-narrow-issue-panel) | A keyboard-only user can finish the review interaction in the narrow Jira panel and return to the originating control. | 20, 21 | None | None | Verified locally | Personal Jira + Confluence · pending |
 | [25. Return one issue’s business reason](#package-25-return-one-issues-business-reason) | Through the action entry point, a valid issue-key read returns only the caller’s authorized structured facts and origins, and the success, partial and denied variants perform zero mutations to storage, review state, permissions, Jira or Confluence. | 5 | None | None | Verified locally | Local action-entry tests only |
 | [26. Retrieve a Preface-only fact from VS Code](#package-26-retrieve-a-preface-only-fact-from-vs-code) | With exposure off the tool is absent and unreachable. On first enablement the engineer’s real call without prior Preface app consent is refused with zero facts. After consent, controlled calls under Product and Engineering match their expected trusted caller, installation and different authorized fixture results. From a fresh VS Code thread the engineer then retrieves the private marker for Product’s confirmed issue. | 12, 25 and local checkpoints of 31, 32 and 33; authorized personal Jira installation for live proof | None | Engineer’s personal OAuth and tool consent | Planned | Codex in VS Code · pending |
 | [27. See Product’s latest edit](#package-27-see-products-latest-edit) | After Product replaces only the private fixture marker in Preface, a fresh isolated engineer thread returns the replacement and excludes the original marker in the raw tool result for the same key; both independently recorded calls meet the live evidence protocol. | 26 | None | None | Planned | Codex in VS Code · pending |
@@ -394,7 +394,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 53d2894aaf32. Hosted qualification remains open.
 
 </details>
 
@@ -441,7 +441,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 249d800f6674. Hosted qualification remains open.
 
 </details>
 
@@ -488,7 +488,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 02a193017dea. Hosted qualification remains open.
 
 </details>
 
@@ -535,7 +535,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate d130168a5707. Hosted qualification remains open.
 
 </details>
 
@@ -582,7 +582,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate e3d9fb9fe2f3. Hosted qualification remains open.
 
 </details>
 
@@ -630,7 +630,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate b4a73dd1de7d. Hosted qualification remains open.
 
 </details>
 
@@ -677,7 +677,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 9a7b308ff318. Hosted qualification remains open.
 
 </details>
 
@@ -724,7 +724,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 1a8d33008a30. Hosted qualification remains open.
 
 </details>
 
@@ -771,7 +771,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 2f0e8d7cabcb. Hosted qualification remains open.
 
 </details>
 
@@ -818,7 +818,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 71ea4c193cad. Hosted qualification remains open.
 
 </details>
 
@@ -865,7 +865,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate f84f69d3bff7. Hosted qualification remains open.
 
 </details>
 
@@ -912,7 +912,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 33726e370ac1. Hosted qualification remains open.
 
 </details>
 
@@ -959,7 +959,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 6ac4a5c560e1. Hosted qualification remains open.
 
 </details>
 
@@ -1006,7 +1006,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 024e274d9f91. Hosted qualification remains open.
 
 </details>
 
@@ -1053,7 +1053,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 45baff2b95d9. Hosted qualification remains open.
 
 </details>
 
@@ -1100,7 +1100,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 5eed790b8ba4. Hosted qualification remains open.
 
 </details>
 
@@ -1147,7 +1147,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate f745ca233ac7. Hosted qualification remains open.
 
 </details>
 
@@ -1194,7 +1194,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** Unstarted on this revision. See Integration And Review for evidence recording.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 4ee441a00948. Hosted qualification remains open.
 
 </details>
 
@@ -1242,7 +1242,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate fe4d66fe8f44.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 62de38b6b760.
 
 </details>
 
@@ -1578,7 +1578,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 10c413c21bf9. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate bad8e2b7d496. Hosted qualification remains open.
 
 </details>
 
@@ -1625,7 +1625,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate b752f950c784. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate db5cc795ecb4. Hosted qualification remains open.
 
 </details>
 
