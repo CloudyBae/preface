@@ -54,6 +54,7 @@ function createForgeFixture(overrides: {requestJira?: Override; sprintKeys?: str
       return ok({ permissions: {
         BROWSE_PROJECTS: { havePermission: fixture.browse },
         ADMINISTER_PROJECTS: { havePermission: fixture.admin && caller.getStore() === "product" },
+        CREATE_ISSUES: { havePermission: true },
       } });
     }
     if (path.includes("/search/jql")) {

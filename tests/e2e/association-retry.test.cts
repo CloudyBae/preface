@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, articleActions, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, waitForSnapshot, articles, articleActions, assertCreatedIssue, jiraResults }: import("./support.cts").Tools = require("./support.cts");
 
 const confirmAction = /button "(?:Confirm link|Verify project)"(?![^\n]*disabled)/;
 
@@ -50,7 +50,7 @@ test("Product can recover a pending issue link without exposing a stale title", 
   indexing = true;
   failAssociations = true;
   await product("find", "role", "button", "click", "--name", "Confirm link");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "[role=alert]");
   t.diagnostic("Indexing delay: " + await assertCreatedIssue(product, "23", "DEMO-2"));
   assert.deepEqual(fixture.state, before);
   indexing = false;
@@ -118,7 +118,7 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   if (failure === "before") {
     permissionOutage = true;
     await product("find", "role", "button", "click", "--name", "Refresh before retry");
-    await product("wait", "--load", "networkidle");
+    await product("wait", "[role=alert]");
     const unavailable = await product("snapshot");
     assert.doesNotMatch(unavailable, /Retry-safe commitment/);
     assert.doesNotMatch(unavailable, confirmAction);
@@ -127,16 +127,16 @@ async function retryAmbiguousAssociation(t: import("node:test").TestContext, fai
   } else if (!confirmAction.test(await product("snapshot"))) {
     await product("find", "role", "button", "click", "--name", "Refresh before retry");
   }
-  await product("wait", "--load", "networkidle");
+  await product("wait", "--text", "Retry-safe commitment");
   await assertCreatedIssue(product, "26", "DEMO-5");
   const revisionBeforeRetry = fixture.state.revision;
   await product("find", "role", "button", "click", "--name", "Confirm link");
-  await product("wait", "--load", "networkidle");
-  const project = await product("snapshot");
+  await waitForSnapshot(product, page => !/Confirm new issue link/.test(page) &&
+    articles(page).some(card => card.name === "Retry-safe commitment" &&
+      card.actions.some(action => /\bDEMO-5\b/.test(action.name))),
+  "The saved commitment must offer its Jira issue after confirmation closes");
   assert.equal(fixture.state.revision, revisionBeforeRetry + (failure === "before" ? 1 : 0));
   assert.equal(fixture.writeAttempts - writesBeforeRetry, failure === "before" ? 1 : 0);
-  assert.doesNotMatch(project, /Confirm new issue link/);
-  assert.ok(articleActions(project, "Retry-safe commitment").some(action => /\bDEMO-5\b/.test(action.name)));
   assert.deepEqual(await jiraResults(product), [["26"]]);
   const separateAfterRetry = fixture.state.items.find((item) => item.id === separate.id);
   assert.deepEqual(separateAfterRetry, separateBeforeRetry);
@@ -176,8 +176,9 @@ test("Product uses a neutral summary for page-backed work", { timeout: 90000 }, 
   t.diagnostic("Page-backed save failure: " + await assertCreatedIssue(product, "24", "DEMO-3"));
   fixture.sourceFailure = "server";
   await product("find", "role", "button", "click", "--name", "Refresh before retry");
-  await product("wait", "--load", "networkidle");
-  const unavailable = await product("snapshot");
+  const unavailable = await waitForSnapshot(product,
+    page => /button "\s*Refresh before retry\s*"(?![^\n]*disabled)/.test(page),
+    "Product can retry once the source check finishes");
   await assertCreatedIssue(product, "24", "DEMO-3");
   assert.doesNotMatch(unavailable, /Restricted renewal rationale|private customer exception|\bExample\b|87461|Create Jira issue/i);
   assert.doesNotMatch(unavailable, confirmAction);
