@@ -19,6 +19,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Follow work and evidence links. source: ui/src/main.tsx#Ticket
 - Inspect accessible source metadata and its review status. source: ui/src/main.tsx#Source
 - Review a newer page version on relevant project, sprint and issue views. source: ui/src/main.tsx#App
+- Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
 
 ## How to get to it (user POV)
@@ -58,6 +59,12 @@ Save a newer version of the same commitment after opening the editor. Submit the
 Change only the accessible Confluence version. In Entire project, Active sprints and the child issue, check that the warning identifies the saved entry and both versions. The authored explanation must stay unchanged. Inspect explicitly linked work, distinguish the inherited child and close without acknowledging. Check that unrelated work has no warning for this entry.
 
 Use two entries with the same page and different reviewed versions. Cancel a review, then change only the owner. Neither action should advance either baseline. Publish another version before acknowledging. Expect a stale review warning and no change. Reload the current version, acknowledge it and reopen both issues as an engineer. Only the chosen entry should show the new version as reviewed.
+
+When Jira returns an active sprint after falling back to Entire project, refresh an open review. Keep it open if its entry still applies. If the sprint excludes that entry, switch back to Entire project and verify the warning appears without reopening the review.
+
+After acknowledging a version, interrupt the next workspace read. Confirm the new baseline was saved and the failed read shows Retry without the previous source details.
+
+Open the review from Entire project and from a ticket. Revoke page access or interrupt the page lookup, then refresh within the review. Check that the protected details disappear from the response and screen. Other reasons should remain visible. Restore access and refresh. The update should still need review, with the original baseline and no review open.
 
 ## Gotchas
 

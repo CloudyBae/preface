@@ -92,6 +92,8 @@ async function rejectStaleAndRefresh(product: Browser, fixture: ReturnType<typeo
   assert.match(result, /- alert\b/);
   const staleAlert = await product("find", "role", "alert", "text");
   assert.match(staleAlert, /refresh|reload/i);
+  const reviewText = await product("find", "role", "main", "text");
+  assert.ok(reviewText.includes(staleAlert.trim()), "The review landmark must include the recovery instruction");
   await click(product, "Back", true);
   await click(product, "Refresh", true);
   await product("wait", "--text", "v13");
