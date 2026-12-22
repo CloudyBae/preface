@@ -11,7 +11,7 @@ entry_point: Jira project page or issue panel invoking workspace
 - Read the issue as the caller, verify its project and take the immediate parent from Jira. source: src/index.ts#resolveWorkContext
 - After loading stored entries, check every applicable issue link for visibility. source: src/index.ts#execute
 - Determine direct, parent or project relevance. source: src/rules.ts#relation
-- Compare reviewed and current versions. source: src/rules.ts#freshness
+- Compare reviewed and current versions only when both are valid. A missing baseline cannot confirm a change. source: src/rules.ts#freshness
 - Separate failed page reads from denied access and omit protected details in both cases. source: src/index.ts#source
 - Keep entries whose links all appear on a valid first page, mark the search partial and withhold entries with any unverified link. Reject malformed responses. source: src/index.ts#execute
 - Compare 49, 50 and 51 issues, with and without continuation. Reject inconsistent page markers. source: src/index.ts#hasMoreIssues
