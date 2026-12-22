@@ -25,7 +25,7 @@ entry_point: Jira project > Preface and Jira issue > Business context
 - Refresh an open review after losing access to the page. source: ui/src/source-review.tsx#SourceReview
 - Recover safely when access changes before a save, removal or acknowledgment. source: ui/src/main.tsx#App
 - Recheck permissions after a review conflict on either screen. source: ui/src/workspace-request.ts#loadWorkspace
-- Refuse malformed workspaces and ambiguous save acknowledgments. source: ui/src/workspace-response.mts#decodeWorkspaceResponse
+- Refuse malformed workspaces and ambiguous save acknowledgments. source: ui/src/workspace-request.ts#workspaceRequest
 - Recover from an interrupted change without repeating it. source: ui/src/workspace-request.ts#changeWorkspace
 - Keep a rejected draft only while the caller retains project access and access to the original entry, if any. source: src/index.ts#recheckEditAccess
 - Keep reading independent commitments when a source fails. source: ui/src/main.tsx#App
