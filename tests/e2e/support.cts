@@ -93,6 +93,17 @@ function warningAction(snapshot: string, title: string) {
   return regionActions(snapshot, title).find(action => !action.disabled);
 }
 
+function acknowledgment(snapshot: string, version: number) {
+  for (const line of snapshot.split("\n")) {
+    const button = line.match(/- button "([^"]+)".*?\bref=(e\d+)/);
+    if (!button || /\bdisabled\b/.test(line.slice(line.lastIndexOf('"') + 1))) continue;
+    const label = button[1];
+    if (/^(?:acknowledge|confirm|mark|accept|review)\b/i.test(label) && !/review needed/i.test(label) &&
+      label.match(/\bv\d+\b/i)?.[0].toLowerCase() === "v" + version) return "@" + button[2];
+  }
+  return undefined;
+}
+
 function articleActions(snapshot: string, title: string) {
   const article = articles(snapshot).find(card => card.name === title);
   if (!article) throw new Error("Missing article for " + title);
@@ -164,7 +175,7 @@ async function assertCreatedIssue(product: (...args: string[]) => Promise<string
 }
 
 const backgroundOnly = /\bstatus "Project background only"/;
-export type Tools = {regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
+export type Tools = {acknowledgment: typeof acknowledgment; regionActions: typeof regionActions; warningAction: typeof warningAction; waitForSnapshot: typeof waitForSnapshot; inspectEngineerActions: typeof inspectEngineerActions; jiraResults: typeof jiraResults; assertCreatedIssue: typeof assertCreatedIssue; articles: typeof articles; articleActions: typeof articleActions; openApp: typeof openApp; backgroundOnly: RegExp};
 async function openApp(t: import("node:test").TestContext, fixture: import("../support/forge.cts").ForgeFixture) {
   const server = await serveApp(fixture);
   const address = server.address();
@@ -183,4 +194,4 @@ async function openApp(t: import("node:test").TestContext, fixture: import("../s
   return { session, origin };
 }
 
-module.exports = { regionActions, warningAction, waitForSnapshot, openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
+module.exports = { acknowledgment, regionActions, warningAction, waitForSnapshot, openApp, inspectEngineerActions, backgroundOnly, articles, articleActions, assertCreatedIssue, jiraResults };
