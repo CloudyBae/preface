@@ -146,7 +146,8 @@ async function execute({ context, payload = {} }: WorkspaceRequest) {
   if ((projectContext !== undefined || !focus) && (!expectedProject || !/^\d+$/.test(expectedProject)))
     return accessRefusal("Open this app in a Jira project.");
   const current = focus ? await resolveWorkContext(focus, expectedProject).catch(() => undefined) : null;
-  if (current === undefined) return accessRefusal("Issue access could not be verified.");
+  if (current === undefined || (focus && ISSUE_KEY.test(focus) && current?.key !== focus))
+    return accessRefusal("Issue access could not be verified.");
   const project = current?.project ?? expectedProject;
   if (!project || !/^\d+$/.test(project)) return accessRefusal("Open this app in a Jira project.");
   const permissions = await projectPermissions(project);

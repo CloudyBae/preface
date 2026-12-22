@@ -145,6 +145,7 @@ test("a different issue returned by Jira cannot supply another key's business fa
   fixture.state = { revision: 4, items: [record] };
   const result = await fixture.action({ issue_key: "DEMO-7" }, trusted);
   assert.deepEqual(result, { lookup: "unavailable", entries: [] });
+  assert.ok(!fixture.operations.some(operation => operation.kind === "storage-get" || operation.kind === "confluence"));
   assertReadOnly(fixture.operations);
 });
 

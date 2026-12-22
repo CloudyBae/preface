@@ -40,7 +40,7 @@ Record correct answers, time to correct answer, page switches, missed edits, que
 
 ## Coding-agent retrieval acceptance
 
-The [official amendment](PREFACE-AI-CONTEXT.md) adds P0-11 to the existing MVP. Each case below is open. Record the app installation and environment, caller role, actual client-visible tool name and sanitized evidence. Keep the invocation trace separate from the answer.
+The [official amendment](PREFACE-AI-CONTEXT.md) adds P0-11 to the existing MVP. The [hosted observations](#hosted-codex-observations) cover part of the checklist. Record the app installation and environment, caller role, actual client-visible tool name and sanitized evidence. Keep the invocation trace separate from the answer.
 
 - [ ] **AT15 · Real Codex client**. Discover and invoke in a fresh Codex desktop or VS Code extension thread outside the fixture docs. Record the discovered name and sanitized call. A unique Preface-only reason and its later edit must appear on separate calls for the same real key without editing Jira or pasting context.
 - [ ] **AT16 · Relevance parity**. Compare the issue panel and raw tool result as the same caller for child, sibling, unrelated issue and grandchild. Check direct precedence, one-hop inheritance, deduplication, project background and unrelated-client exclusion.
@@ -50,9 +50,15 @@ The [official amendment](PREFACE-AI-CONTEXT.md) adds P0-11 to the existing MVP. 
 - [ ] **AT20 · Failure states**. Observe authorized empty, background only, incomplete dependency lookups and failed client connection separately. The agent must report uncertainty without inventing constraints or implying none exist.
 - [ ] **AT21 · Developer outcome**. Give the real key and the approved standing retrieval instruction only. Capture tool invocation separately from the agent answer. Require the date rationale, a v1 regression test, and a precise unresolved optional-versus-required question before implementation.
 
+## Hosted Codex observations
+
+On the personal Forge development installation, a non-admin engineer used the client bundled with Codex desktop 0.179.0. With the tunnel off on DEV 2.19.0, the tool `get_work_context_development` took only `issue_key`. Two reads of the same fictional issue each returned seven entries, including two direct, four inherited and one project entry. The direct reason matched Jira. The result flagged a source for review. A nonexistent key returned `unavailable` with no entries.
+
+In a fresh thread, a standing instruction triggered the read from the issue key. The implementation plan explained the seven-day validation window, proposed a v1 regression test and asked Product whether external IDs were optional or required. The visible desktop interaction, a marker edit, independent first-use consent and a second installation remain unverified.
+
 ## Local verification
 
-Each row records a locally verified outcome with fictional services. The candidate is the first 12 characters of the verifier’s copied source digest. Use the linked tests at that revision to reproduce it. The hosted checklist above stays open until someone observes the installed app.
+Each row records a locally verified outcome with fictional services. The candidate is the first 12 characters of the verifier’s copied source digest. Use the linked tests at that revision to reproduce it. Local results alone do not close hosted checks.
 
 | Candidate | Role | Observation | Evidence |
 |---|---|---|---|
@@ -91,3 +97,4 @@ Each row records a locally verified outcome with fictional services. The candida
 | bae78d446ced | Product and engineer | A simulated missing grant, restricted issue and missing issue returned no facts. Jira revocation preserved the engineer’s other project and Product’s view. Page denial removed only the protected fact. All facts returned with access. A privileged test credential worked separately and remained unused. | [Caller access](tests/agent-access.test.cts) |
 | 1106bcf06082 | Engineer | Empty results and project background remained distinct. When a page or association query failed, independent facts survived with partial status. A storage failure after successful Jira checks and a Jira outage both returned unavailable. Recovery restored the same ticket facts. | [Retrieval states](tests/agent-availability.test.cts) |
 | d7148d7907ea | Developer | Forge lint accepted the MCP manifest. The bundled action returned no facts without a caller and installation. The simulated Forge request returned the same authorized facts as a bare key. Untrusted identity fields and mismatched installations triggered no reads. Live qualification remains open. | [Setup](docs/SETUP.md), [live checks](.agents/skills/verify-preface/features/live-agent.md) |
+| b69c968808bc | Engineer | When Jira returned another issue key, the action returned no facts without reading storage or Confluence. A matching issue still returned its authorized reasons. The read-only check detected a deletion attempt in a deliberately broken copy. | [Issue action](tests/agent.test.cts) |

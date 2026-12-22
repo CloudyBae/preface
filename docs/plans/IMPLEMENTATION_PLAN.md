@@ -1291,7 +1291,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate d7148d7907ea. Local checks cover the hosted request shape and refusal before reads. For this and subsequent client checks the owner selected Codex desktop. The VS Code extension remains an alternative. The Product client retrieved seven entries, including the exact direct reason observed independently in Jira. The engineer call failed validation. The engineer’s successful read and the marker change still need evidence.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate d7148d7907ea. Local checks cover the hosted request shape and refusal before reads. For this and subsequent client checks the owner selected Codex desktop. The VS Code extension remains an alternative. The Product client retrieved seven entries, including the exact direct reason observed independently in Jira. The [non-admin engineer read the issue twice](../../ACCEPTANCE_CRITERIA.md#hosted-codex-observations) through the Codex desktop client on DEV 2.19.0. First-use consent, differing role entitlements and the marker change still need hosted evidence.
 
 </details>
 

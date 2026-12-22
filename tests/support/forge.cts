@@ -103,6 +103,10 @@ function createForgeFixture(overrides: FixtureOptions = {}) {
       if (!value && key !== "brief:" + project) throw new Error("Unexpected storage key: " + key);
       return structuredClone(value);
     },
+    delete(key: string) {
+      operations.push({ kind: "storage-delete", path: key });
+      throw new Error("Unexpected storage deletion");
+    },
     set(key: string, value: State) {
       operations.push({ kind: "storage-set", path: key });
       if (key !== "brief:" + project && !stored.has(`${installationId}:${key}`)) throw new Error("Unexpected storage key: " + key);
