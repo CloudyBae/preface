@@ -11,7 +11,7 @@
 - **Takes over:** None.
 - **Owner:** Preface repository. The package implementer owns its vertical slice; the maintainer owns integration and release evidence.
 - **Status:** Implementation in progress. The [acceptance checklist](../../ACCEPTANCE_CRITERIA.md#local-verification) records local results separately from hosted qualification.
-- **Hosted progress:** The registered development app runs on the personal Jira site. The owner saw sprint work in Preface, the issue panel and **Add context** after receiving the project administrator role. Hosted editing, the second-account walkthrough, Confluence checks and a real Codex read in VS Code still need evidence.
+- **Hosted progress:** The owner’s personal Jira screenshots show sprint work in Preface and the issue panel. The owner also reported seeing **Add context**. Hosted editing, the second-account walkthrough, Confluence checks and a real Codex read in VS Code still need evidence.
 - **Authority:** The owner approved implementation and one PR per verified package. Use fictional personal data. Exclude paid services, overage consent and production deployment.
 
 ## Package Order
@@ -771,7 +771,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 4126b881cb6d. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 907c0e056389. Hosted qualification remains open.
 
 </details>
 
@@ -818,7 +818,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 0bc96325cc8e. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate c2ab73cd5935. Hosted qualification remains open.
 
 </details>
 
@@ -865,7 +865,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 1337a3dcc102. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 13fddbdd6eea. Hosted qualification remains open.
 
 </details>
 
@@ -912,7 +912,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate a5fb4d993886. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate c4b6d8797689. Hosted qualification remains open.
 
 </details>
 
@@ -959,7 +959,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate fce1234b4d87. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 0f9a3d8e9778. Hosted qualification remains open.
 
 </details>
 
@@ -1006,7 +1006,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 0622e428d094. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate e1e534d272f2. Hosted qualification remains open.
 
 </details>
 
@@ -1053,7 +1053,7 @@ Select a package by its prerequisites. Local implementation can finish before ho
 
 **Escalate when:** The observed behavior would require a broader permission, changed product rule or new infrastructure.
 
-**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate 9b671b148948. Hosted qualification remains open.
+**Execution record:** [Local verification](../../ACCEPTANCE_CRITERIA.md#local-verification) recorded for candidate cfc225d722c1. Hosted qualification remains open.
 
 </details>
 

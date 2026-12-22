@@ -24,7 +24,7 @@ test("Product keeps a stale draft available while reconciling a newer saved comm
   } })).saved, true);
   const otherEditor = structuredClone(fixture.state);
   await product("find", "role", "button", "click", "--name", "Save context");
-  await product("wait", "--load", "networkidle");
+  await product("wait", "[role=alert]");
   assert.deepEqual(fixture.state, otherEditor);
   const staleForm = await product("snapshot");
   const feedback = await product("find", "role", "alert", "text");
