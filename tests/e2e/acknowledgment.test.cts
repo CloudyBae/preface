@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
+const { warningAction, openApp, waitForSnapshot }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -26,7 +26,9 @@ async function openSurface(browser: Browser, origin: string, route: string, read
 }
 
 async function reviewCurrent(browser: Browser, version: number) {
-  await click(browser, "Review");
+  const action = warningAction(await browser("snapshot"), "Partner sign-off");
+  assert.ok(action);
+  await browser("click", action.ref);
   await browser("wait", "--text", "Mark v" + version);
 }
 

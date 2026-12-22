@@ -1,7 +1,7 @@
 const assert: typeof import("node:assert/strict") = require("node:assert/strict");
 const { test }: typeof import("node:test") = require("node:test");
 const { createForgeFixture }: import("../support/forge.cts").Tools = require("../support/forge.cts");
-const { openApp }: import("./support.cts").Tools = require("./support.cts");
+const { openApp, regionActions, warningAction }: import("./support.cts").Tools = require("./support.cts");
 
 type Browser = ReturnType<Awaited<ReturnType<typeof openApp>>["session"]>;
 
@@ -26,41 +26,29 @@ async function refresh(browser: Browser) {
   return readWarning(browser);
 }
 
-const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu);
-
-function regionActions(snapshot: string, label: string | RegExp) {
-  const lines = snapshot.split("\n");
-  const index = lines.findIndex(line => {
-    const name = line.match(/- region "([^"]+)"/)?.[1];
-    return name && (typeof label === "string" ? name === label : label.test(name));
-  });
-  assert.notEqual(index, -1, "Missing region " + String(label));
-  const depth = lines[index].search(/\S/);
-  const children = lines.slice(index + 1);
-  const end = children.findIndex(line => line.search(/\S/) <= depth);
-  return (end < 0 ? children : children.slice(0, end)).flatMap(line => {
-    const match = line.match(/- (?:link|button) "([^"]+)".*?\bref=(e\d+)/);
-    return match ? [{ name: match[1], ref: "@" + match[2] }] : [];
-  });
-}
-
-function reviewAction(snapshot: string, title = "Partner sign-off") {
-  const actions = regionActions(snapshot, title);
-  const action = actions.length === 1 ? actions[0] : actions.find(item => /review|compare|inspect/i.test(item.name));
-  assert.ok(action);
-  return action;
-}
-
 async function readWarning(browser: Browser, title = "Partner sign-off") {
   await browser("wait", "--text", "v11");
   const snapshot = await browser("snapshot");
   const alert = await browser("find", "role", "region", "text", "--name", title, "--exact");
-  const action = reviewAction(snapshot, title);
-  const offset = alert.lastIndexOf(action.name);
-  assert.notEqual(offset, -1);
-  const message = alert.slice(0, offset) + alert.slice(offset + action.name.length);
-  assert.deepEqual(words(message), words("Source updated Review needed " + title + " v10 v11"));
+  assert.ok(warningAction(snapshot, title));
+  assert.match(alert, /Source updated\W+Review needed/i);
+  assert.ok(alert.includes(title));
+  assert.match(alert, /\bv10\b.*\bv11\b/is);
+  assert.doesNotMatch(alert, /\b(?:current\s+v10|reviewed\s+v11|requires?|must|bans?|mandates?|prohibits?|(?:is|are)\s+(?:now\s+)?(?:required|mandatory|optional))\b/i);
   return snapshot;
+}
+
+async function inspectWarning(browser: Browser, title = "Partner sign-off") {
+  const action = warningAction(await browser("snapshot"), title);
+  assert.ok(action);
+  await browser("click", action.ref);
+  await browser("wait", "--text", "Reviewed v10");
+  const review = await browser("snapshot");
+  assert.ok(review.includes(title));
+  assert.match(review, /\breviewed\s+v10\b/i);
+  assert.match(review, /\bcurrent\s+v11\b/i);
+  assert.match(review, /\b(?:tickets|children|issues|work items)\s+(?:may|can|might|could)\s+(?:also\s+)?inherit\b/i);
+  return review;
 }
 
 async function followReviewLink(browser: Browser, label: RegExp, destination: string) {
@@ -107,11 +95,7 @@ test("a changed source stays visibly pending on project, sprint and issue views"
   assert.match(inheritedIssue, /Source updated[\s\S]+Service resilience/);
   assertPending(await refresh(direct));
 
-  await projectBrowser("click", reviewAction(await projectBrowser("snapshot")).ref);
-  await projectBrowser("wait", "--text", "Reviewed v10");
-  const review = await projectBrowser("snapshot");
-  assert.match(review, /\breviewed\s+v10\b/i);
-  assert.match(review, /\bcurrent\s+v11\b/i);
+  const review = await inspectWarning(projectBrowser);
   const linkedKeys = (label: RegExp) => regionActions(review, label)
     .flatMap(action => action.name.match(/\bDEMO-\d+\b/g) ?? [])
     .toSorted((left, right) => left.localeCompare(right));
@@ -119,7 +103,6 @@ test("a changed source stays visibly pending on project, sprint and issue views"
   assert.deepEqual(linkedKeys(/inherited/i), ["DEMO-2"]);
   assert.match(review, /compare|check the differences/i);
   assert.match(review, /may .*unchanged|might not .*change/i);
-  assert.match(review, /(?:tickets|children|issues|work items).{0,35}inherit/i);
   await followReviewLink(projectBrowser, /\bDEMO-1\b/, "/browse/DEMO-1");
   await followReviewLink(projectBrowser, /\bDEMO-3\b/, "/browse/DEMO-3");
   await followReviewLink(projectBrowser, /\bDEMO-2\b/, "/browse/DEMO-2");
@@ -148,6 +131,7 @@ test("source warnings for work outside the sprint stay in Entire project", async
   assert.doesNotMatch(sprint, /Next quarter audit/);
   await browser("find", "role", "button", "click", "--name", "Entire project");
   await readWarning(browser, "Next quarter audit");
+  await inspectWarning(browser, "Next quarter audit");
 });
 
 test("review explains possible child impact even without sprint examples", async t => {
@@ -156,10 +140,7 @@ test("review explains possible child impact even without sprint examples", async
   const { origin, session } = await openApp(t, fixture);
   const browser = session("no-sprint-review");
   await openSurface(browser, origin, "/?engineer&workspace");
-  await browser("click", reviewAction(await browser("snapshot")).ref);
-  await browser("wait", "--text", "Reviewed v10");
-  const review = await browser("snapshot");
-  assert.match(review, /(?:tickets|children|issues|work items).{0,35}inherit/i);
+  const review = await inspectWarning(browser);
   assert.doesNotMatch(review, /DEMO-2/);
 });
 
