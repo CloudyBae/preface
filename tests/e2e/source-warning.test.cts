@@ -9,7 +9,7 @@ function createScenario() {
   const fixture = createForgeFixture({ sprintKeys: ["DEMO-2", "DEMO-3"] });
   fixture.version = 10;
   fixture.state = { revision: 1, items: [
-    { id: "epic-source", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1"], workScope: "linked", reviewed: 10, page: "55" },
+    { id: "epic-source", type: "Decision", title: "Partner sign-off", why: "Obtain customer sign-off before release.", status: "Confirmed", keys: ["DEMO-1", "DEMO-3"], workScope: "linked", reviewed: 10, page: "55" },
     { id: "project", type: "Objective", title: "Service resilience", why: "Reduce failed requests.", status: "Confirmed", keys: [], workScope: "project" },
   ] };
   return fixture;
@@ -23,7 +23,7 @@ async function openSurface(browser: Browser, origin: string, route: string, read
 
 async function refresh(browser: Browser) {
   await browser("find", "role", "button", "click", "--name", "Refresh");
-  await browser("wait", "--load", "networkidle");
+  await browser("wait", "--text", "v11");
   const alert = await browser("find", "role", "region", "text", "--name", "Partner sign-off", "--exact");
   assert.match(alert, /Source updated.*Review needed/i);
   assert.match(alert, /\bv10\b.*\bv11\b/);
@@ -64,10 +64,10 @@ test("a changed source stays visibly pending on project, sprint and issue views"
   const review = await projectBrowser("snapshot");
   const [explicit, inherited] = review.split(/inherited/i);
   assert.match(explicit, /explicit[\s\S]*DEMO-1/i);
-  assert.doesNotMatch(explicit, /DEMO-[23]/);
+  assert.match(explicit, /DEMO-3\b/);
+  assert.doesNotMatch(explicit, /DEMO-2\b/);
   assert.match(inherited, /DEMO-2/);
-  assert.match(inherited, /DEMO-3/);
-  assert.doesNotMatch(inherited, /DEMO-1/);
+  assert.doesNotMatch(inherited, /DEMO-[13]\b/);
   assert.match(review, /other tickets|example|additional|only.*view/i);
   await projectBrowser("find", "role", "button", "click", "--name", "Back", "--exact");
   assertPending(await refresh(projectBrowser));
