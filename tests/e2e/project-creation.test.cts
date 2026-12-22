@@ -67,7 +67,8 @@ async function verifyProjectObjective(t: import("node:test").TestContext, workSc
     assert.ok(!ticket.includes(excluded));
     const objective = await engineer("find", "role", "article", "text", "--name", title, "--exact");
     assert.ok(objective.includes(why));
-    assert.match(objective, /\bProject\b/);
+    const metadata = objective.replace(title, "").replace(why, "");
+    assert.match(metadata, /\bproject\b/i);
     const result = await fixture.call({}, { id: key }, "engineer");
     assert.deepEqual(result.items.filter(item => item.type === "Objective").map(item => [item.title, item.why, item.origin]), [[title, why, "Project"]]);
   };
